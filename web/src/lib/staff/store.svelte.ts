@@ -117,7 +117,10 @@ class StaffStore {
 
   #known = new Set<string>();
   #firstLoad = true;
+  // Fetch generations: a fetch whose generation is outdated when it returns is dropped.
+  // Optimistic writes bump the generation so an older in-flight fetch cannot undo them.
   #seq = 0;
+  #menuSeq = 0;
   #stops: (() => void)[] = [];
   #authUnsub: (() => void) | null = null;
   #toastTimer: ReturnType<typeof setTimeout> | undefined;
@@ -219,10 +222,12 @@ class StaffStore {
 
   async refreshMenu(): Promise<void> {
     if (!this.api || !this.session) return;
+    const seq = ++this.#menuSeq;
     try {
-      this.menu = await this.api.fetchMenu();
+      const menu = await this.api.fetchMenu();
+      if (seq === this.#menuSeq) this.menu = menu;
     } catch (e) {
-      this.#handle(e, { silent: true });
+      if (seq === this.#menuSeq) this.#handle(e, { silent: true });
     }
   }
 
@@ -261,6 +266,7 @@ class StaffStore {
 
   // ---- actions --------------------------------------------------------------------
   #patch(id: string, patch: Partial<BoardOrder>) {
+    this.#seq++;
     this.orders = this.orders.map((o) => (o.id === id ? { ...o, ...patch } : o));
   }
 
@@ -365,6 +371,7 @@ class StaffStore {
     if (!this.api || !this.menu) return;
     const item = this.menu.items.find((i) => i.id === itemId);
     if (!item) return;
+    this.#menuSeq++;
     this.menu = {
       ...this.menu,
       items: this.menu.items.map((i) => (i.id === itemId ? { ...i, sold_out: soldOut } : i))
@@ -379,6 +386,7 @@ class StaffStore {
 
   async setOnlinePaused(paused: boolean): Promise<void> {
     if (!this.api || !this.menu) return;
+    this.#menuSeq++;
     this.menu = { ...this.menu, onlinePaused: paused };
     try {
       await this.api.setOnlinePaused(paused);
