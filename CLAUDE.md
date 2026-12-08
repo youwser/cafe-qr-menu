@@ -96,6 +96,10 @@ accepted (real money). `advance_order` requires the expected current status (sta
 - Use the CSS variables in `web/src/app.css` (prototype design tokens). Touch targets ≥44px.
 - Keep customer pages light: plain `fetch` (`#lib/api/public.ts`). `supabase-js` is only
   lazy-loaded on staff pages (`#lib/api/staff.ts`).
+- Staff UI talks only to the `StaffApi` interface (`#lib/staff/types.ts`) via
+  `loadStaffApi()`. The demo adapter (`#lib/demo/`) is selected by
+  `import.meta.env.MODE === 'demo'` inline at the import site so production builds drop
+  it; `npm run build` fails if demo code leaks. Never import `#lib/demo/*` elsewhere.
 - Customer status page polls every 5 s (`STATUS_POLL_MS`), stopping at terminal statuses.
   Staff board uses Realtime (`subscribeToOrders`, currently a stub): refetch on events.
 

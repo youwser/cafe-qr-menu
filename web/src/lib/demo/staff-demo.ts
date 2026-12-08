@@ -290,9 +290,13 @@ export function createDemoStaffApi(opts: DemoOptions = {}): StaffApi & { control
     at: number;
     cashPending: boolean;
     allowSoldOut?: boolean;
+    /** Seed only: count the order on this business day (see SEED note below). */
+    forceDate?: string;
   }): BoardOrder {
     const priced = priceLines(input.lines, catalog(), { allowSoldOut: input.allowSoldOut });
-    const { no, date } = nextNumber(input.at);
+    const { no, date } = nextNumber(
+      input.forceDate ? Date.parse(`${input.forceDate}T12:00:00+08:00`) : input.at
+    );
     const iso = new Date(input.at).toISOString();
     const order: BoardOrder = {
       id: uuid(),
@@ -313,8 +317,13 @@ export function createDemoStaffApi(opts: DemoOptions = {}): StaffApi & { control
     return order;
   }
 
+  // Seed orders always belong to TODAY's business day, even when the demo is opened just
+  // after midnight (otherwise the older ones would fall on yesterday and the board would
+  // look empty). Their times stay relative to now so ages read naturally.
+  const seedDate = businessDate(now(), tz);
   for (const s of SEED) {
     insertOrder({
+      forceDate: seedDate,
       lines: s.lines,
       name: s.name,
       note: s.note ?? null,

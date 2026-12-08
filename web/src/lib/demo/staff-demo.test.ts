@@ -58,6 +58,14 @@ describe('demo staff api', () => {
     expect(done[0]!.status_updated_at >= done.at(-1)!.status_updated_at).toBe(true);
   });
 
+  it('just after midnight, every seed order still belongs to today', async () => {
+    now = Date.parse('2030-03-04T16:05:00Z'); // 00:05 in Kuala Lumpur
+    const api = await signedIn();
+    const day = businessDate(now);
+    expect(ordersForTab(await api.fetchBoard(day), 'done', day)).toHaveLength(6);
+    expect((await api.getStats(null)).order_count).toBe(11);
+  });
+
   it('cash order: priced from the menu, numbered next, cash_pending when not received', async () => {
     const api = await signedIn();
     const r = await api.createCashOrder({

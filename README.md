@@ -130,6 +130,15 @@ npm run dev                                    # http://localhost:5173
 
 Without a backend the web app still runs and shows a "backend not configured" notice.
 
+### Demo mode (no backend)
+
+`npm run build:demo` builds the app with an in-memory demo data adapter into
+`web/build-demo/` (`npm run dev:demo` for a dev server). Sign in at `/staff` with any
+email and password; seed orders, a "DEMO" label and buttons to simulate an online
+order, a dropped connection and an expired session are shown. Demo code exists only
+in `--mode demo` builds: `npm run build` (production) fails if any of it reaches
+`web/build` (`web/scripts/assert-no-demo.mjs`). Never deploy `build-demo`.
+
 ### Create the owner account
 
 Sign-ups are disabled. Create the single owner user in Supabase Studio
@@ -157,7 +166,8 @@ The role is read from the JWT, so sign out and in again after changing it.
 | `npm run test:db` | Creates a fresh `cafe_qr_test` DB, applies shim + migrations + seed, runs RLS / pricing parity / order / webhook tests |
 | `npm run test -w web` | Web unit tests (i18n, cart, polling, CSV) |
 | `npm test` | unit + db + web |
-| `npm run test:e2e` | Playwright smoke tests (builds + previews the site) |
+| `npm run test:e2e` | Playwright smoke tests, then the staff app e2e on the demo build (iPad landscape + portrait) |
+| `npm run build:demo` | Demo build (in-memory data, labelled DEMO) to `web/build-demo` |
 
 DB tests connect with `TEST_PG_ADMIN_URL`
 (default `postgres://postgres:postgres@localhost:5432/postgres`) and recreate the

@@ -46,8 +46,8 @@
     <Switch
       checked={!menu.onlinePaused}
       label={t('menuMgr.pause')}
-      onLabel={t('conn.live')}
-      offLabel={t('menuMgr.onlinePaused').split(' ').pop() ?? ''}
+      onLabel={t('menuMgr.open')}
+      offLabel={t('menuMgr.paused')}
       testid="pause-switch"
       onchange={(open) => staff.setOnlinePaused(!open)}
     />
