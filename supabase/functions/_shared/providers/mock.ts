@@ -7,7 +7,10 @@
  *
  * Only enabled when ALLOW_MOCK_PAYMENTS=true (see config.ts). Never enable it in
  * production: anyone could then mark orders paid via the mock-gateway function.
+ * Defence in depth: the constructor itself refuses to run when APP_ENV=production,
+ * so even a misconfigured or hand-wired deployment cannot load it.
  */
+import type { AppEnv } from '../config.ts';
 import { hmacSha256Hex, randomHex, timingSafeEqual } from '../crypto.ts';
 import type {
   CreatePaymentInput,
@@ -41,6 +44,15 @@ export interface MockProviderOptions {
   siteUrl: string;
   toleranceSeconds?: number;
   now?: () => number;
+  /** Deployment marker; 'production' makes the constructor throw. */
+  appEnv?: AppEnv;
+}
+
+export class MockPaymentsForbiddenError extends Error {
+  constructor() {
+    super('The mock payment provider cannot be loaded when APP_ENV=production');
+    this.name = 'MockPaymentsForbiddenError';
+  }
 }
 
 export class MockProvider implements PaymentProvider {
@@ -51,6 +63,7 @@ export class MockProvider implements PaymentProvider {
   readonly #now: () => number;
 
   constructor(opts: MockProviderOptions) {
+    if (opts.appEnv === 'production') throw new MockPaymentsForbiddenError();
     if (!opts.secret || opts.secret.length < 32) {
       throw new Error('MOCK_WEBHOOK_SECRET must be at least 32 characters');
     }

@@ -6,7 +6,16 @@
  */
 import type { ProviderName } from './providers/types.ts';
 
+/** Deployment environment marker (APP_ENV). Mock payments are refused in production. */
+export const APP_ENVS = ['development', 'test', 'staging', 'production'] as const;
+export type AppEnv = (typeof APP_ENVS)[number];
+
+/** Deliberately simple: one @, no spaces, a dot in the domain. */
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
 export interface FunctionConfig {
+  /** APP_ENV (default 'development'). 'production' forbids every mock payment path. */
+  appEnv: AppEnv;
   supabaseUrl: string;
   serviceRoleKey: string;
   /** Public site origin, e.g. https://order.example.com (no trailing slash). */
@@ -18,6 +27,11 @@ export interface FunctionConfig {
   mockWebhookSecret: string | undefined;
   rateLimitSalt: string;
   webhookUrl: string;
+  /**
+   * BUSINESS_EMAIL: a business-owned address sent to gateways that insist on a payer
+   * email (CHIP). Customers are never asked for an email (see CLAUDE.md section 7).
+   */
+  businessEmail: string | undefined;
 }
 
 export class ConfigError extends Error {
@@ -42,6 +56,12 @@ export function loadConfig(get: (key: string) => string | undefined): FunctionCo
   const rateLimitSalt = req('RATE_LIMIT_SALT');
   if (missing.length) throw new ConfigError(`Missing env: ${missing.join(', ')}`);
 
+  const appEnvRaw = get('APP_ENV')?.trim() || 'development';
+  if (!(APP_ENVS as readonly string[]).includes(appEnvRaw)) {
+    throw new ConfigError(`APP_ENV must be one of ${APP_ENVS.join(' | ')}`);
+  }
+  const appEnv = appEnvRaw as AppEnv;
+
   if (!['mock', 'chip', 'hitpay'].includes(provider)) {
     throw new ConfigError('PAYMENT_PROVIDER must be one of mock | chip | hitpay');
   }
@@ -49,6 +69,16 @@ export function loadConfig(get: (key: string) => string | undefined): FunctionCo
 
   const allowMockPayments = get('ALLOW_MOCK_PAYMENTS') === 'true';
   const mockWebhookSecret = get('MOCK_WEBHOOK_SECRET')?.trim() || undefined;
+  if (appEnv === 'production') {
+    // Fail closed: a production deployment must never be able to load the mock provider
+    // or the mock-gateway function, even if ALLOW_MOCK_PAYMENTS is set by mistake.
+    if (provider === 'mock') {
+      throw new ConfigError('PAYMENT_PROVIDER=mock is not allowed when APP_ENV=production');
+    }
+    if (allowMockPayments) {
+      throw new ConfigError('ALLOW_MOCK_PAYMENTS must not be true when APP_ENV=production');
+    }
+  }
   if (provider === 'mock') {
     if (!allowMockPayments) {
       throw new ConfigError('PAYMENT_PROVIDER=mock requires ALLOW_MOCK_PAYMENTS=true (dev only)');
@@ -58,12 +88,23 @@ export function loadConfig(get: (key: string) => string | undefined): FunctionCo
     }
   }
 
+  const businessEmail = get('BUSINESS_EMAIL')?.trim() || undefined;
+  if (businessEmail !== undefined && !EMAIL_PATTERN.test(businessEmail)) {
+    throw new ConfigError('BUSINESS_EMAIL must be a valid email address');
+  }
+  if (provider === 'chip' && !businessEmail) {
+    throw new ConfigError(
+      'PAYMENT_PROVIDER=chip requires BUSINESS_EMAIL (a business-owned address; never a customer email)'
+    );
+  }
+
   const allowedOrigins = (get('ALLOWED_ORIGINS') ?? siteUrl)
     .split(',')
     .map((s) => s.trim().replace(/\/+$/, ''))
     .filter(Boolean);
 
   return {
+    appEnv,
     supabaseUrl,
     serviceRoleKey,
     siteUrl,
@@ -72,6 +113,7 @@ export function loadConfig(get: (key: string) => string | undefined): FunctionCo
     allowMockPayments,
     mockWebhookSecret,
     rateLimitSalt,
-    webhookUrl: get('PAYMENT_WEBHOOK_URL')?.trim() || `${supabaseUrl}/functions/v1/payment-webhook`
+    webhookUrl: get('PAYMENT_WEBHOOK_URL')?.trim() || `${supabaseUrl}/functions/v1/payment-webhook`,
+    businessEmail
   };
 }

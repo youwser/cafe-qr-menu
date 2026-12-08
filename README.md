@@ -174,9 +174,11 @@ run the same device emulation on Chromium:
    pg_cron jobs are scheduled automatically when the extension is available).
 3. Load the placeholder menu once: run `supabase/seed.sql` in the SQL editor.
 4. Auth: keep sign-ups disabled; create the owner (see above).
-5. Secrets: `supabase secrets set --env-file <prod env file>` with `SITE_URL`,
-   `ALLOWED_ORIGINS`, `PAYMENT_PROVIDER`, `RATE_LIMIT_SALT` and the gateway keys.
-   **Never set `ALLOW_MOCK_PAYMENTS=true` in production.**
+5. Secrets: `supabase secrets set --env-file <prod env file>` with `APP_ENV=production`,
+   `SITE_URL`, `ALLOWED_ORIGINS`, `PAYMENT_PROVIDER`, `RATE_LIMIT_SALT`, the gateway keys
+   and `BUSINESS_EMAIL` (a business-owned address; CHIP requires a payer email and we
+   never ask customers for one). **Never set `ALLOW_MOCK_PAYMENTS=true` in production**;
+   with `APP_ENV=production` every mock payment path refuses to load anyway.
 6. `supabase functions deploy create-order payment-webhook` (do not deploy
    `mock-gateway` to production; it is inert anyway without the flag).
 7. Register `https://<ref>.supabase.co/functions/v1/payment-webhook` as the

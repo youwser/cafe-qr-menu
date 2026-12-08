@@ -4,8 +4,10 @@
  *   POST { ref, result: 'paid' | 'failed' } -> signs a mock event with MOCK_WEBHOOK_SECRET and
  *                                              delivers it to payment-webhook (real HTTP call),
  *                                              exactly like a gateway would.
- * Returns 404 unless ALLOW_MOCK_PAYMENTS=true. Never enable in production.
+ * Returns 404 unless ALLOW_MOCK_PAYMENTS=true, and always 404 when APP_ENV=production.
+ * Never enable in production.
  */
+import type { AppEnv } from '../config.ts';
 import { randomHex } from '../crypto.ts';
 import { corsHeaders, json, readTextLimited } from '../http.ts';
 import {
@@ -19,6 +21,7 @@ import type { OrderStore } from '../store.ts';
 export interface MockGatewayDeps {
   store: OrderStore;
   config: {
+    appEnv: AppEnv;
     allowMockPayments: boolean;
     mockWebhookSecret: string | undefined;
     webhookUrl: string;
@@ -31,7 +34,11 @@ export interface MockGatewayDeps {
 
 export async function handleMockGateway(req: Request, deps: MockGatewayDeps): Promise<Response> {
   const cors = corsHeaders(req, deps.config.allowedOrigins);
-  if (!deps.config.allowMockPayments || !deps.config.mockWebhookSecret) {
+  if (
+    deps.config.appEnv === 'production' ||
+    !deps.config.allowMockPayments ||
+    !deps.config.mockWebhookSecret
+  ) {
     return json({ error: 'not_found' }, 404, cors);
   }
   if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });

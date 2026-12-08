@@ -40,6 +40,10 @@ seems to need breaking one, stop and ask the project manager.
   real gateway from tests.
 - Mock provider: HMAC-SHA256 over `${t}.${rawBody}` with `MOCK_WEBHOOK_SECRET`, header
   `x-mock-signature: t=..,v1=..`. Needs `ALLOW_MOCK_PAYMENTS=true`. **Never in production.**
+  With `APP_ENV=production` the config loader, `createProvider`, the `MockProvider`
+  constructor and the mock-gateway handler all refuse to run (fail closed).
+- Gateways that require a payer email (CHIP) get `BUSINESS_EMAIL` (business-owned, from
+  Edge Function env, required when `PAYMENT_PROVIDER=chip`). Never ask customers for one.
 
 ## 5. Database security (RLS)
 - RLS is enabled on **every** table (public and private). New tables: enable RLS, add
@@ -77,7 +81,7 @@ accepted (real money). `advance_order` requires the expected current status (sta
 - Reject sold-out/inactive items, and online orders while `settings.online_paused`.
 - Store NO personal data beyond pickup name. No phone, email or address fields
   (the prototype's phone field was intentionally dropped). Gateways that require an
-  email get a business-owned placeholder.
+  email get the business-owned `BUSINESS_EMAIL` (see section 4).
 - Status URLs contain a secret token: keep `Referrer-Policy: no-referrer`, and do not
   send tokens to analytics or third parties.
 

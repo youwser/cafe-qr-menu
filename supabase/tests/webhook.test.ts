@@ -284,6 +284,7 @@ describe('payment-webhook handler', () => {
 
 describe('mock-gateway handler', () => {
   const gwConfig = {
+    appEnv: 'development' as const,
     allowMockPayments: true,
     mockWebhookSecret: SECRET,
     webhookUrl: WEBHOOK_URL,
@@ -333,6 +334,27 @@ describe('mock-gateway handler', () => {
       deliver
     });
     expect(res.status).toBe(404);
+  });
+
+  it('is disabled (404) when APP_ENV=production, even with ALLOW_MOCK_PAYMENTS on', async () => {
+    const { data } = await placeOrder();
+    const ref = refFrom(String(data.redirectUrl));
+    const prod = { ...gwConfig, appEnv: 'production' as const };
+    const get = await handleMockGateway(new Request(`https://fn.test/mock-gateway?ref=${ref}`), {
+      store,
+      config: prod,
+      deliver
+    });
+    expect(get.status).toBe(404);
+    const post = await handleMockGateway(
+      new Request('https://fn.test/mock-gateway', {
+        method: 'POST',
+        body: JSON.stringify({ ref, result: 'paid' })
+      }),
+      { store, config: prod, deliver }
+    );
+    expect(post.status).toBe(404);
+    expect(await status(String(data.token))).toMatchObject({ status: 'awaiting_payment' });
   });
 
   it('rejects malformed refs', async () => {
