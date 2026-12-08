@@ -1,0 +1,35 @@
+import { describe, expect, it } from 'vitest';
+import { en } from './en.ts';
+import { pluralKey, translate } from './translate.ts';
+
+describe('translate', () => {
+  it('interpolates placeholders', () => {
+    expect(translate(en, en, 'cart.pay', { price: 'RM 12.00' })).toBe('Pay RM 12.00');
+  });
+  it('leaves unknown placeholders intact', () => {
+    expect(translate(en, en, 'cart.pay', {})).toBe('Pay {price}');
+  });
+  it('falls back to English for missing keys in another locale', () => {
+    const zh = { 'cart.title': '您的订单' };
+    expect(translate(zh, en, 'cart.title')).toBe('您的订单');
+    expect(translate(zh, en, 'cart.empty')).toBe('Your order is empty');
+  });
+  it('plural keys', () => {
+    expect(pluralKey('cart.items', 1)).toBe('cart.items.one');
+    expect(pluralKey('cart.items', 3)).toBe('cart.items.other');
+  });
+  it('every status has a label and message', () => {
+    for (const s of [
+      'awaiting_payment',
+      'received',
+      'preparing',
+      'ready',
+      'collected',
+      'expired',
+      'cancelled'
+    ] as const) {
+      expect(en[`status.${s}`]).toBeTruthy();
+      expect(en[`statusMsg.${s}`]).toBeTruthy();
+    }
+  });
+});
