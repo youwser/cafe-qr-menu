@@ -1,0 +1,114 @@
+/**
+ * MockProvider — development/testing gateway. NO real money moves.
+ *
+ * Webhook signature: header `x-mock-signature: t=<unix seconds>,v1=<hex>` where
+ * v1 = HMAC-SHA256(MOCK_WEBHOOK_SECRET, `${t}.${rawBody}`). Requests older/newer than
+ * the tolerance window are rejected to limit replay.
+ *
+ * Only enabled when ALLOW_MOCK_PAYMENTS=true (see config.ts). Never enable it in
+ * production: anyone could then mark orders paid via the mock-gateway function.
+ */
+import { hmacSha256Hex, randomHex, timingSafeEqual } from '../crypto.ts';
+import type {
+  CreatePaymentInput,
+  CreatePaymentResult,
+  PaymentEvent,
+  PaymentEventType,
+  PaymentProvider
+} from './types.ts';
+
+export const MOCK_SIGNATURE_HEADER = 'x-mock-signature';
+export const MOCK_REF_PATTERN = /^mock_[0-9a-f]{32}$/;
+
+export interface MockEventBody {
+  id: string;
+  type: PaymentEventType;
+  created: number;
+  data: { ref: string; amount_sen: number; currency: string };
+}
+
+export async function signMockPayload(
+  secret: string,
+  rawBody: string,
+  timestampSec: number
+): Promise<string> {
+  const sig = await hmacSha256Hex(secret, `${timestampSec}.${rawBody}`);
+  return `t=${timestampSec},v1=${sig}`;
+}
+
+export interface MockProviderOptions {
+  secret: string;
+  siteUrl: string;
+  toleranceSeconds?: number;
+  now?: () => number;
+}
+
+export class MockProvider implements PaymentProvider {
+  readonly name = 'mock' as const;
+  readonly #secret: string;
+  readonly #siteUrl: string;
+  readonly #tolerance: number;
+  readonly #now: () => number;
+
+  constructor(opts: MockProviderOptions) {
+    if (!opts.secret || opts.secret.length < 32) {
+      throw new Error('MOCK_WEBHOOK_SECRET must be at least 32 characters');
+    }
+    this.#secret = opts.secret;
+    this.#siteUrl = opts.siteUrl.replace(/\/+$/, '');
+    this.#tolerance = opts.toleranceSeconds ?? 300;
+    this.#now = opts.now ?? (() => Date.now());
+  }
+
+  createPayment(input: CreatePaymentInput): Promise<CreatePaymentResult> {
+    const gatewayRef = `mock_${randomHex(16)}`;
+    const returnPath = new URL(input.returnUrl).pathname;
+    const redirectUrl = `${this.#siteUrl}/pay/mock/${gatewayRef}?return=${encodeURIComponent(returnPath)}`;
+    return Promise.resolve({ gatewayRef, redirectUrl });
+  }
+
+  async verifyWebhook(rawBody: string, headers: Headers): Promise<boolean> {
+    const header = headers.get(MOCK_SIGNATURE_HEADER);
+    if (!header) return false;
+    const parts = new Map(
+      header.split(',').map((p) => {
+        const i = p.indexOf('=');
+        return [p.slice(0, i).trim(), p.slice(i + 1).trim()] as const;
+      })
+    );
+    const t = Number(parts.get('t'));
+    const v1 = parts.get('v1') ?? '';
+    if (!Number.isInteger(t) || !/^[0-9a-f]{64}$/.test(v1)) return false;
+    const nowSec = Math.floor(this.#now() / 1000);
+    if (Math.abs(nowSec - t) > this.#tolerance) return false;
+    const expected = await hmacSha256Hex(this.#secret, `${t}.${rawBody}`);
+    return timingSafeEqual(expected, v1);
+  }
+
+  parseEvent(rawBody: string): PaymentEvent {
+    const body = JSON.parse(rawBody) as Partial<MockEventBody>;
+    const d = body.data;
+    if (
+      typeof body.id !== 'string' ||
+      body.id.length === 0 ||
+      body.id.length > 200 ||
+      typeof body.type !== 'string' ||
+      !d ||
+      typeof d.ref !== 'string' ||
+      !Number.isSafeInteger(d.amount_sen) ||
+      typeof d.currency !== 'string'
+    ) {
+      throw new Error('invalid mock event');
+    }
+    const type: PaymentEventType =
+      body.type === 'payment.paid' || body.type === 'payment.failed' ? body.type : 'payment.other';
+    return {
+      eventId: body.id,
+      type,
+      gatewayRef: d.ref,
+      amountSen: d.amount_sen,
+      currency: d.currency,
+      raw: body
+    };
+  }
+}

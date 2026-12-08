@@ -1,0 +1,120 @@
+/**
+ * Input limits and text normalisation shared by web/ and Edge Functions.
+ * The database enforces the same limits (see private.price_lines / create_online_order);
+ * these copies exist so the UI can show errors before submitting.
+ */
+export const LIMITS = {
+  maxLines: 30,
+  maxQty: 20,
+  maxPickupName: 30,
+  maxNote: 80,
+  maxExtrasPerLine: 10,
+  /** Unpaid online orders expire after this many minutes. */
+  paymentWindowMinutes: 15
+} as const;
+
+export const ORDER_ERROR_CODES = [
+  'invalid_cart',
+  'empty_cart',
+  'too_many_lines',
+  'invalid_line',
+  'invalid_qty',
+  'unknown_item',
+  'item_unavailable',
+  'item_sold_out',
+  'invalid_option',
+  'invalid_note',
+  'invalid_name',
+  'invalid_method',
+  'invalid_gateway',
+  'online_paused',
+  'rate_limited',
+  'invalid_transition',
+  'stale_status'
+] as const;
+
+export type OrderErrorCode = (typeof ORDER_ERROR_CODES)[number];
+
+export function isOrderErrorCode(value: unknown): value is OrderErrorCode {
+  return typeof value === 'string' && (ORDER_ERROR_CODES as readonly string[]).includes(value);
+}
+
+/** A client-facing validation/business error. `code` is safe to show; `detail` is a hint. */
+export class OrderError extends Error {
+  readonly code: OrderErrorCode;
+  readonly detail: string | undefined;
+  constructor(code: OrderErrorCode, detail?: string) {
+    super(code);
+    this.name = 'OrderError';
+    this.code = code;
+    this.detail = detail || undefined;
+  }
+}
+
+// eslint-disable-next-line no-control-regex
+const CONTROL_CHARS = /[\u0000-\u001f\u007f-\u009f]/g;
+
+/**
+ * Mirror of SQL private.clean_text(): control chars -> space, collapse runs of
+ * spaces, trim spaces; empty -> null. Keep the two in sync.
+ */
+export function cleanText(input: unknown): string | null {
+  if (input === null || input === undefined) return null;
+  if (typeof input !== 'string') return null;
+  const out = input
+    .replace(CONTROL_CHARS, ' ')
+    .replace(/ {2,}/g, ' ')
+    .replace(/^ +| +$/g, '');
+  return out === '' ? null : out;
+}
+
+/** Length in Unicode code points (same as Postgres char_length). */
+export function charLength(s: string): number {
+  let n = 0;
+  for (const _ of s) n++;
+  return n;
+}
+
+export type OnlinePaymentMethod = 'tng' | 'fpx';
+export const ONLINE_PAYMENT_METHODS: readonly OnlinePaymentMethod[] = ['tng', 'fpx'];
+
+export interface CreateOrderRequest {
+  lines: unknown[];
+  pickup_name: string;
+  note: string | null;
+  method: OnlinePaymentMethod;
+}
+
+/**
+ * Validates the create-order request envelope. Line contents (items, options, qty)
+ * are validated and priced by the database; the client never sends prices.
+ */
+export function parseCreateOrderRequest(body: unknown): CreateOrderRequest {
+  if (typeof body !== 'object' || body === null || Array.isArray(body)) {
+    throw new OrderError('invalid_cart');
+  }
+  const b = body as Record<string, unknown>;
+  const allowed = new Set(['lines', 'pickup_name', 'note', 'method']);
+  for (const key of Object.keys(b)) {
+    // Reject unexpected fields such as "total" or "price": prices are never accepted.
+    if (!allowed.has(key)) throw new OrderError('invalid_cart', `unexpected field ${key}`);
+  }
+  if (!Array.isArray(b.lines)) throw new OrderError('invalid_cart');
+  if (b.lines.length === 0) throw new OrderError('empty_cart');
+  if (b.lines.length > LIMITS.maxLines) throw new OrderError('too_many_lines');
+
+  const name = cleanText(b.pickup_name);
+  if (typeof b.pickup_name !== 'string' || name === null || charLength(name) > LIMITS.maxPickupName) {
+    throw new OrderError('invalid_name');
+  }
+  if (b.note !== undefined && b.note !== null && typeof b.note !== 'string') {
+    throw new OrderError('invalid_note');
+  }
+  const note = cleanText(b.note);
+  if (note !== null && charLength(note) > LIMITS.maxNote) throw new OrderError('invalid_note');
+
+  if (!ONLINE_PAYMENT_METHODS.includes(b.method as OnlinePaymentMethod)) {
+    throw new OrderError('invalid_method');
+  }
+  return { lines: b.lines, pickup_name: name, note, method: b.method as OnlinePaymentMethod };
+}
