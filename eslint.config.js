@@ -8,6 +8,8 @@ export default ts.config(
     ignores: [
       '**/node_modules/**',
       'web/build/**',
+      'web/build-demo/**',
+      'web/.svelte-kit-demo/**',
       'web/.svelte-kit/**',
       'web/test-results/**',
       'web/playwright-report/**'

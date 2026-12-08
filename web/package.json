@@ -9,12 +9,15 @@
   },
   "scripts": {
     "dev": "vite dev",
-    "build": "vite build",
+    "build": "vite build && node scripts/assert-no-demo.mjs build",
     "preview": "vite preview",
     "check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --fail-on-warnings",
     "test": "vitest run",
-    "test:e2e": "playwright test",
-    "prepare": "svelte-kit sync || echo ''"
+    "test:e2e": "playwright test && playwright test -c playwright.demo.config.ts",
+    "prepare": "svelte-kit sync || echo ''",
+    "build:demo": "vite build --mode demo && node scripts/assert-no-demo.mjs build-demo --expect",
+    "dev:demo": "vite dev --mode demo",
+    "test:e2e:demo": "playwright test -c playwright.demo.config.ts"
   },
   "devDependencies": {
     "@playwright/test": "^1.65.2",

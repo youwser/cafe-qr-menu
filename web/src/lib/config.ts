@@ -6,6 +6,13 @@ export const SUPABASE_URL = (import.meta.env.VITE_SUPABASE_URL ?? '').replace(/\
 export const SUPABASE_ANON_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY ?? '';
 export const isConfigured = Boolean(SUPABASE_URL && SUPABASE_ANON_KEY);
 
+/**
+ * Demo mode: in-memory data, no backend. A BUILD-TIME constant that is only true for
+ * `vite build --mode demo` / `vite dev --mode demo`. Never true in a production build
+ * (MODE is 'production' there), whatever env vars are set. Always labelled "DEMO" on screen.
+ */
+export const DEMO = import.meta.env.MODE === 'demo';
+
 /** Shown until settings.business_name loads. */
 export const BRAND_FALLBACK = 'Kopi Kinari (placeholder)';
 

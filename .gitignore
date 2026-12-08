@@ -4,7 +4,9 @@ node_modules/
 
 # build output
 web/build/
+web/build-demo/
 web/.svelte-kit/
+web/.svelte-kit-demo/
 .svelte-kit/
 dist/
 

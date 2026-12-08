@@ -1,0 +1,78 @@
+/**
+ * Demo-mode copy of the placeholder menu in supabase/seed.sql (DEMO BUILDS ONLY).
+ * `menu-data.test.ts` fails if this drifts from seed.sql. Money is integer sen.
+ */
+import type { StaffCategory as DemoCategory, StaffMenuItem as DemoItem } from '#lib/staff/types.ts';
+import type { PricingOption } from '#lib/shared.ts';
+
+type DemoOption = PricingOption & { label: string };
+
+export const DEMO_CATEGORIES: DemoCategory[] = [
+  { id: 'coffee', name: 'Coffee', sort: 10, active: true },
+  { id: 'noncoffee', name: 'Non-coffee', sort: 20, active: true },
+  { id: 'tea', name: 'Tea', sort: 30, active: true },
+  { id: 'special', name: 'Specials & Seasonal', sort: 40, active: true },
+  { id: 'pastry', name: 'Pastry & Snacks', sort: 50, active: true },
+  { id: 'addon', name: 'Add-ons', sort: 60, active: true }
+];
+
+export const DEMO_OPTIONS: DemoOption[] = [
+  { code: 'iced', kind: 'temp', label: 'Iced', price_sen: 100, sort: 10, active: true },
+  { code: 'large', kind: 'size', label: 'Large', price_sen: 200, sort: 20, active: true },
+  {
+    code: 'extra_shot',
+    kind: 'extra',
+    label: 'Extra shot',
+    price_sen: 200,
+    sort: 30,
+    active: true
+  },
+  { code: 'oat_milk', kind: 'extra', label: 'Oat milk', price_sen: 200, sort: 40, active: true },
+  { code: 'vanilla', kind: 'extra', label: 'Vanilla', price_sen: 150, sort: 50, active: true },
+  { code: 'hazelnut', kind: 'extra', label: 'Hazelnut', price_sen: 150, sort: 60, active: true }
+];
+
+// prettier-ignore
+export const DEMO_ITEMS: DemoItem[] = [
+  { id: 'espresso', category_id: 'coffee', name: "Espresso", description: "A short, syrupy double shot.", price_sen: 700, has_temp: false, iced_only: false, has_size: false, has_sugar: false, has_extras: true, icon: 'shot', sold_out: false, sort: 10, active: true },
+  { id: 'americano', category_id: 'coffee', name: "Americano", description: "Double shot and water. Clean and bright.", price_sen: 900, has_temp: true, iced_only: false, has_size: true, has_sugar: true, has_extras: true, icon: 'cup', sold_out: false, sort: 20, active: true },
+  { id: 'latte', category_id: 'coffee', name: "Latte", description: "Double shot with silky steamed milk.", price_sen: 1200, has_temp: true, iced_only: false, has_size: true, has_sugar: true, has_extras: true, icon: 'cup', sold_out: false, sort: 30, active: true },
+  { id: 'cappuccino', category_id: 'coffee', name: "Cappuccino", description: "Espresso, milk and a deep cap of foam.", price_sen: 1100, has_temp: true, iced_only: false, has_size: true, has_sugar: true, has_extras: true, icon: 'cup', sold_out: false, sort: 40, active: true },
+  { id: 'flatwhite', category_id: 'coffee', name: "Flat White", description: "Ristretto with thin, velvety milk.", price_sen: 1200, has_temp: true, iced_only: false, has_size: false, has_sugar: true, has_extras: true, icon: 'cup', sold_out: false, sort: 50, active: true },
+  { id: 'spanish', category_id: 'coffee', name: "Spanish Latte", description: "Latte sweetened with condensed milk.", price_sen: 1300, has_temp: true, iced_only: false, has_size: true, has_sugar: true, has_extras: true, icon: 'glass', sold_out: false, sort: 60, active: true },
+  { id: 'mocha', category_id: 'coffee', name: "Mocha", description: "Espresso, dark chocolate and milk.", price_sen: 1300, has_temp: true, iced_only: false, has_size: true, has_sugar: true, has_extras: true, icon: 'cup', sold_out: false, sort: 70, active: true },
+  { id: 'caramel', category_id: 'coffee', name: "Caramel Latte", description: "House caramel, double shot, milk.", price_sen: 1300, has_temp: true, iced_only: false, has_size: true, has_sugar: true, has_extras: true, icon: 'cup', sold_out: false, sort: 80, active: true },
+  { id: 'kopio', category_id: 'coffee', name: "Kopi-O", description: "Traditional black kopi, local roast.", price_sen: 500, has_temp: true, iced_only: false, has_size: true, has_sugar: true, has_extras: false, icon: 'cup', sold_out: false, sort: 90, active: true },
+  { id: 'kopipeng', category_id: 'coffee', name: "Kopi Peng", description: "Iced kopi with condensed milk.", price_sen: 650, has_temp: false, iced_only: true, has_size: true, has_sugar: true, has_extras: false, icon: 'glass', sold_out: false, sort: 100, active: true },
+  { id: 'coldbrew', category_id: 'coffee', name: "Cold Brew", description: "Steeped 18 hours. Smooth, low acidity.", price_sen: 1200, has_temp: false, iced_only: true, has_size: true, has_sugar: true, has_extras: false, icon: 'glass', sold_out: false, sort: 110, active: true },
+  { id: 'choc', category_id: 'noncoffee', name: "Chocolate", description: "Dark cocoa with steamed milk.", price_sen: 1100, has_temp: true, iced_only: false, has_size: true, has_sugar: true, has_extras: false, icon: 'cup', sold_out: false, sort: 10, active: true },
+  { id: 'matcha', category_id: 'noncoffee', name: "Matcha Latte", description: "Stone-ground matcha whisked into milk.", price_sen: 1400, has_temp: true, iced_only: false, has_size: true, has_sugar: true, has_extras: true, icon: 'leaf', sold_out: false, sort: 20, active: true },
+  { id: 'hojicha', category_id: 'noncoffee', name: "Hojicha Latte", description: "Roasted green tea. Nutty and gentle.", price_sen: 1400, has_temp: true, iced_only: false, has_size: true, has_sugar: true, has_extras: true, icon: 'leaf', sold_out: false, sort: 30, active: true },
+  { id: 'milodino', category_id: 'noncoffee', name: "Milo Dinosaur", description: "Iced Milo under a heap of Milo powder.", price_sen: 900, has_temp: false, iced_only: true, has_size: true, has_sugar: true, has_extras: false, icon: 'glass', sold_out: false, sort: 40, active: true },
+  { id: 'strawberry', category_id: 'noncoffee', name: "Strawberry Milk", description: "House strawberry compote, cold milk.", price_sen: 1200, has_temp: false, iced_only: true, has_size: true, has_sugar: true, has_extras: false, icon: 'glass', sold_out: false, sort: 50, active: true },
+  { id: 'yuzu', category_id: 'noncoffee', name: "Yuzu Sparkling", description: "Yuzu, soda and a little honey.", price_sen: 1100, has_temp: false, iced_only: true, has_size: true, has_sugar: false, has_extras: false, icon: 'glass', sold_out: false, sort: 60, active: true },
+  { id: 'tehtarik', category_id: 'tea', name: "Teh Tarik", description: "Pulled milk tea, frothy and strong.", price_sen: 500, has_temp: true, iced_only: false, has_size: true, has_sugar: true, has_extras: false, icon: 'cup', sold_out: false, sort: 10, active: true },
+  { id: 'tehlimau', category_id: 'tea', name: "Teh-O Limau", description: "Black tea with fresh lime.", price_sen: 600, has_temp: true, iced_only: false, has_size: true, has_sugar: true, has_extras: false, icon: 'lemon', sold_out: false, sort: 20, active: true },
+  { id: 'earlgrey', category_id: 'tea', name: "Earl Grey", description: "Bergamot black tea, with or without milk.", price_sen: 800, has_temp: true, iced_only: false, has_size: false, has_sugar: true, has_extras: false, icon: 'pot', sold_out: false, sort: 30, active: true },
+  { id: 'jasmine', category_id: 'tea', name: "Jasmine Green Tea", description: "Light, floral green tea.", price_sen: 800, has_temp: true, iced_only: false, has_size: false, has_sugar: true, has_extras: false, icon: 'pot', sold_out: false, sort: 40, active: true },
+  { id: 'peach', category_id: 'tea', name: "Peach Oolong", description: "Oolong with white peach.", price_sen: 1000, has_temp: false, iced_only: true, has_size: true, has_sugar: true, has_extras: false, icon: 'glass', sold_out: false, sort: 50, active: true },
+  { id: 'tehc3', category_id: 'tea', name: "Teh C Peng Special", description: "Gula melaka, evaporated milk and tea.", price_sen: 800, has_temp: false, iced_only: true, has_size: false, has_sugar: true, has_extras: false, icon: 'layers', sold_out: false, sort: 60, active: true },
+  { id: 'gulamelaka', category_id: 'special', name: "Gula Melaka Latte", description: "Melaka palm sugar, double shot, milk.", price_sen: 1400, has_temp: true, iced_only: false, has_size: true, has_sugar: true, has_extras: true, icon: 'cup', sold_out: false, sort: 10, active: true },
+  { id: 'pandan', category_id: 'special', name: "Pandan Coconut Latte", description: "Fresh pandan, coconut milk, espresso.", price_sen: 1400, has_temp: true, iced_only: false, has_size: true, has_sugar: true, has_extras: true, icon: 'glass', sold_out: false, sort: 20, active: true },
+  { id: 'orangeamer', category_id: 'special', name: "Orange Americano", description: "Fresh orange juice topped with espresso.", price_sen: 1300, has_temp: false, iced_only: true, has_size: true, has_sugar: true, has_extras: false, icon: 'glass', sold_out: false, sort: 30, active: true },
+  { id: 'coconutcb', category_id: 'special', name: "Coconut Cold Brew", description: "Cold brew over young coconut water.", price_sen: 1400, has_temp: false, iced_only: true, has_size: true, has_sugar: false, has_extras: false, icon: 'glass', sold_out: false, sort: 40, active: true },
+  { id: 'seasalt', category_id: 'special', name: "Sea Salt Caramel Latte", description: "December only. Salted cream on top.", price_sen: 1500, has_temp: true, iced_only: false, has_size: true, has_sugar: true, has_extras: true, icon: 'cup', sold_out: false, sort: 50, active: true },
+  { id: 'croissant', category_id: 'pastry', name: "Butter Croissant", description: "Baked every morning. Flaky, all butter.", price_sen: 800, has_temp: false, iced_only: false, has_size: false, has_sugar: false, has_extras: false, icon: 'croissant', sold_out: false, sort: 10, active: true },
+  { id: 'almond', category_id: 'pastry', name: "Almond Croissant", description: "Twice-baked with almond cream.", price_sen: 1100, has_temp: false, iced_only: false, has_size: false, has_sugar: false, has_extras: false, icon: 'croissant', sold_out: true, sort: 20, active: true },
+  { id: 'painchoc', category_id: 'pastry', name: "Pain au Chocolat", description: "Two bars of dark chocolate inside.", price_sen: 1000, has_temp: false, iced_only: false, has_size: false, has_sugar: false, has_extras: false, icon: 'loaf', sold_out: false, sort: 30, active: true },
+  { id: 'banana', category_id: 'pastry', name: "Banana Bread", description: "Pisang emas, brown sugar, walnut.", price_sen: 700, has_temp: false, iced_only: false, has_size: false, has_sugar: false, has_extras: false, icon: 'loaf', sold_out: false, sort: 40, active: true },
+  { id: 'kaya', category_id: 'pastry', name: "Kaya Butter Toast", description: "Grilled bread, kaya and cold butter.", price_sen: 600, has_temp: false, iced_only: false, has_size: false, has_sugar: false, has_extras: false, icon: 'toast', sold_out: false, sort: 50, active: true },
+  { id: 'currypuff', category_id: 'pastry', name: "Curry Puff", description: "Spiral pastry, potato and chicken curry.", price_sen: 400, has_temp: false, iced_only: false, has_size: false, has_sugar: false, has_extras: false, icon: 'puff', sold_out: false, sort: 60, active: true },
+  { id: 'cookie', category_id: 'pastry', name: "Chocolate Chip Cookie", description: "Brown butter and sea salt.", price_sen: 600, has_temp: false, iced_only: false, has_size: false, has_sugar: false, has_extras: false, icon: 'cookie', sold_out: false, sort: 70, active: true },
+  { id: 'basque', category_id: 'pastry', name: "Basque Burnt Cheesecake", description: "Caramelised top, soft centre.", price_sen: 1400, has_temp: false, iced_only: false, has_size: false, has_sugar: false, has_extras: false, icon: 'cake', sold_out: false, sort: 80, active: true },
+  { id: 'xshot', category_id: 'addon', name: "Extra espresso shot", description: "For any drink. Say which one in Notes.", price_sen: 200, has_temp: false, iced_only: false, has_size: false, has_sugar: false, has_extras: false, icon: 'shot', sold_out: false, sort: 10, active: true },
+  { id: 'oat', category_id: 'addon', name: "Oat milk", description: "Swap in for any milk drink.", price_sen: 200, has_temp: false, iced_only: false, has_size: false, has_sugar: false, has_extras: false, icon: 'bottle', sold_out: false, sort: 20, active: true },
+  { id: 'vanilla', category_id: 'addon', name: "Vanilla syrup", description: "One pump, for any drink.", price_sen: 150, has_temp: false, iced_only: false, has_size: false, has_sugar: false, has_extras: false, icon: 'bottle', sold_out: false, sort: 30, active: true },
+  { id: 'hazel', category_id: 'addon', name: "Hazelnut syrup", description: "One pump, for any drink.", price_sen: 150, has_temp: false, iced_only: false, has_size: false, has_sugar: false, has_extras: false, icon: 'bottle', sold_out: false, sort: 40, active: true },
+  { id: 'eggs', category_id: 'addon', name: "Soft-boiled eggs (2)", description: "With soy sauce and white pepper.", price_sen: 300, has_temp: false, iced_only: false, has_size: false, has_sugar: false, has_extras: false, icon: 'egg', sold_out: false, sort: 50, active: true },
+];
