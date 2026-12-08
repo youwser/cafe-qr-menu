@@ -55,9 +55,9 @@ seems to need breaking one, stop and ask the project manager.
   role; users cannot change app_metadata). Checked by `private.is_owner()` in RPCs and
   inline in RLS policies. Owner reads only PAID orders (`paid_at is not null`).
 - All writes go through SECURITY DEFINER RPCs with `set search_path = ''` and explicit
-  `grant execute`. Owner RPCs: `advance_order(id, from)`, `cancel_order(id)`,
-  `create_cash_order(lines, name, note)`, `set_item_sold_out`, `set_online_paused`,
-  `get_today_stats`. Service-role-only RPCs: `create_online_order`, `attach_payment_ref`,
+  `grant execute`. Owner RPCs: `advance_order(id, from)`, `undo_advance_order(id, from)`,
+  `cancel_order(id)`, `create_cash_order(lines, name, note, cash_received)`,
+  `mark_cash_paid(id)`, `set_item_sold_out`, `set_online_paused`, `get_today_stats`. Service-role-only RPCs: `create_online_order`, `attach_payment_ref`,
   `apply_payment_event`, `get_order_by_gateway_ref`.
 - `private` schema is not exposed by the API. Put helpers there.
 - Errors for clients: `private.order_error(code, detail)` (hint `order_error`). Codes are
@@ -67,7 +67,9 @@ seems to need breaking one, stop and ask the project manager.
 `awaiting_payment` → (verified webhook) → `received` → `preparing` → `ready` → `collected`.
 `awaiting_payment` → (15 min, `private.expire_unpaid_orders` via pg_cron) → `expired`.
 `received|preparing|ready` → (owner) → `cancelled` (refund done manually outside the app).
-Cash orders start at `received`. A verified late payment on an `expired` order is still
+Cash orders start at `received`. A cash order entered before the money is handed over has
+`cash_pending = true` (badge "Unpaid") until `mark_cash_paid`; for cash orders `paid_at`
+means "accepted and numbered". `undo_advance_order` steps back once, ≤60 s after an advance. A verified late payment on an `expired` order is still
 accepted (real money). `advance_order` requires the expected current status (stale taps fail).
 - Order numbers (`A001`…) are assigned **when the order becomes paid** (cash: at
   creation), per business day in `settings.timezone` (Asia/Kuala_Lumpur), so unpaid

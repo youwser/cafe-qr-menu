@@ -85,8 +85,10 @@ describe('structural guarantees', () => {
       'create_cash_order',
       'get_order_status',
       'get_today_stats',
+      'mark_cash_paid',
       'set_item_sold_out',
-      'set_online_paused'
+      'set_online_paused',
+      'undo_advance_order'
     ]);
   });
 
@@ -271,7 +273,9 @@ describe('authenticated non-owner', () => {
       ['create_cash_order', { p_lines: [LATTE_LINE] }],
       ['set_item_sold_out', { p_item_id: 'latte', p_sold_out: true }],
       ['set_online_paused', { p_paused: true }],
-      ['get_today_stats', {}]
+      ['get_today_stats', {}],
+      ['mark_cash_paid', { p_order_id: order.order_id }],
+      ['undo_advance_order', { p_order_id: order.order_id, p_from: 'preparing' }]
     ];
     for (const [fn, args] of calls) {
       const err = await errorOf(rpc(STRANGER, fn, args));

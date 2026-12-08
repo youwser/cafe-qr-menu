@@ -24,7 +24,8 @@ that must not be broken (money in sen, RLS, secrets, status lifecycle).
  ┌───────────────────────── Supabase (free tier) ─────────────────────────┐
  │ PostgREST: SELECT menu/settings (RLS)   rpc get_order_status(token)     │
  │            owner RPCs: advance_order, cancel_order, create_cash_order,  │
- │            set_item_sold_out, set_online_paused, get_today_stats        │
+ │            set_item_sold_out, set_online_paused, get_today_stats,       │
+ │            mark_cash_paid, undo_advance_order                           │
  │ Edge Functions (Deno, service role):                                    │
  │   create-order ──► create_online_order (validate + price from DB)       │
  │        └─► provider.createPayment ──► redirect to gateway               │
@@ -53,7 +54,8 @@ that must not be broken (money in sen, RLS, secrets, status lifecycle).
 awaiting_payment ──(verified webhook)──► received ─► preparing ─► ready ─► collected
        │                                     └──────────┴──────────┴──► cancelled (owner; refund outside app)
        └──(15 min, pg_cron)──► expired   (a late verified payment still moves it to received)
-cash order (owner) ─────────────────────► received (numbered at creation)
+cash order (owner) ─────────────────────► received (numbered at creation;
+                                           cash_pending until "Mark paid" if cash not yet received)
 ```
 
 ## Repository layout
