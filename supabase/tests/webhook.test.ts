@@ -134,7 +134,7 @@ describe('create-order handler', () => {
   });
 
   it('rate-limits by hashed client IP (raw IP never stored)', async () => {
-    for (let i = 0; i < 10; i++) expect((await placeOrder()).res.status).toBe(200);
+    for (let i = 0; i < 30; i++) expect((await placeOrder()).res.status).toBe(200);
     const { res, data } = await placeOrder();
     expect([res.status, data.error]).toEqual([429, 'rate_limited']);
     const buckets = await asAdmin<{ bucket: string }>(`select bucket from private.rate_limits`);

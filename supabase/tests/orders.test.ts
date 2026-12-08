@@ -137,8 +137,8 @@ describe('create_online_order', () => {
     expect(await codeOf(create())).toBe('online_paused');
   });
 
-  it('rate-limits per client key (10 per 10 minutes) without affecting other clients', async () => {
-    for (let i = 0; i < 10; i++) await create({ p_rate_key: 'ip-hash-a' });
+  it('rate-limits per client key (30 per 10 minutes) without affecting other clients', async () => {
+    for (let i = 0; i < 30; i++) await create({ p_rate_key: 'ip-hash-a' });
     expect(await codeOf(create({ p_rate_key: 'ip-hash-a' }))).toBe('rate_limited');
     expect(await codeOf(create({ p_rate_key: 'ip-hash-a' }))).toBe('rate_limited');
     await expect(create({ p_rate_key: 'ip-hash-b' })).resolves.toBeTruthy();

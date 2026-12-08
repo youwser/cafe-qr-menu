@@ -73,7 +73,7 @@ accepted (real money). `advance_order` requires the expected current status (sta
 ## 7. Input limits and privacy
 - qty 1–20 per line, ≤30 lines, pickup name 1–30 chars, notes ≤80 chars (code points),
   text normalised by `cleanText` / `private.clean_text` (keep in sync).
-- create-order is rate-limited per hashed client IP (10 per 10 min); raw IPs are never stored.
+- create-order is rate-limited per hashed client IP (30 per 10 min); raw IPs are never stored.
 - Reject sold-out/inactive items, and online orders while `settings.online_paused`.
 - Store NO personal data beyond pickup name. No phone, email or address fields
   (the prototype's phone field was intentionally dropped). Gateways that require an
