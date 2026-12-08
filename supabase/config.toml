@@ -1,0 +1,46 @@
+# Supabase CLI local config (https://supabase.com/docs/guides/local-development).
+# Run `supabase init` diffs against this if the CLI version wants new keys.
+project_id = "cafe-qr-menu"
+
+[api]
+enabled = true
+port = 54321
+schemas = ["public"]          # `private` is intentionally NOT exposed
+extra_search_path = ["public", "extensions"]
+max_rows = 1000
+
+[db]
+port = 54322
+major_version = 15
+
+[db.seed]
+enabled = true
+sql_paths = ["./seed.sql"]
+
+[realtime]
+enabled = true
+
+[studio]
+enabled = true
+port = 54323
+
+[auth]
+enabled = true
+site_url = "http://localhost:5173"
+additional_redirect_urls = ["http://localhost:4173"]
+jwt_expiry = 3600
+# Single owner account, created by hand (see README). Nobody can sign up.
+enable_signup = false
+
+[auth.email]
+enable_signup = false
+enable_confirmations = false
+
+[functions.create-order]
+verify_jwt = false   # public endpoint; protected by validation + rate limit
+
+[functions.payment-webhook]
+verify_jwt = false   # gateways can't send a Supabase JWT; signature verified in code
+
+[functions.mock-gateway]
+verify_jwt = false   # DEV ONLY; returns 404 unless ALLOW_MOCK_PAYMENTS=true
