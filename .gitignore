@@ -1,0 +1,33 @@
+# dependencies
+node_modules/
+.pnpm-store/
+
+# build output
+web/build/
+web/.svelte-kit/
+.svelte-kit/
+dist/
+
+# test output
+test-results/
+playwright-report/
+blob-report/
+coverage/
+
+# env / secrets: NEVER commit real values (only *.example files)
+.env
+.env.*
+!.env.example
+**/.env
+**/.env.*
+!**/.env.example
+supabase/.temp/
+supabase/.branches/
+*.pem
+*.key
+
+# misc
+.DS_Store
+*.log
+.vscode/*
+!.vscode/extensions.json

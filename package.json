@@ -1,0 +1,39 @@
+{
+  "name": "cafe-qr-menu",
+  "private": true,
+  "version": "0.1.0",
+  "description": "QR ordering for a takeaway coffee truck (SvelteKit + Supabase)",
+  "type": "module",
+  "engines": {
+    "node": ">=22.17"
+  },
+  "workspaces": [
+    "web"
+  ],
+  "scripts": {
+    "lint": "eslint . && prettier --check \"supabase/**/*.ts\" \"web/src/**/*.{ts,svelte}\"",
+    "format": "prettier --write \"supabase/**/*.ts\" \"web/src/**/*.{ts,svelte}\"",
+    "typecheck": "tsc -p tsconfig.json && npm run check -w web",
+    "check:deno": "deno check supabase/functions/create-order/index.ts supabase/functions/payment-webhook/index.ts supabase/functions/mock-gateway/index.ts",
+    "test": "npm run test:unit && npm run test:db && npm run test -w web",
+    "test:unit": "vitest run --project unit",
+    "test:db": "vitest run --project db",
+    "test:e2e": "npm run test:e2e -w web",
+    "build": "npm run build -w web",
+    "dev": "npm run dev -w web"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@types/node": "^22.20.7",
+    "@types/pg": "^8.15.0",
+    "eslint": "^10.0.0",
+    "eslint-plugin-svelte": "^3.24.1",
+    "globals": "^17.0.0",
+    "pg": "^8.16.0",
+    "prettier": "^3.6.0",
+    "prettier-plugin-svelte": "^3.4.0",
+    "typescript": "^6.0.3",
+    "typescript-eslint": "^8.75.0",
+    "vitest": "^5.1.2"
+  }
+}
