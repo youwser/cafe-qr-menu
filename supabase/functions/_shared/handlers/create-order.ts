@@ -9,7 +9,14 @@
  * The client never sends prices; any "price"/"total" field is rejected.
  */
 import { sha256Hex } from '../crypto.ts';
-import { BodyTooLargeError, clientIp, corsHeaders, json, orderErrorStatus, readTextLimited } from '../http.ts';
+import {
+  BodyTooLargeError,
+  clientIp,
+  corsHeaders,
+  json,
+  orderErrorStatus,
+  readTextLimited
+} from '../http.ts';
 import type { PaymentProvider } from '../providers/types.ts';
 import type { OrderStore } from '../store.ts';
 import { OrderError, parseCreateOrderRequest } from '../validation.ts';
@@ -87,7 +94,11 @@ export async function handleCreateOrder(req: Request, deps: CreateOrderDeps): Pr
     );
   } catch (e) {
     if (e instanceof OrderError) {
-      return json(e.detail ? { error: e.code, detail: e.detail } : { error: e.code }, orderErrorStatus(e.code), cors);
+      return json(
+        e.detail ? { error: e.code, detail: e.detail } : { error: e.code },
+        orderErrorStatus(e.code),
+        cors
+      );
     }
     log.error('create-order failed', e instanceof Error ? e.message : e);
     return json({ error: 'internal_error' }, 500, cors);

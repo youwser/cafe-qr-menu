@@ -169,7 +169,11 @@ function priceOptions(
   // sugar
   let sugar: Sugar | null = null;
   if ('sugar' in opts) {
-    if (!item.has_sugar || typeof opts.sugar !== 'number' || !SUGARS.includes(opts.sugar as Sugar)) {
+    if (
+      !item.has_sugar ||
+      typeof opts.sugar !== 'number' ||
+      !SUGARS.includes(opts.sugar as Sugar)
+    ) {
       throw new OrderError('invalid_option', `${ctx}: sugar`);
     }
     sugar = opts.sugar as Sugar;
@@ -250,7 +254,8 @@ export function priceLines(
       throw new OrderError('invalid_note', ctx);
     }
     const note = cleanText(line.note);
-    if (note !== null && charLength(note) > LIMITS.maxNote) throw new OrderError('invalid_note', ctx);
+    if (note !== null && charLength(note) > LIMITS.maxNote)
+      throw new OrderError('invalid_note', ctx);
 
     out.push({
       line_no: lineNo,
@@ -274,6 +279,8 @@ export function unitPriceSen(
   itemId: string,
   options: CartLineInput['options'] = {}
 ): number {
-  const [line] = priceLines([{ item_id: itemId, qty: 1, options }], catalog, { allowSoldOut: true }).lines;
+  const [line] = priceLines([{ item_id: itemId, qty: 1, options }], catalog, {
+    allowSoldOut: true
+  }).lines;
   return line!.unit_price_sen;
 }

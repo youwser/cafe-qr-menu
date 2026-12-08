@@ -16,7 +16,11 @@ import {
   rpc
 } from './helpers/db.ts';
 
-async function createOnline(): Promise<{ order_id: string; public_token: string; total_sen: number }> {
+async function createOnline(): Promise<{
+  order_id: string;
+  public_token: string;
+  total_sen: number;
+}> {
   return rpc(SERVICE, 'create_online_order', {
     p_lines: [LATTE_LINE],
     p_pickup_name: 'Aisyah',
@@ -27,7 +31,10 @@ async function createOnline(): Promise<{ order_id: string; public_token: string;
   });
 }
 
-async function payOnline(order: { order_id: string; total_sen: number }, ref = `mock_${order.order_id.replace(/-/g, '')}`) {
+async function payOnline(
+  order: { order_id: string; total_sen: number },
+  ref = `mock_${order.order_id.replace(/-/g, '')}`
+) {
   await rpc(SERVICE, 'attach_payment_ref', { p_order_id: order.order_id, p_gateway_ref: ref });
   return rpc<{ outcome: string }>(SERVICE, 'apply_payment_event', {
     p_provider: 'mock',
@@ -111,13 +118,19 @@ describe('anon (customer)', () => {
       items: (await c.query('select id, price_sen, sold_out from public.menu_items')).rowCount,
       cats: (await c.query('select id from public.categories')).rowCount,
       opts: (await c.query('select code, price_sen from public.option_prices')).rowCount,
-      settings: (await c.query('select business_name, online_paused, timezone from public.settings')).rows
+      settings: (
+        await c.query('select business_name, online_paused, timezone from public.settings')
+      ).rows
     }));
     expect(r.items).toBe(41);
     expect(r.cats).toBe(6);
     expect(r.opts).toBe(6);
     expect(r.settings).toEqual([
-      { business_name: 'Kopi Kinari (placeholder)', online_paused: false, timezone: 'Asia/Kuala_Lumpur' }
+      {
+        business_name: 'Kopi Kinari (placeholder)',
+        online_paused: false,
+        timezone: 'Asia/Kuala_Lumpur'
+      }
     ]);
   });
 
@@ -144,24 +157,41 @@ describe('anon (customer)', () => {
       )
     );
     expect(ins?.code).toBe('42501');
-    const upd = await errorOf(asRole(ANON, (c) => c.query(`update public.menu_items set price_sen = 1`)));
+    const upd = await errorOf(
+      asRole(ANON, (c) => c.query(`update public.menu_items set price_sen = 1`))
+    );
     expect(upd?.code).toBe('42501');
-    const upd2 = await errorOf(asRole(ANON, (c) => c.query(`update public.settings set online_paused = true`)));
+    const upd2 = await errorOf(
+      asRole(ANON, (c) => c.query(`update public.settings set online_paused = true`))
+    );
     expect(upd2?.code).toBe('42501');
   });
 
   it('cannot call service-role or owner RPCs, nor private functions', async () => {
     expect((await errorOf(createOnlineAs(ANON)))?.code).toBe('42501');
-    expect((await errorOf(rpc(ANON, 'create_cash_order', { p_lines: [LATTE_LINE] })))?.code).toBe('42501');
+    expect((await errorOf(rpc(ANON, 'create_cash_order', { p_lines: [LATTE_LINE] })))?.code).toBe(
+      '42501'
+    );
     expect((await errorOf(rpc(ANON, 'set_online_paused', { p_paused: true })))?.code).toBe('42501');
-    const priv = await errorOf(asRole(ANON, (c) => c.query(`select private.price_lines('[]'::jsonb)`)));
+    const priv = await errorOf(
+      asRole(ANON, (c) => c.query(`select private.price_lines('[]'::jsonb)`))
+    );
     expect(priv?.code).toBe('42501');
   });
 
   it('get_order_status returns only the allowed fields for the right token', async () => {
     const order = await createOnline();
-    const status = await rpc<Record<string, unknown>>(ANON, 'get_order_status', { p_token: order.public_token });
-    expect(Object.keys(status).sort()).toEqual(['items', 'method', 'order_no', 'pickup_name', 'status', 'total_sen']);
+    const status = await rpc<Record<string, unknown>>(ANON, 'get_order_status', {
+      p_token: order.public_token
+    });
+    expect(Object.keys(status).sort()).toEqual([
+      'items',
+      'method',
+      'order_no',
+      'pickup_name',
+      'status',
+      'total_sen'
+    ]);
     expect(status).toMatchObject({
       order_no: null,
       status: 'awaiting_payment',
@@ -185,15 +215,27 @@ describe('anon (customer)', () => {
   it('get_order_status returns null for wrong, malformed or missing tokens', async () => {
     const order = await createOnline();
     const wrong = order.public_token.slice(0, -1) + (order.public_token.endsWith('0') ? '1' : '0');
-    for (const token of [wrong, 'abc', '', order.public_token.toUpperCase(), `${order.public_token}' or '1'='1`, null]) {
+    for (const token of [
+      wrong,
+      'abc',
+      '',
+      order.public_token.toUpperCase(),
+      `${order.public_token}' or '1'='1`,
+      null
+    ]) {
       expect(await rpc(ANON, 'get_order_status', { p_token: token })).toBeNull();
     }
   });
 
   it('get_order_status reports expired once the payment window has passed', async () => {
     const order = await createOnline();
-    await asAdmin(`update public.orders set expires_at = now() - interval '1 second' where id = $1`, [order.order_id]);
-    const s = await rpc<{ status: string }>(ANON, 'get_order_status', { p_token: order.public_token });
+    await asAdmin(
+      `update public.orders set expires_at = now() - interval '1 second' where id = $1`,
+      [order.order_id]
+    );
+    const s = await rpc<{ status: string }>(ANON, 'get_order_status', {
+      p_token: order.public_token
+    });
     expect(s.status).toBe('expired');
   });
 });
@@ -238,7 +280,11 @@ describe('authenticated non-owner', () => {
   });
 
   it('cannot become owner via user_metadata', async () => {
-    const sneaky = { role: 'authenticated' as const, sub: STRANGER_ID, user_metadata: { role: 'owner' } };
+    const sneaky = {
+      role: 'authenticated' as const,
+      sub: STRANGER_ID,
+      user_metadata: { role: 'owner' }
+    };
     const err = await errorOf(rpc(sneaky, 'set_online_paused', { p_paused: true }));
     expect(err?.message).toBe('forbidden');
   });
@@ -265,23 +311,37 @@ describe('owner', () => {
   });
 
   it('still cannot read payment_events or write tables directly', async () => {
-    expect((await errorOf(asRole(OWNER, (c) => c.query('select * from public.payment_events'))))?.code).toBe('42501');
-    expect((await errorOf(asRole(OWNER, (c) => c.query(`update public.orders set total_sen = 1`))))?.code).toBe('42501');
-    expect((await errorOf(asRole(OWNER, (c) => c.query(`update public.menu_items set price_sen = 1`))))?.code).toBe('42501');
+    expect(
+      (await errorOf(asRole(OWNER, (c) => c.query('select * from public.payment_events'))))?.code
+    ).toBe('42501');
+    expect(
+      (await errorOf(asRole(OWNER, (c) => c.query(`update public.orders set total_sen = 1`))))?.code
+    ).toBe('42501');
+    expect(
+      (await errorOf(asRole(OWNER, (c) => c.query(`update public.menu_items set price_sen = 1`))))
+        ?.code
+    ).toBe('42501');
   });
 
   it('can toggle sold out and pause online orders via RPCs', async () => {
     await rpc(OWNER, 'set_item_sold_out', { p_item_id: 'latte', p_sold_out: true });
     await rpc(OWNER, 'set_online_paused', { p_paused: true });
-    const [item] = await asAdmin<{ sold_out: boolean }>(`select sold_out from public.menu_items where id = 'latte'`);
-    const [s] = await asAdmin<{ online_paused: boolean }>(`select online_paused from public.settings`);
+    const [item] = await asAdmin<{ sold_out: boolean }>(
+      `select sold_out from public.menu_items where id = 'latte'`
+    );
+    const [s] = await asAdmin<{ online_paused: boolean }>(
+      `select online_paused from public.settings`
+    );
     expect(item?.sold_out).toBe(true);
     expect(s?.online_paused).toBe(true);
   });
 
   it('can see inactive menu items (for the menu manager)', async () => {
     await asAdmin(`update public.menu_items set active = false where id = 'latte'`);
-    const n = await asRole(OWNER, async (c) => (await c.query(`select id from public.menu_items where id = 'latte'`)).rowCount);
+    const n = await asRole(
+      OWNER,
+      async (c) => (await c.query(`select id from public.menu_items where id = 'latte'`)).rowCount
+    );
     expect(n).toBe(1);
   });
 });

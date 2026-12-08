@@ -32,7 +32,8 @@ export default async function setup(): Promise<void> {
     throw new Error(
       `Cannot connect to Postgres at ${ADMIN_URL.replace(/:[^:@/]*@/, ':***@')}. ` +
         'Start Postgres (see README "Running the DB tests") or set TEST_PG_ADMIN_URL.\n' +
-        String(e)
+        String(e),
+      { cause: e }
     );
   }
   await admin.query(`drop database if exists ${TEST_DB_NAME} with (force)`);
@@ -48,7 +49,7 @@ export default async function setup(): Promise<void> {
       await db.query(readFileSync(file, 'utf8'));
     } catch (e) {
       await db.end();
-      throw new Error(`Failed applying ${file}: ${String(e)}`);
+      throw new Error(`Failed applying ${file}: ${String(e)}`, { cause: e });
     }
   }
   await db.end();

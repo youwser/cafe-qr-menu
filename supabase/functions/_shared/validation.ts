@@ -104,7 +104,11 @@ export function parseCreateOrderRequest(body: unknown): CreateOrderRequest {
   if (b.lines.length > LIMITS.maxLines) throw new OrderError('too_many_lines');
 
   const name = cleanText(b.pickup_name);
-  if (typeof b.pickup_name !== 'string' || name === null || charLength(name) > LIMITS.maxPickupName) {
+  if (
+    typeof b.pickup_name !== 'string' ||
+    name === null ||
+    charLength(name) > LIMITS.maxPickupName
+  ) {
     throw new OrderError('invalid_name');
   }
   if (b.note !== undefined && b.note !== null && typeof b.note !== 'string') {

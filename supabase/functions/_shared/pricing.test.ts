@@ -1,13 +1,53 @@
 import { describe, expect, it } from 'vitest';
-import { buildCatalog, priceLines, unitPriceSen, type PricingItem, type PricingOption } from './pricing.ts';
+import {
+  buildCatalog,
+  priceLines,
+  unitPriceSen,
+  type PricingItem,
+  type PricingOption
+} from './pricing.ts';
 import { OrderError } from './validation.ts';
 
-const base = { has_temp: false, iced_only: false, has_size: false, has_sugar: false, has_extras: false, sold_out: false, active: true };
+const base = {
+  has_temp: false,
+  iced_only: false,
+  has_size: false,
+  has_sugar: false,
+  has_extras: false,
+  sold_out: false,
+  active: true
+};
 const items: PricingItem[] = [
-  { ...base, id: 'latte', category_id: 'coffee', name: 'Latte', price_sen: 1200, has_temp: true, has_size: true, has_sugar: true, has_extras: true },
-  { ...base, id: 'kopipeng', category_id: 'coffee', name: 'Kopi Peng', price_sen: 650, iced_only: true, has_size: true, has_sugar: true },
+  {
+    ...base,
+    id: 'latte',
+    category_id: 'coffee',
+    name: 'Latte',
+    price_sen: 1200,
+    has_temp: true,
+    has_size: true,
+    has_sugar: true,
+    has_extras: true
+  },
+  {
+    ...base,
+    id: 'kopipeng',
+    category_id: 'coffee',
+    name: 'Kopi Peng',
+    price_sen: 650,
+    iced_only: true,
+    has_size: true,
+    has_sugar: true
+  },
   { ...base, id: 'croissant', category_id: 'pastry', name: 'Butter Croissant', price_sen: 800 },
-  { ...base, id: 'almond', category_id: 'pastry', name: 'Almond Croissant', price_sen: 1100, sold_out: true },
+  {
+    ...base,
+    id: 'almond',
+    category_id: 'pastry',
+    name: 'Almond Croissant',
+    price_sen: 1100,
+    sold_out: true
+  },
   { ...base, id: 'hidden', category_id: 'pastry', name: 'Hidden', price_sen: 500, active: false },
   { ...base, id: 'special', category_id: 'special', name: 'Special', price_sen: 1500 }
 ];
@@ -36,7 +76,13 @@ const code = (fn: () => unknown) => {
 describe('priceLines', () => {
   it('prices base + iced + large + extras in integer sen', () => {
     const r = priceLines(
-      [{ item_id: 'latte', qty: 3, options: { temp: 'iced', size: 'large', extras: ['vanilla', 'extra_shot'] } }],
+      [
+        {
+          item_id: 'latte',
+          qty: 3,
+          options: { temp: 'iced', size: 'large', extras: ['vanilla', 'extra_shot'] }
+        }
+      ],
       catalog
     );
     expect(r.total_sen).toBe(3 * (1200 + 100 + 200 + 200 + 150));
@@ -54,13 +100,28 @@ describe('priceLines', () => {
   });
 
   it('fills defaults for flagged options and adds nothing for iced-only items', () => {
-    const r = priceLines([{ item_id: 'latte', qty: 1 }, { item_id: 'kopipeng', qty: 2 }], catalog);
-    expect(r.lines.map((l) => l.options)).toEqual([{ temp: 'hot', size: 'regular', sugar: 100 }, { size: 'regular', sugar: 100 }]);
+    const r = priceLines(
+      [
+        { item_id: 'latte', qty: 1 },
+        { item_id: 'kopipeng', qty: 2 }
+      ],
+      catalog
+    );
+    expect(r.lines.map((l) => l.options)).toEqual([
+      { temp: 'hot', size: 'regular', sugar: 100 },
+      { size: 'regular', sugar: 100 }
+    ]);
     expect(r.total_sen).toBe(1200 + 1300);
   });
 
   it('cleans notes and treats blank as null', () => {
-    const r = priceLines([{ item_id: 'croissant', qty: 1, note: '  warm   it\tup  ' }, { item_id: 'croissant', qty: 1, note: '   ' }], catalog);
+    const r = priceLines(
+      [
+        { item_id: 'croissant', qty: 1, note: '  warm   it\tup  ' },
+        { item_id: 'croissant', qty: 1, note: '   ' }
+      ],
+      catalog
+    );
     expect(r.lines.map((l) => l.note)).toEqual(['warm it up', null]);
   });
 
@@ -89,12 +150,18 @@ describe('priceLines', () => {
   });
 
   it('allows sold-out items only when asked (for display)', () => {
-    expect(priceLines([{ item_id: 'almond', qty: 1 }], catalog, { allowSoldOut: true }).total_sen).toBe(1100);
+    expect(
+      priceLines([{ item_id: 'almond', qty: 1 }], catalog, { allowSoldOut: true }).total_sen
+    ).toBe(1100);
   });
 
   it('counts note length in code points like Postgres', () => {
-    expect(code(() => priceLines([{ item_id: 'croissant', qty: 1, note: '😀'.repeat(80) }], catalog))).toBeNull();
-    expect(code(() => priceLines([{ item_id: 'croissant', qty: 1, note: '😀'.repeat(81) }], catalog))).toBe('invalid_note');
+    expect(
+      code(() => priceLines([{ item_id: 'croissant', qty: 1, note: '😀'.repeat(80) }], catalog))
+    ).toBeNull();
+    expect(
+      code(() => priceLines([{ item_id: 'croissant', qty: 1, note: '😀'.repeat(81) }], catalog))
+    ).toBe('invalid_note');
   });
 
   it('unitPriceSen helper', () => {

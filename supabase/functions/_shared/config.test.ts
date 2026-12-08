@@ -41,14 +41,20 @@ describe('loadConfig', () => {
   });
 
   it('refuses the mock provider without the explicit dev opt-in', () => {
-    expect(() => loadConfig(env({ ALLOW_MOCK_PAYMENTS: undefined }))).toThrow(/ALLOW_MOCK_PAYMENTS/);
+    expect(() => loadConfig(env({ ALLOW_MOCK_PAYMENTS: undefined }))).toThrow(
+      /ALLOW_MOCK_PAYMENTS/
+    );
     expect(() => loadConfig(env({ PAYMENT_PROVIDER: 'stripe' }))).toThrow(/PAYMENT_PROVIDER/);
   });
 
   it('chip/hitpay providers are stubs that refuse to work', async () => {
     for (const name of ['chip', 'hitpay']) {
-      const provider = createProvider(loadConfig(env({ PAYMENT_PROVIDER: name, ALLOW_MOCK_PAYMENTS: undefined })));
-      await expect(provider.verifyWebhook('{}', new Headers())).rejects.toBeInstanceOf(NotImplementedError);
+      const provider = createProvider(
+        loadConfig(env({ PAYMENT_PROVIDER: name, ALLOW_MOCK_PAYMENTS: undefined }))
+      );
+      await expect(provider.verifyWebhook('{}', new Headers())).rejects.toBeInstanceOf(
+        NotImplementedError
+      );
       expect(() => provider.parseEvent('{}', new Headers())).toThrow(NotImplementedError);
     }
   });

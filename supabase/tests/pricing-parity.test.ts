@@ -41,8 +41,12 @@ beforeAll(async () => {
     `select id, category_id, name, price_sen, has_temp, iced_only, has_size, has_sugar, has_extras, sold_out, active
        from public.menu_items`
   );
-  const options = await asAdmin<PricingOption>(`select code, kind, price_sen, sort, active from public.option_prices`);
-  const cats = await asAdmin<{ id: string; active: boolean }>(`select id, active from public.categories`);
+  const options = await asAdmin<PricingOption>(
+    `select code, kind, price_sen, sort, active from public.option_prices`
+  );
+  const cats = await asAdmin<{ id: string; active: boolean }>(
+    `select id, active from public.categories`
+  );
   catalog = buildCatalog(items, options, cats);
 
   await asAdmin(`
@@ -71,7 +75,9 @@ function tsPrice(lines: unknown, allowSoldOut: boolean): Outcome {
 }
 
 /** Price many carts in ONE round-trip via a test-only wrapper that catches order errors. */
-async function sqlPriceBatch(cases: { cart: unknown; allowSoldOut: boolean }[]): Promise<Outcome[]> {
+async function sqlPriceBatch(
+  cases: { cart: unknown; allowSoldOut: boolean }[]
+): Promise<Outcome[]> {
   const r = await pool.query(
     `select test_support.try_price(c -> 'cart', (c ->> 'allow')::boolean) as r
        from jsonb_array_elements($1::jsonb) with ordinality as t(c, i) order by i`,
@@ -120,8 +126,13 @@ function randomCart(rnd: () => number): unknown {
       if (item.has_size && maybe(0.7)) opts.size = pick(['regular', 'large']);
       if (item.has_sugar && maybe(0.7)) opts.sugar = pick([100, 50, 0]);
       if (item.has_extras && maybe(0.6)) {
-        opts.extras = [...new Set(Array.from({ length: Math.floor(rnd() * 4) }, () =>
-          pick(['extra_shot', 'oat_milk', 'vanilla'])))];
+        opts.extras = [
+          ...new Set(
+            Array.from({ length: Math.floor(rnd() * 4) }, () =>
+              pick(['extra_shot', 'oat_milk', 'vanilla'])
+            )
+          )
+        ];
       }
       line.options = opts;
     } else if (maybe(0.7)) {
@@ -132,7 +143,8 @@ function randomCart(rnd: () => number): unknown {
       if (maybe(0.4)) {
         opts.extras = maybe(0.9)
           ? Array.from({ length: Math.floor(rnd() * 3) }, () =>
-              pick(['extra_shot', 'oat_milk', 'vanilla', 'hazelnut', 'extra_shot']))
+              pick(['extra_shot', 'oat_milk', 'vanilla', 'hazelnut', 'extra_shot'])
+            )
           : pick(['vanilla', [1], ['gold_leaf'], Array(11).fill('vanilla')]);
       }
       if (maybe(0.02)) opts.bogus = 1;
@@ -146,7 +158,10 @@ function randomCart(rnd: () => number): unknown {
 describe('TS pricing mirrors SQL private.price_lines', () => {
   it('matches on 3000 random carts', async () => {
     const rnd = mulberry32(20261208);
-    const cases = Array.from({ length: 3000 }, () => ({ cart: randomCart(rnd), allowSoldOut: rnd() < 0.2 }));
+    const cases = Array.from({ length: 3000 }, () => ({
+      cart: randomCart(rnd),
+      allowSoldOut: rnd() < 0.2
+    }));
     const sql = await sqlPriceBatch(cases);
     let okCount = 0;
     const codes = new Set<string>();
@@ -158,21 +173,38 @@ describe('TS pricing mirrors SQL private.price_lines', () => {
     });
     // Every pricing error path was exercised at least once.
     expect([...codes].sort()).toEqual([
-      'empty_cart', 'invalid_cart', 'invalid_line', 'invalid_note', 'invalid_option', 'invalid_qty',
-      'item_sold_out', 'item_unavailable', 'too_many_lines', 'unknown_item'
+      'empty_cart',
+      'invalid_cart',
+      'invalid_line',
+      'invalid_note',
+      'invalid_option',
+      'invalid_qty',
+      'item_sold_out',
+      'item_unavailable',
+      'too_many_lines',
+      'unknown_item'
     ]);
     // Make sure the generator exercised the happy path, not just errors.
     expect(okCount).toBeGreaterThan(500);
   });
 
   it('known prices (sen)', () => {
-    const total = (lines: unknown) => (priceLines(lines, catalog) as { total_sen: number }).total_sen;
+    const total = (lines: unknown) =>
+      (priceLines(lines, catalog) as { total_sen: number }).total_sen;
     expect(total([{ item_id: 'americano', qty: 1 }])).toBe(900);
     expect(total([{ item_id: 'americano', qty: 1, options: { temp: 'iced' } }])).toBe(1000);
-    expect(total([{ item_id: 'americano', qty: 2, options: { temp: 'iced', size: 'large' } }])).toBe(2400);
+    expect(
+      total([{ item_id: 'americano', qty: 2, options: { temp: 'iced', size: 'large' } }])
+    ).toBe(2400);
     expect(total([{ item_id: 'kopipeng', qty: 3 }])).toBe(1950); // RM 6.50 iced-only, no surcharge
-    expect(total([{ item_id: 'cappuccino', qty: 1, options: { extras: ['extra_shot', 'oat_milk', 'vanilla'] } }])).toBe(
-      1100 + 200 + 200 + 150
-    );
+    expect(
+      total([
+        {
+          item_id: 'cappuccino',
+          qty: 1,
+          options: { extras: ['extra_shot', 'oat_milk', 'vanilla'] }
+        }
+      ])
+    ).toBe(1100 + 200 + 200 + 150);
   });
 });

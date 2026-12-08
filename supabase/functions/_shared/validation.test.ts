@@ -25,7 +25,12 @@ describe('charLength', () => {
 });
 
 describe('parseCreateOrderRequest', () => {
-  const good = { lines: [{ item_id: 'latte', qty: 1 }], pickup_name: '  Siti ', note: '', method: 'fpx' };
+  const good = {
+    lines: [{ item_id: 'latte', qty: 1 }],
+    pickup_name: '  Siti ',
+    note: '',
+    method: 'fpx'
+  };
   const codeOf = (b: unknown) => {
     try {
       parseCreateOrderRequest(b);
@@ -36,7 +41,12 @@ describe('parseCreateOrderRequest', () => {
   };
 
   it('normalises a valid body', () => {
-    expect(parseCreateOrderRequest(good)).toEqual({ lines: good.lines, pickup_name: 'Siti', note: null, method: 'fpx' });
+    expect(parseCreateOrderRequest(good)).toEqual({
+      lines: good.lines,
+      pickup_name: 'Siti',
+      note: null,
+      method: 'fpx'
+    });
   });
 
   it('rejects prices, bad names, bad notes and cash', () => {

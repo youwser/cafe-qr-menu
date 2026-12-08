@@ -14,7 +14,10 @@ export interface RpcError {
 }
 
 export interface RpcClient {
-  rpc(fn: string, args?: Record<string, unknown>): PromiseLike<{ data: unknown; error: RpcError | null }>;
+  rpc(
+    fn: string,
+    args?: Record<string, unknown>
+  ): PromiseLike<{ data: unknown; error: RpcError | null }>;
 }
 
 export interface CreatedOrder {
@@ -52,7 +55,10 @@ export interface OrderStore {
     rateKey: string | null;
   }): Promise<CreatedOrder>;
   attachPaymentRef(orderId: string, gatewayRef: string): Promise<void>;
-  applyPaymentEvent(provider: ProviderName, event: PaymentEvent): Promise<{ outcome: PaymentOutcome; orderId?: string }>;
+  applyPaymentEvent(
+    provider: ProviderName,
+    event: PaymentEvent
+  ): Promise<{ outcome: PaymentOutcome; orderId?: string }>;
   getOrderByGatewayRef(gateway: ProviderName, gatewayRef: string): Promise<GatewayOrder | null>;
 }
 
@@ -78,18 +84,19 @@ async function call<T>(client: RpcClient, fn: string, args: Record<string, unkno
 export function createRpcStore(client: RpcClient): OrderStore {
   return {
     async createOnlineOrder(input) {
-      const r = await call<{ order_id: string; public_token: string; total_sen: number; expires_at: string }>(
-        client,
-        'create_online_order',
-        {
-          p_lines: input.lines,
-          p_pickup_name: input.pickupName,
-          p_note: input.note,
-          p_method: input.method,
-          p_gateway: input.gateway,
-          p_rate_key: input.rateKey
-        }
-      );
+      const r = await call<{
+        order_id: string;
+        public_token: string;
+        total_sen: number;
+        expires_at: string;
+      }>(client, 'create_online_order', {
+        p_lines: input.lines,
+        p_pickup_name: input.pickupName,
+        p_note: input.note,
+        p_method: input.method,
+        p_gateway: input.gateway,
+        p_rate_key: input.rateKey
+      });
       return {
         orderId: r.order_id,
         publicToken: r.public_token,
@@ -99,19 +106,26 @@ export function createRpcStore(client: RpcClient): OrderStore {
     },
 
     async attachPaymentRef(orderId, gatewayRef) {
-      await call<null>(client, 'attach_payment_ref', { p_order_id: orderId, p_gateway_ref: gatewayRef });
+      await call<null>(client, 'attach_payment_ref', {
+        p_order_id: orderId,
+        p_gateway_ref: gatewayRef
+      });
     },
 
     async applyPaymentEvent(provider, event) {
-      const r = await call<{ outcome: PaymentOutcome; order_id?: string }>(client, 'apply_payment_event', {
-        p_provider: provider,
-        p_event_id: event.eventId,
-        p_event_type: event.type,
-        p_gateway_ref: event.gatewayRef,
-        p_amount_sen: event.amountSen,
-        p_currency: event.currency,
-        p_raw: event.raw ?? {}
-      });
+      const r = await call<{ outcome: PaymentOutcome; order_id?: string }>(
+        client,
+        'apply_payment_event',
+        {
+          p_provider: provider,
+          p_event_id: event.eventId,
+          p_event_type: event.type,
+          p_gateway_ref: event.gatewayRef,
+          p_amount_sen: event.amountSen,
+          p_currency: event.currency,
+          p_raw: event.raw ?? {}
+        }
+      );
       return r.order_id ? { outcome: r.outcome, orderId: r.order_id } : { outcome: r.outcome };
     },
 
@@ -122,7 +136,10 @@ export function createRpcStore(client: RpcClient): OrderStore {
         total_sen: number;
         status: string;
         business_name: string;
-      } | null>(client, 'get_order_by_gateway_ref', { p_gateway: gateway, p_gateway_ref: gatewayRef });
+      } | null>(client, 'get_order_by_gateway_ref', {
+        p_gateway: gateway,
+        p_gateway_ref: gatewayRef
+      });
       if (!r) return null;
       return {
         orderId: r.order_id,

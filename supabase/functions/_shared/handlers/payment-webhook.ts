@@ -50,7 +50,11 @@ export async function handlePaymentWebhook(req: Request, deps: WebhookDeps): Pro
 
   try {
     const result = await deps.store.applyPaymentEvent(deps.provider.name, event);
-    if (['amount_mismatch', 'currency_mismatch', 'unknown_order', 'invalid_state'].includes(result.outcome)) {
+    if (
+      ['amount_mismatch', 'currency_mismatch', 'unknown_order', 'invalid_state'].includes(
+        result.outcome
+      )
+    ) {
       log.warn(`payment event ${event.eventId}: ${result.outcome}`);
     }
     return json({ received: true, outcome: result.outcome });

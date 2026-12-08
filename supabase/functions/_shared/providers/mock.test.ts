@@ -33,19 +33,59 @@ describe('MockProvider', () => {
   it('verifies valid signatures and rejects tampering, wrong secret, stale/future timestamps', async () => {
     const body = '{"id":"evt_1"}';
     const ts = NOW / 1000;
-    expect(await p.verifyWebhook(body, headers(await signMockPayload(SECRET, body, ts)))).toBe(true);
-    expect(await p.verifyWebhook(body + ' ', headers(await signMockPayload(SECRET, body, ts)))).toBe(false);
-    expect(await p.verifyWebhook(body, headers(await signMockPayload('w'.repeat(40), body, ts)))).toBe(false);
-    expect(await p.verifyWebhook(body, headers(await signMockPayload(SECRET, body, ts - 301)))).toBe(false);
-    expect(await p.verifyWebhook(body, headers(await signMockPayload(SECRET, body, ts + 301)))).toBe(false);
+    expect(await p.verifyWebhook(body, headers(await signMockPayload(SECRET, body, ts)))).toBe(
+      true
+    );
+    expect(
+      await p.verifyWebhook(body + ' ', headers(await signMockPayload(SECRET, body, ts)))
+    ).toBe(false);
+    expect(
+      await p.verifyWebhook(body, headers(await signMockPayload('w'.repeat(40), body, ts)))
+    ).toBe(false);
+    expect(
+      await p.verifyWebhook(body, headers(await signMockPayload(SECRET, body, ts - 301)))
+    ).toBe(false);
+    expect(
+      await p.verifyWebhook(body, headers(await signMockPayload(SECRET, body, ts + 301)))
+    ).toBe(false);
     expect(await p.verifyWebhook(body, new Headers())).toBe(false);
     expect(await p.verifyWebhook(body, headers('garbage'))).toBe(false);
   });
 
   it('parseEvent validates shape', () => {
-    const e = p.parseEvent(JSON.stringify({ id: 'evt_1', type: 'payment.paid', created: 1, data: { ref: 'mock_x', amount_sen: 1200, currency: 'MYR' } }));
-    expect(e).toMatchObject({ eventId: 'evt_1', type: 'payment.paid', gatewayRef: 'mock_x', amountSen: 1200, currency: 'MYR' });
-    expect(p.parseEvent(JSON.stringify({ id: 'e', type: 'refund', created: 1, data: { ref: 'r', amount_sen: 1, currency: 'MYR' } })).type).toBe('payment.other');
-    expect(() => p.parseEvent(JSON.stringify({ id: 'e', type: 'payment.paid', data: { ref: 'r', amount_sen: 1.5, currency: 'MYR' } }))).toThrow();
+    const e = p.parseEvent(
+      JSON.stringify({
+        id: 'evt_1',
+        type: 'payment.paid',
+        created: 1,
+        data: { ref: 'mock_x', amount_sen: 1200, currency: 'MYR' }
+      })
+    );
+    expect(e).toMatchObject({
+      eventId: 'evt_1',
+      type: 'payment.paid',
+      gatewayRef: 'mock_x',
+      amountSen: 1200,
+      currency: 'MYR'
+    });
+    expect(
+      p.parseEvent(
+        JSON.stringify({
+          id: 'e',
+          type: 'refund',
+          created: 1,
+          data: { ref: 'r', amount_sen: 1, currency: 'MYR' }
+        })
+      ).type
+    ).toBe('payment.other');
+    expect(() =>
+      p.parseEvent(
+        JSON.stringify({
+          id: 'e',
+          type: 'payment.paid',
+          data: { ref: 'r', amount_sen: 1.5, currency: 'MYR' }
+        })
+      )
+    ).toThrow();
   });
 });

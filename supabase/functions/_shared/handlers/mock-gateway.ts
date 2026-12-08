@@ -8,7 +8,12 @@
  */
 import { randomHex } from '../crypto.ts';
 import { corsHeaders, json, readTextLimited } from '../http.ts';
-import { MOCK_REF_PATTERN, MOCK_SIGNATURE_HEADER, signMockPayload, type MockEventBody } from '../providers/mock.ts';
+import {
+  MOCK_REF_PATTERN,
+  MOCK_SIGNATURE_HEADER,
+  signMockPayload,
+  type MockEventBody
+} from '../providers/mock.ts';
 import type { OrderStore } from '../store.ts';
 
 export interface MockGatewayDeps {
@@ -73,7 +78,11 @@ export async function handleMockGateway(req: Request, deps: MockGatewayDeps): Pr
     data: { ref, amount_sen: order.totalSen, currency: 'MYR' }
   };
   const body = JSON.stringify(event);
-  const signature = await signMockPayload(deps.config.mockWebhookSecret, body, Math.floor(nowMs / 1000));
+  const signature = await signMockPayload(
+    deps.config.mockWebhookSecret,
+    body,
+    Math.floor(nowMs / 1000)
+  );
 
   const deliver = deps.deliver ?? ((url: string, init: RequestInit) => fetch(url, init));
   const res = await deliver(deps.config.webhookUrl, {

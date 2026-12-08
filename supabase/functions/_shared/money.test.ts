@@ -24,5 +24,7 @@ describe('parseRinggitToSen', () => {
     ['0.05', 5],
     [' 6.50 ', 650]
   ])('%s -> %i', (s, sen) => expect(parseRinggitToSen(s)).toBe(sen));
-  it.each(['', '1.234', '-1', '1e3', 'abc'])('rejects %j', (s) => expect(() => parseRinggitToSen(s)).toThrow());
+  it.each(['', '1.234', '-1', '1e3', 'abc'])('rejects %j', (s) =>
+    expect(() => parseRinggitToSen(s)).toThrow()
+  );
 });
