@@ -106,6 +106,8 @@ export const en = {
   'staff.password': 'Password',
   'staff.signInError': 'Sign-in failed. Check your email and password.',
   'staff.notOwner': 'This account is not allowed to manage orders.',
+  'staff.sessionExpired': 'Your session ended. Please sign in again.',
+  'staff.signingIn': 'Signing in…',
   'staff.orders': 'Orders',
   'staff.stats': 'Sales',
   'staff.menu': 'Menu',
@@ -113,12 +115,176 @@ export const en = {
   'staff.col.preparing': 'Preparing',
   'staff.col.ready': 'Ready',
   'staff.col.done': 'Done',
+  'staff.boardHint': 'Online orders appear here automatically.',
   'staff.pauseOnline': 'Pause online orders',
   'staff.manualCash': 'Manual order (cash)',
   'staff.exportCsv': 'Export CSV',
-  'staff.boardPlaceholder': 'Order board (live via Supabase Realtime) goes here.',
-  'staff.statsPlaceholder': "Today's sales, best sellers and CSV export go here.",
-  'staff.menuPlaceholder': 'Sold-out toggles per item go here.'
+
+  'method.short.tng': 'TNG',
+  'method.short.fpx': 'FPX',
+  'method.short.cash': 'Cash',
+
+  // demo
+  'demo.tag': 'Demo',
+  'demo.note': 'Sample data in this browser only. No real orders or payments.',
+  'demo.loginHint': 'Demo: any email and password signs you in.',
+  'demo.simulateOrder': 'Simulate online order',
+  'demo.disconnect': 'Drop connection',
+  'demo.reconnect': 'Reconnect',
+  'demo.expire': 'Expire session',
+
+  // shift
+  'shift.start': 'Start shift',
+  'shift.on': 'Shift on',
+  'shift.reminder':
+    'Start your shift to hear a chime for each new paid order and keep the screen awake.',
+  'shift.wakeUnsupported':
+    'This browser cannot keep the screen awake. Turn off Auto-Lock in iPad Settings.',
+  'shift.wakeDenied':
+    'Could not keep the screen awake. Keep the iPad plugged in and turn off Auto-Lock.',
+  'shift.soundOff': 'Sound could not start. Tap Start shift again.',
+
+  // connection
+  'conn.reconnecting':
+    'Reconnecting… New orders may be delayed. The board refreshes automatically when the connection is back.',
+  'conn.live': 'Live',
+  'conn.connecting': 'Connecting…',
+  'conn.offline': 'Offline',
+
+  // board
+  'board.tabs': 'Order status',
+  'board.empty.new': 'No new orders',
+  'board.empty.newSub': 'New paid orders appear here automatically.',
+  'board.empty.preparing': 'Nothing in preparation',
+  'board.empty.preparingSub': 'Start an order from the New tab.',
+  'board.empty.ready': 'Nothing waiting for pickup',
+  'board.empty.readySub': 'Orders marked ready show here.',
+  'board.empty.done': 'No completed orders yet today',
+  'board.empty.doneSub': '',
+  'board.newTag': 'New',
+  'board.justNow': 'just now',
+  'board.minAgo': '{n} min ago',
+  'board.hAgo': '{h} h {m} min ago',
+  'board.advance.received': 'Start preparing',
+  'board.advance.preparing': 'Mark ready',
+  'board.advance.ready': 'Collected',
+  'board.completedAt': 'Collected {time}',
+  'board.cancelledAt': 'Cancelled {time}',
+  'board.cancel': 'Cancel order',
+  'board.markPaid': 'Mark paid',
+  'board.paid': 'Paid',
+  'board.unpaid': 'Unpaid',
+  'board.note': 'Note: {note}',
+  'board.moved': '#{no} moved to {status}',
+  'board.undo': 'Undo',
+  'board.undone': '#{no} moved back to {status}',
+  'board.markedPaid': '#{no} marked paid',
+  'board.cancelled': '#{no} cancelled',
+  'board.items.one': '1 item',
+  'board.items.other': '{n} items',
+  'board.loadError': 'Could not load orders. Retrying…',
+
+  // cancel dialog
+  'cancel.title': 'Cancel order #{no}?',
+  'cancel.online':
+    'This order was paid online ({total}). The app does not refund automatically: refund the customer in the payment gateway dashboard.',
+  'cancel.cash': 'Return {total} in cash to the customer if they paid.',
+  'cancel.cashPending': 'No payment was taken for this order.',
+  'cancel.confirm': 'Cancel order',
+  'cancel.keep': 'Keep order',
+
+  // manual cash order
+  'cash.title': 'New cash order',
+  'cash.open': 'New cash order',
+  'cash.search': 'Search items',
+  'cash.all': 'All',
+  'cash.noResults': 'No items match “{q}”',
+  'cash.options': 'Options',
+  'cash.ticket': 'Order',
+  'cash.empty': 'Tap items to add them.',
+  'cash.name': 'Customer name',
+  'cash.walkIn': 'Walk-in',
+  'cash.note': 'Order note',
+  'cash.received': 'Cash received',
+  'cash.receivedHint':
+    'Untick if the customer pays later. The order shows Unpaid until you tap Mark paid.',
+  'cash.total': 'Total',
+  'cash.create': 'Create order · {price}',
+  'cash.creating': 'Creating…',
+  'cash.created': '#{no} created · {price}',
+  'cash.createdUnpaid': '#{no} created · {price} · Unpaid',
+  'cash.remove': 'Remove {name}',
+  'cash.less': 'One less {name}',
+  'cash.more': 'One more {name}',
+  'cash.addItem': 'Add {name}',
+  'cash.addWithOptions': 'Add · {price}',
+  'cash.close': 'Close',
+  'cash.pausedNote': 'Online ordering is paused. Walk-up cash orders still work.',
+  'cash.limit': 'An order can have at most 30 lines and 20 of each.',
+  'cash.priceNote': 'The final price is calculated by the server.',
+
+  // menu manager
+  'menuMgr.onlineOpen': 'Online ordering is open',
+  'menuMgr.onlinePaused': 'Online ordering is paused',
+  'menuMgr.onlineOpenSub': 'Customers can order and pay from their phones.',
+  'menuMgr.onlinePausedSub':
+    'Customers see “paused” and cannot order online. Walk-up cash orders still work.',
+  'menuMgr.pause': 'Pause online orders',
+  'menuMgr.available': 'Available',
+  'menuMgr.soldOut': 'Sold out',
+  'menuMgr.hint': 'Switch off to show an item as sold out to customers.',
+  'menuMgr.counts': '{out} sold out · {n} items',
+  'menuMgr.saved': '{name}: {state}',
+
+  // stats
+  'stats.title': 'Sales',
+  'stats.date': 'Business day',
+  'stats.today': 'Today',
+  'stats.sales': 'Sales',
+  'stats.orders': 'Orders',
+  'stats.avg': 'Avg order',
+  'stats.online': 'Online',
+  'stats.cash': 'Cash',
+  'stats.split': 'TNG {tng} · FPX {fpx}',
+  'stats.cashPending': 'Unpaid cash: {n} orders · {total}',
+  'stats.cancelled': 'Cancelled: {n} orders · {total} (not in sales)',
+  'stats.best': 'Best sellers',
+  'stats.bestUnit': 'Cups / pieces sold',
+  'stats.byHour': 'Sales by hour',
+  'stats.noSales': 'No sales on this day.',
+  'stats.export': 'Export CSV',
+  'stats.exported': 'Exported {n} orders',
+  'stats.exportEmpty': 'No orders on this day to export.',
+  'stats.loadError': 'Could not load sales. Try again.',
+
+  // csv
+  'csv.date': 'Business date',
+  'csv.orderNo': 'Order no',
+  'csv.paidAt': 'Time',
+  'csv.status': 'Status',
+  'csv.method': 'Payment method',
+  'csv.payment': 'Payment',
+  'csv.name': 'Pickup name',
+  'csv.orderNote': 'Order note',
+  'csv.item': 'Item',
+  'csv.options': 'Options',
+  'csv.lineNote': 'Item note',
+  'csv.qty': 'Qty',
+  'csv.unit': 'Unit price (RM)',
+  'csv.lineTotal': 'Line total (RM)',
+  'csv.orderTotal': 'Order total (RM)',
+
+  // option summary
+  'optsum.sugar': 'Sugar {n}%',
+
+  // errors
+  'err.stale_status': 'This order was already updated. The board has been refreshed.',
+  'err.invalid_transition': 'That action is no longer possible for this order.',
+  'err.item_sold_out': '{name} is sold out.',
+  'err.item_unavailable': '{name} is not available.',
+  'err.network': 'No connection. Check the Wi-Fi and try again.',
+  'err.forbidden': 'This account is not allowed to do that.',
+  'err.generic': 'Something went wrong. Try again.'
 } as const;
 
 export type MessageKey = keyof typeof en;

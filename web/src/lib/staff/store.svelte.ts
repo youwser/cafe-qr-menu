@@ -1,0 +1,456 @@
+/**
+ * Staff app state (one owner, one iPad). Lives for the whole /staff session so the
+ * chime, live connection and board survive switching between Orders / Sales / Menu.
+ *
+ * Data rules:
+ *  - Realtime events and payloads are only a hint: every event triggers a refetch.
+ *  - Refetch on (re)connect, on page visibility, when the browser comes back online,
+ *    and every 60 s as a safety net, so no paid order is ever missed.
+ *  - Writes are optimistic where it helps the owner (advance, sold-out) and are
+ *    reverted by a refetch if the server says no.
+ */
+import { t } from '#lib/i18n/index.svelte.ts';
+import { buildCatalog, formatSen, type PricingCatalog } from '#lib/shared.ts';
+import type { OrderStatus } from '#lib/status.ts';
+import { loadStaffApi } from './api.ts';
+import { chime, requestWakeLock, unlockAudio, type WakeState } from './chime.ts';
+import { businessDate, DEFAULT_TZ } from './format.ts';
+import {
+  StaffError,
+  type BoardOrder,
+  type CashOrderInput,
+  type CashOrderResult,
+  type ConnectionState,
+  type StaffApi,
+  type StaffMenu,
+  type StaffSession
+} from './types.ts';
+
+export type BoardTab = 'new' | 'preparing' | 'ready' | 'done';
+export const BOARD_TABS: readonly BoardTab[] = ['new', 'preparing', 'ready', 'done'];
+const TAB_STATUS: Record<Exclude<BoardTab, 'done'>, OrderStatus> = {
+  new: 'received',
+  preparing: 'preparing',
+  ready: 'ready'
+};
+const NEXT: Partial<Record<OrderStatus, OrderStatus>> = {
+  received: 'preparing',
+  preparing: 'ready',
+  ready: 'collected'
+};
+
+export const UNDO_MS = 5000;
+const SAFETY_REFRESH_MS = 60_000;
+const CLOCK_MS = 15_000;
+
+export interface Toast {
+  id: number;
+  message: string;
+  kind: 'info' | 'error';
+  undo?: () => void;
+}
+
+export function tabOf(o: BoardOrder): BoardTab {
+  switch (o.status) {
+    case 'received':
+      return 'new';
+    case 'preparing':
+      return 'preparing';
+    case 'ready':
+      return 'ready';
+    default:
+      return 'done';
+  }
+}
+
+/** Orders for one tab: oldest first; Done (today's collected + cancelled) newest first. */
+export function ordersForTab(orders: readonly BoardOrder[], tab: BoardTab, today: string) {
+  if (tab === 'done') {
+    return orders
+      .filter(
+        (o) => (o.status === 'collected' || o.status === 'cancelled') && o.business_date === today
+      )
+      .sort((a, b) => b.status_updated_at.localeCompare(a.status_updated_at));
+  }
+  return orders
+    .filter((o) => o.status === TAB_STATUS[tab])
+    .sort((a, b) => a.paid_at.localeCompare(b.paid_at));
+}
+
+class StaffStore {
+  api = $state.raw<StaffApi | null>(null);
+  ready = $state(false);
+  session = $state<StaffSession | null>(null);
+  /** Set when a session ended unexpectedly (expired / signed out elsewhere). */
+  sessionEnded = $state(false);
+
+  menu = $state<StaffMenu | null>(null);
+  orders = $state<BoardOrder[]>([]);
+  loaded = $state(false);
+  loadError = $state(false);
+  connection = $state<ConnectionState>('connecting');
+  everLive = $state(false);
+  now = $state(Date.now());
+
+  shiftStarted = $state(false);
+  soundOk = $state(false);
+  wake = $state<WakeState>('off');
+
+  tab = $state<BoardTab>('new');
+  busy = $state<Record<string, boolean>>({});
+  toast = $state<Toast | null>(null);
+
+  tz = $derived(this.menu?.timezone ?? DEFAULT_TZ);
+  today = $derived(businessDate(this.now, this.tz));
+  catalog = $derived<PricingCatalog | null>(
+    this.menu ? buildCatalog(this.menu.items, this.menu.options, this.menu.categories) : null
+  );
+  counts = $derived(
+    Object.fromEntries(
+      BOARD_TABS.map((tab) => [tab, ordersForTab(this.orders, tab, this.today).length])
+    ) as Record<BoardTab, number>
+  );
+  /** Show the "Reconnecting…" banner. */
+  reconnecting = $derived(
+    this.connection === 'offline' || (this.connection === 'connecting' && this.everLive)
+  );
+
+  #known = new Set<string>();
+  #firstLoad = true;
+  #seq = 0;
+  #stops: (() => void)[] = [];
+  #authUnsub: (() => void) | null = null;
+  #toastTimer: ReturnType<typeof setTimeout> | undefined;
+  #toastSeq = 0;
+
+  async init(): Promise<void> {
+    if (this.api) return;
+    const api = await loadStaffApi();
+    this.api = api;
+    this.session = await api.getSession().catch(() => null);
+    this.#authUnsub = api.onAuthChange((s) => {
+      const had = this.session !== null;
+      this.session = s;
+      if (!s && had) this.#ended();
+    });
+    this.ready = true;
+  }
+
+  #ended() {
+    this.session = null;
+    this.sessionEnded = true;
+    this.stopLive();
+  }
+
+  async signIn(email: string, password: string): Promise<void> {
+    const api = this.api!;
+    const s = await api.signIn(email, password);
+    if (!s.isOwner) {
+      await api.signOut().catch(() => {});
+      throw new StaffError('forbidden');
+    }
+    this.sessionEnded = false;
+    this.session = s;
+  }
+
+  async signOut(): Promise<void> {
+    this.stopLive();
+    const api = this.api;
+    this.session = null;
+    this.sessionEnded = false;
+    await api?.signOut().catch(() => {});
+  }
+
+  // ---- live data ------------------------------------------------------------
+  startLive(): void {
+    if (this.#stops.length || !this.api) return;
+    const api = this.api;
+    this.#firstLoad = true;
+    this.#known.clear();
+
+    this.#stops.push(
+      api.subscribe({
+        onChange: () => void this.refreshBoard(),
+        onStatus: (s) => {
+          this.connection = s;
+          if (s === 'live') {
+            this.everLive = true;
+            void this.refreshAll(); // (re)connected: fetch everything so nothing is missed
+          }
+        }
+      })
+    );
+
+    const clock = setInterval(() => (this.now = Date.now()), CLOCK_MS);
+    const safety = setInterval(() => void this.refreshBoard(), SAFETY_REFRESH_MS);
+    this.#stops.push(
+      () => clearInterval(clock),
+      () => clearInterval(safety)
+    );
+
+    if (typeof document !== 'undefined') {
+      const onVisible = () => {
+        if (document.visibilityState !== 'visible') return;
+        this.now = Date.now();
+        void this.refreshAll();
+        if (this.shiftStarted) void requestWakeLock().then((w) => (this.wake = w));
+      };
+      const onOnline = () => void this.refreshAll();
+      const onOffline = () => (this.connection = 'offline');
+      document.addEventListener('visibilitychange', onVisible);
+      window.addEventListener('online', onOnline);
+      window.addEventListener('offline', onOffline);
+      this.#stops.push(() => {
+        document.removeEventListener('visibilitychange', onVisible);
+        window.removeEventListener('online', onOnline);
+        window.removeEventListener('offline', onOffline);
+      });
+    }
+    void this.refreshAll();
+  }
+
+  stopLive(): void {
+    for (const s of this.#stops.splice(0)) s();
+  }
+
+  async refreshAll(): Promise<void> {
+    await Promise.all([this.refreshMenu(), this.refreshBoard()]);
+  }
+
+  async refreshMenu(): Promise<void> {
+    if (!this.api || !this.session) return;
+    try {
+      this.menu = await this.api.fetchMenu();
+    } catch (e) {
+      this.#handle(e, { silent: true });
+    }
+  }
+
+  async refreshBoard(): Promise<void> {
+    if (!this.api || !this.session) return;
+    const seq = ++this.#seq;
+    this.now = Date.now();
+    try {
+      const orders = await this.api.fetchBoard(this.today);
+      if (seq !== this.#seq) return; // a newer refresh already landed
+      const fresh = orders.filter(
+        (o) => o.status === 'received' && o.payment_method !== 'cash' && !this.#known.has(o.id)
+      );
+      for (const o of orders) this.#known.add(o.id);
+      if (!this.#firstLoad && fresh.length && this.shiftStarted) chime();
+      this.#firstLoad = false;
+      this.orders = orders;
+      this.loaded = true;
+      this.loadError = false;
+    } catch (e) {
+      if (seq !== this.#seq) return;
+      this.loadError = true;
+      this.#handle(e, { silent: true });
+    }
+  }
+
+  // ---- shift --------------------------------------------------------------------
+  /** Must run inside the tap handler (browsers unlock audio only on a user gesture). */
+  async startShift(): Promise<void> {
+    const sound = unlockAudio();
+    this.soundOk = await sound;
+    if (this.soundOk) chime();
+    this.wake = await requestWakeLock();
+    this.shiftStarted = true;
+  }
+
+  // ---- actions --------------------------------------------------------------------
+  #patch(id: string, patch: Partial<BoardOrder>) {
+    this.orders = this.orders.map((o) => (o.id === id ? { ...o, ...patch } : o));
+  }
+
+  #setBusy(id: string, v: boolean) {
+    const next = { ...this.busy };
+    if (v) next[id] = true;
+    else delete next[id];
+    this.busy = next;
+  }
+
+  async advance(o: BoardOrder): Promise<void> {
+    const next = NEXT[o.status];
+    if (!next || this.busy[o.id] || !this.api) return;
+    const from = o.status;
+    this.#setBusy(o.id, true);
+    this.#patch(o.id, { status: next, status_updated_at: new Date().toISOString() });
+    try {
+      await this.api.advance(o.id, from);
+      this.showToast(t('board.moved', { no: o.order_no, status: t(`status.${next}`) }), {
+        undo: () => void this.undo(o, next)
+      });
+    } catch (e) {
+      this.#handle(e);
+      void this.refreshBoard();
+    } finally {
+      this.#setBusy(o.id, false);
+    }
+  }
+
+  async undo(o: BoardOrder, current: OrderStatus): Promise<void> {
+    if (!this.api) return;
+    this.dismissToast();
+    this.#setBusy(o.id, true);
+    try {
+      const prev = await this.api.undoAdvance(o.id, current);
+      this.#patch(o.id, { status: prev });
+      this.showToast(t('board.undone', { no: o.order_no, status: t(`status.${prev}`) }));
+    } catch (e) {
+      this.#handle(e);
+    } finally {
+      this.#setBusy(o.id, false);
+      void this.refreshBoard();
+    }
+  }
+
+  async cancel(o: BoardOrder): Promise<boolean> {
+    if (!this.api) return false;
+    this.#setBusy(o.id, true);
+    try {
+      await this.api.cancel(o.id);
+      this.#patch(o.id, { status: 'cancelled', status_updated_at: new Date().toISOString() });
+      this.showToast(t('board.cancelled', { no: o.order_no }));
+      return true;
+    } catch (e) {
+      this.#handle(e);
+      void this.refreshBoard();
+      return false;
+    } finally {
+      this.#setBusy(o.id, false);
+    }
+  }
+
+  async markPaid(o: BoardOrder): Promise<void> {
+    if (!this.api || this.busy[o.id]) return;
+    this.#setBusy(o.id, true);
+    try {
+      await this.api.markCashPaid(o.id);
+      this.#patch(o.id, { cash_pending: false });
+      this.showToast(t('board.markedPaid', { no: o.order_no }));
+    } catch (e) {
+      this.#handle(e);
+      void this.refreshBoard();
+    } finally {
+      this.#setBusy(o.id, false);
+    }
+  }
+
+  /** Throws StaffError for the sheet to show (auth errors also end the session). */
+  async createCashOrder(input: CashOrderInput): Promise<CashOrderResult> {
+    if (!this.api) throw new StaffError('unknown');
+    try {
+      const r = await this.api.createCashOrder(input);
+      this.#known.add(r.order_id);
+      this.tab = 'new';
+      const price = formatSen(r.total_sen);
+      this.showToast(
+        r.cash_pending
+          ? t('cash.createdUnpaid', { no: r.order_no, price })
+          : t('cash.created', { no: r.order_no, price })
+      );
+      void this.refreshBoard();
+      return r;
+    } catch (e) {
+      const err = e instanceof StaffError ? e : new StaffError('unknown');
+      if (err.code === 'auth') this.#ended();
+      if (err.code === 'item_sold_out') void this.refreshMenu();
+      throw err;
+    }
+  }
+
+  async setSoldOut(itemId: string, soldOut: boolean): Promise<void> {
+    if (!this.api || !this.menu) return;
+    const item = this.menu.items.find((i) => i.id === itemId);
+    if (!item) return;
+    this.menu = {
+      ...this.menu,
+      items: this.menu.items.map((i) => (i.id === itemId ? { ...i, sold_out: soldOut } : i))
+    };
+    try {
+      await this.api.setSoldOut(itemId, soldOut);
+    } catch (e) {
+      this.#handle(e);
+      void this.refreshMenu();
+    }
+  }
+
+  async setOnlinePaused(paused: boolean): Promise<void> {
+    if (!this.api || !this.menu) return;
+    this.menu = { ...this.menu, onlinePaused: paused };
+    try {
+      await this.api.setOnlinePaused(paused);
+    } catch (e) {
+      this.#handle(e);
+      void this.refreshMenu();
+    }
+  }
+
+  // ---- feedback ----------------------------------------------------------------
+  showToast(message: string, opts: { kind?: Toast['kind']; undo?: () => void } = {}): void {
+    clearTimeout(this.#toastTimer);
+    const id = ++this.#toastSeq;
+    this.toast = { id, message, kind: opts.kind ?? 'info', undo: opts.undo };
+    this.#toastTimer = setTimeout(
+      () => {
+        if (this.toast?.id === id) this.toast = null;
+      },
+      opts.undo ? UNDO_MS : opts.kind === 'error' ? 6000 : 3000
+    );
+  }
+
+  dismissToast(): void {
+    clearTimeout(this.#toastTimer);
+    this.toast = null;
+  }
+
+  #handle(e: unknown, opts: { silent?: boolean } = {}): void {
+    const err = e instanceof StaffError ? e : new StaffError('unknown');
+    if (err.code === 'auth') {
+      this.#ended();
+      return;
+    }
+    if (opts.silent && err.code === 'network') return;
+    this.showToast(errorMessage(err, this.menu), { kind: 'error' });
+  }
+
+  /** Test/demo helper: forget everything (used on sign-out). */
+  reset(): void {
+    this.stopLive();
+    this.orders = [];
+    this.menu = null;
+    this.loaded = false;
+    this.everLive = false;
+    this.connection = 'connecting';
+    this.toast = null;
+  }
+
+  dispose(): void {
+    this.stopLive();
+    this.#authUnsub?.();
+  }
+}
+
+export function errorMessage(err: StaffError, menu: StaffMenu | null): string {
+  const itemName = () => menu?.items.find((i) => i.id === err.detail)?.name ?? err.detail ?? '';
+  switch (err.code) {
+    case 'stale_status':
+      return t('err.stale_status');
+    case 'invalid_transition':
+      return t('err.invalid_transition');
+    case 'item_sold_out':
+      return t('err.item_sold_out', { name: itemName() });
+    case 'item_unavailable':
+      return t('err.item_unavailable', { name: itemName() });
+    case 'network':
+      return t('err.network');
+    case 'forbidden':
+      return t('err.forbidden');
+    default:
+      return t('err.generic');
+  }
+}
+
+export const staff = new StaffStore();
