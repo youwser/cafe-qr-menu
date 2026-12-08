@@ -1,0 +1,109 @@
+# CLAUDE.md: rules for agents working in this repo
+
+QR ordering for a takeaway coffee truck (Malaysia). SvelteKit 3 static SPA on
+Cloudflare Pages + Supabase (Postgres, Auth, Realtime, Edge Functions). Budget: RM0/month.
+See README.md for setup and architecture. **These rules are non-negotiable.** If a task
+seems to need breaking one, stop and ask the project manager.
+
+## 1. Never commit secrets
+- Real env files (`.env`, `.env.local`, `supabase/functions/.env`) are gitignored. Only
+  `*.env.example` files are committed, with placeholder values.
+- The **service-role key** and **gateway secrets/keys** (`MOCK_WEBHOOK_SECRET`,
+  `RATE_LIMIT_SALT`, `CHIP_*`, `HITPAY_*`) live ONLY in Edge Function env
+  (`supabase secrets set`). Never in `web/`, never in `VITE_*` vars, never in logs,
+  error messages or test fixtures that look real.
+- `web/` may only use `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` (public by design).
+- CI fails if a real `.env` file is tracked or `web/src` mentions the service role.
+
+## 2. Money is integer sen
+- RM 12.50 = `1250`. Columns are `integer` named `*_sen`. No float/numeric money anywhere
+  (DB test `no money column uses a floating point or numeric type` enforces it).
+- Convert to text only with `formatSen()` (`supabase/functions/_shared/money.ts`).
+  ESLint forbids `/ 100` outside money.ts. Gateways that want decimals: convert from sen
+  with string formatting, never `amount / 100`.
+
+## 3. The server prices everything
+- Clients send ONLY `item_id`, `options`, `qty`, `note` per line, plus pickup name, order
+  note and method. Any price/total field is rejected (`invalid_cart` / `invalid_line`).
+- **Authority:** SQL `private.price_lines()` (migration `..._private_functions.sql`).
+  **Mirror for UI:** `supabase/functions/_shared/pricing.ts`.
+  Change both together; `npm run test:db` (pricing-parity) must pass.
+- Option surcharges come from `public.option_prices` (iced, large, extras), not code.
+
+## 4. Payments
+- An order becomes paid ONLY via `payment-webhook` → `provider.verifyWebhook()` (signature
+  check) → `apply_payment_event` RPC, which requires amount == `total_sen` and MYR.
+- `payment_events` has `unique(provider, event_id)`: duplicates are no-ops. Keep it that way.
+- New providers implement `PaymentProvider` (`_shared/providers/types.ts`): `createPayment`,
+  `verifyWebhook`, `parseEvent`. `ChipProvider` / `HitPayProvider` are stubs that throw;
+  implement with signature verification + fixture tests before enabling. Do not call any
+  real gateway from tests.
+- Mock provider: HMAC-SHA256 over `${t}.${rawBody}` with `MOCK_WEBHOOK_SECRET`, header
+  `x-mock-signature: t=..,v1=..`. Needs `ALLOW_MOCK_PAYMENTS=true`. **Never in production.**
+
+## 5. Database security (RLS)
+- RLS is enabled on **every** table (public and private). New tables: enable RLS, add
+  explicit grants and policies in the same migration. Default privileges were revoked,
+  so nothing is reachable unless you grant it. `rls.test.ts` checks all of this.
+- `anon`: SELECT active `categories`, `menu_items`, `option_prices`, and `settings`;
+  EXECUTE `get_order_status(token)` only. No access to orders/order_items/payment_events.
+- Owner = authenticated user with JWT `app_metadata.role = 'owner'` (set via SQL/service
+  role; users cannot change app_metadata). Checked by `private.is_owner()` in RPCs and
+  inline in RLS policies. Owner reads only PAID orders (`paid_at is not null`).
+- All writes go through SECURITY DEFINER RPCs with `set search_path = ''` and explicit
+  `grant execute`. Owner RPCs: `advance_order(id, from)`, `cancel_order(id)`,
+  `create_cash_order(lines, name, note)`, `set_item_sold_out`, `set_online_paused`,
+  `get_today_stats`. Service-role-only RPCs: `create_online_order`, `attach_payment_ref`,
+  `apply_payment_event`, `get_order_by_gateway_ref`.
+- `private` schema is not exposed by the API. Put helpers there.
+- Errors for clients: `private.order_error(code, detail)` (hint `order_error`). Codes are
+  listed in `_shared/validation.ts` `ORDER_ERROR_CODES`. Never leak raw DB errors.
+
+## 6. Order status lifecycle
+`awaiting_payment` → (verified webhook) → `received` → `preparing` → `ready` → `collected`.
+`awaiting_payment` → (15 min, `private.expire_unpaid_orders` via pg_cron) → `expired`.
+`received|preparing|ready` → (owner) → `cancelled` (refund done manually outside the app).
+Cash orders start at `received`. A verified late payment on an `expired` order is still
+accepted (real money). `advance_order` requires the expected current status (stale taps fail).
+- Order numbers (`A001`…) are assigned **when the order becomes paid** (cash: at
+  creation), per business day in `settings.timezone` (Asia/Kuala_Lumpur), so unpaid
+  orders never consume numbers.
+- The staff board only ever shows paid statuses; customers see status via the token RPC only.
+
+## 7. Input limits and privacy
+- qty 1–20 per line, ≤30 lines, pickup name 1–30 chars, notes ≤80 chars (code points),
+  text normalised by `cleanText` / `private.clean_text` (keep in sync).
+- create-order is rate-limited per hashed client IP (10 per 10 min); raw IPs are never stored.
+- Reject sold-out/inactive items, and online orders while `settings.online_paused`.
+- Store NO personal data beyond pickup name. No phone, email or address fields
+  (the prototype's phone field was intentionally dropped). Gateways that require an
+  email get a business-owned placeholder.
+- Status URLs contain a secret token: keep `Referrer-Policy: no-referrer`, and do not
+  send tokens to analytics or third parties.
+
+## 8. Web app conventions
+- SvelteKit **3**: config lives in `web/vite.config.ts` (`sveltekit({...})`), no
+  `svelte.config.js`. Import app code with `#lib/...` (package.json subpath imports,
+  include the file extension) and shared code from `#lib/shared.ts`.
+- Svelte 5 runes. All user-facing text goes through `t()` from `#lib/i18n/index.svelte.ts`;
+  add keys to `en.ts` (zh/ms dictionaries come later as `Partial<Messages>`).
+- Use the CSS variables in `web/src/app.css` (prototype design tokens). Touch targets ≥44px.
+- Keep customer pages light: plain `fetch` (`#lib/api/public.ts`). `supabase-js` is only
+  lazy-loaded on staff pages (`#lib/api/staff.ts`).
+- Customer status page polls every 5 s (`STATUS_POLL_MS`), stopping at terminal statuses.
+  Staff board uses Realtime (`subscribeToOrders`, currently a stub): refetch on events.
+
+## 9. Folder layout
+```
+supabase/migrations/        append-only. Never edit an applied migration; add a new one
+supabase/seed.sql           placeholder menu (idempotent upserts)
+supabase/functions/_shared/ runtime-agnostic TS shared by Edge Functions + web
+supabase/functions/<fn>/    thin Deno entrypoints (Deno.serve + supabase-js wiring)
+supabase/tests/             vitest DB tests (shim = test-only fake Supabase)
+web/src/lib, web/src/routes SvelteKit app
+```
+
+## 10. Before you finish a change
+Run `npm run lint && npm run typecheck && npm run check:deno && npm test && npm run build`
+(DB tests need Postgres, see README). Add tests for new RPCs (as anon, non-owner and owner).
+Commit messages end with the co-author line used in this repo. Never push without approval.
