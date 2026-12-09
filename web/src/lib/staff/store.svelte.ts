@@ -142,6 +142,8 @@ class StaffStore {
   #authUnsub: (() => void) | null = null;
   #toastTimer: ReturnType<typeof setTimeout> | undefined;
   #toastSeq = 0;
+  /** Last status reported by the live subscription (the browser's online/offline is only a hint). */
+  #rtStatus: ConnectionState = 'connecting';
   // Previous and current pointer click anywhere (document capture listener). A tap is
   // "the second tap of a double tap" only if the click right before it was a board action.
   #prevTap: { t: number; x: number; y: number; action: boolean } | null = null;
@@ -207,6 +209,7 @@ class StaffStore {
       api.subscribe({
         onChange: () => void this.refreshBoard(),
         onStatus: (s) => {
+          this.#rtStatus = s;
           this.connection = s;
           if (s === 'live') {
             this.everLive = true;
@@ -230,7 +233,15 @@ class StaffStore {
         void this.refreshAll();
         if (this.shiftStarted) void requestWakeLock().then((w) => (this.wake = w));
       };
-      const onOnline = () => void this.refreshAll();
+      // Back online: refetch, then show what the live subscription last reported. If the
+      // socket survived a short drop it is still 'live' and emits nothing new, so the
+      // banner must not wait for an event that never comes.
+      const onOnline = async () => {
+        this.connection = 'connecting';
+        await this.refreshAll();
+        if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+        this.connection = this.loadError ? 'offline' : this.#rtStatus;
+      };
       const onOffline = () => (this.connection = 'offline');
       document.addEventListener('visibilitychange', onVisible);
       window.addEventListener('online', onOnline);
