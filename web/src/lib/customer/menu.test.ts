@@ -1,0 +1,87 @@
+import { describe, expect, it } from 'vitest';
+import { DEMO_CATEGORIES, DEMO_ITEMS, DEMO_OPTIONS } from '#lib/demo/menu-data.ts';
+import { buildCatalog } from '#lib/shared.ts';
+import {
+  cartTotal,
+  defaultOptions,
+  matchesQuery,
+  needsOptions,
+  optionChoices,
+  optionParts,
+  reconcileCart,
+  unitPrice
+} from './menu.ts';
+
+const items = DEMO_ITEMS.map((i) => ({ ...i }));
+const cat = () => buildCatalog(items, DEMO_OPTIONS, DEMO_CATEGORIES);
+const byId = (id: string) => items.find((i) => i.id === id)!;
+
+describe('customer menu helpers', () => {
+  it('quick add only for items without options; explicit defaults', () => {
+    expect(needsOptions(byId('croissant'))).toBe(false);
+    expect(needsOptions(byId('latte'))).toBe(true);
+    expect(defaultOptions(byId('latte'))).toEqual({ temp: 'hot', size: 'regular', sugar: 100 });
+    expect(defaultOptions(byId('kopipeng'))).toEqual({ size: 'regular', sugar: 100 });
+  });
+
+  it('choices come from option_prices and hide inactive surcharges', () => {
+    const c = optionChoices(byId('latte'), DEMO_OPTIONS);
+    expect(c.temps).toEqual([
+      { value: 'hot', price_sen: 0 },
+      { value: 'iced', price_sen: 100 }
+    ]);
+    expect(c.extras.map((e) => e.value)).toEqual(['extra_shot', 'oat_milk', 'vanilla', 'hazelnut']);
+    const noIced = DEMO_OPTIONS.map((o) => (o.code === 'iced' ? { ...o, active: false } : o));
+    expect(optionChoices(byId('latte'), noIced).temps.map((x) => x.value)).toEqual(['hot']);
+    expect(optionChoices(byId('croissant'), DEMO_OPTIONS)).toEqual({
+      temps: [],
+      sizes: [],
+      sugars: [],
+      extras: []
+    });
+  });
+
+  it('prices like the server mirror', () => {
+    const line = {
+      item_id: 'latte',
+      qty: 2,
+      options: { temp: 'iced' as const, size: 'large' as const, extras: ['oat_milk'] },
+      note: null
+    };
+    expect(unitPrice(cat(), line)).toBe(1700);
+    expect(cartTotal([line, { item_id: 'kaya', qty: 1, options: {}, note: null }], cat())).toBe(
+      3400 + 600
+    );
+  });
+
+  it('reconciles a saved cart against the latest menu', () => {
+    const lines = [
+      { item_id: 'latte', qty: 1, options: {}, note: null },
+      { item_id: 'almond', qty: 1, options: {}, note: null },
+      { item_id: 'gone', qty: 1, options: {}, note: null },
+      { item_id: 'croissant', qty: 1, options: { temp: 'iced' as const }, note: null }
+    ];
+    expect(reconcileCart(lines, cat())).toEqual([
+      { index: 1, item_id: 'almond', code: 'sold_out' },
+      { index: 2, item_id: 'gone', code: 'removed' },
+      { index: 3, item_id: 'croissant', code: 'invalid' }
+    ]);
+  });
+
+  it('search: words, accents and category names', () => {
+    const latte = byId('latte');
+    expect(matchesQuery(latte, 'SILKY milk')).toBe(true);
+    expect(matchesQuery(latte, 'lâtte')).toBe(true);
+    expect(matchesQuery(latte, 'coffee', 'Coffee')).toBe(true);
+    expect(matchesQuery(latte, 'matcha')).toBe(false);
+    expect(matchesQuery(latte, '  ')).toBe(true);
+  });
+
+  it('option summary', () => {
+    const label = (k: string, v: string) => `${k}:${v}`;
+    expect(
+      optionParts({ temp: 'iced', size: 'large', sugar: 50, extras: ['vanilla'] }, label)
+    ).toEqual(['temp:iced', 'size:large', 'sugar:50', '+ extra:vanilla']);
+    expect(optionParts({ temp: 'hot', size: 'regular', sugar: 100 }, label)).toEqual(['temp:hot']);
+  });
+});
