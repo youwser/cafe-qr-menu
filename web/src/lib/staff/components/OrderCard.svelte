@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tick } from 'svelte';
   import { formatSen } from '#lib/shared.ts';
   import { t, tn } from '#lib/i18n/index.svelte.ts';
   import { ageLabel, clockTime, methodShort, minutesSince, optionSummary } from '../format.ts';
@@ -15,6 +16,48 @@
   const late = $derived(open && minutesSince(order.paid_at, staff.now) >= 15);
   const icedOnly = (itemId: string | null) =>
     !!staff.menu?.items.find((i) => i.id === itemId)?.iced_only;
+  const undo = $derived(staff.undoFor(order));
+  let el = $state<HTMLElement | null>(null);
+
+  /**
+   * The card leaves this tab at once. If focus was in it (keyboard / Switch Control),
+   * move it to the next card's main action, else to the current tab, never to <body>.
+   */
+  async function keepFocus(act: () => Promise<void>) {
+    const card = el;
+    const hadFocus = !!card && card.contains(document.activeElement);
+    const sibling = (card?.nextElementSibling ??
+      card?.previousElementSibling) as HTMLElement | null;
+    const p = act();
+    if (hadFocus) {
+      await tick();
+      if (!card?.isConnected) {
+        const target =
+          sibling?.querySelector<HTMLElement>('[data-testid="advance"]') ??
+          document.getElementById(`tab-${staff.tab}`);
+        target?.focus();
+      }
+    }
+    await p;
+  }
+
+  function onAdvance(e: MouseEvent) {
+    if (!staff.acceptTap(e)) return;
+    void keepFocus(() => staff.advance(order));
+  }
+  function onMarkPaid(e: MouseEvent) {
+    if (!staff.acceptTap(e)) return;
+    void staff.markPaid(order);
+  }
+  function onCancel(e: MouseEvent) {
+    if (!staff.acceptTap(e)) return;
+    oncancel(order);
+  }
+  function onUndo(e: MouseEvent) {
+    if (!staff.acceptTap(e) || !undo) return;
+    void keepFocus(() => staff.undo(order, order.status));
+  }
+
   const advanceKey = $derived(
     order.status === 'received'
       ? 'board.advance.received'
@@ -25,6 +68,7 @@
 </script>
 
 <article
+  bind:this={el}
   class="ocard"
   class:is-cancelled={order.status === 'cancelled'}
   aria-labelledby="h-{order.id}"
@@ -73,7 +117,7 @@
   {#if open}
     <div class="oact">
       {#if order.cash_pending}
-        <button type="button" class="btn" disabled={busy} onclick={() => staff.markPaid(order)}
+        <button type="button" class="btn" disabled={busy} onclick={onMarkPaid}
           >{t('board.markPaid')}</button
         >
       {/if}
@@ -82,13 +126,22 @@
         class="btn btn--dark btn--go"
         disabled={busy}
         data-testid="advance"
-        onclick={() => staff.advance(order)}>{t(advanceKey)}<Icon name="next" size={18} /></button
+        onclick={onAdvance}>{t(advanceKey)}<Icon name="next" size={18} /></button
       >
     </div>
     <div class="ocancel">
-      <button type="button" class="linkbtn" disabled={busy} onclick={() => oncancel(order)}
+      <button type="button" class="linkbtn" disabled={busy} onclick={onCancel}
         >{t('board.cancel')}</button
       >
+      {#if undo}
+        <button
+          type="button"
+          class="linkbtn linkbtn--undo"
+          disabled={busy}
+          data-testid="card-undo"
+          onclick={onUndo}>{t('board.undoTo', { status: t(`status.${undo.from}`) })}</button
+        >
+      {/if}
     </div>
   {:else}
     <div class="odone">
@@ -101,12 +154,18 @@
           time: clockTime(order.status_updated_at, staff.tz)
         })}
       {/if}
-      {#if order.cash_pending && order.status !== 'cancelled'}
+      {#if undo}
         <button
           type="button"
-          class="btn odone__pay"
+          class="linkbtn linkbtn--undo"
           disabled={busy}
-          onclick={() => staff.markPaid(order)}>{t('board.markPaid')}</button
+          data-testid="card-undo"
+          onclick={onUndo}>{t('board.undoTo', { status: t(`status.${undo.from}`) })}</button
+        >
+      {/if}
+      {#if order.cash_pending && order.status !== 'cancelled'}
+        <button type="button" class="btn odone__pay" disabled={busy} onclick={onMarkPaid}
+          >{t('board.markPaid')}</button
         >
       {/if}
     </div>
@@ -245,7 +304,14 @@
     font-size: 17px;
   }
   .ocancel {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
     padding: 0 16px 8px;
+  }
+  .linkbtn--undo {
+    color: var(--ink);
+    font-weight: 500;
   }
   .linkbtn {
     min-height: 48px;

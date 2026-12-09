@@ -138,6 +138,57 @@ test('ST-3 double-tap on "Start preparing" advances only that one order', async 
   expect(movedOrders, 'second tap advanced the next card that slid under the finger').toBe(1);
 });
 
+test('ST-3b double taps on Mark paid, Create order and the sheet × do nothing extra', async ({
+  page
+}, info) => {
+  await signIn(page);
+  const count = async (tab: string) => Number(await page.getByTestId(`count-${tab}`).textContent());
+  const dbl = async (l: ReturnType<Page['locator']>) => {
+    const b = (await l.boundingBox())!;
+    const [x, y] = [b.x + b.width / 2, b.y + b.height / 2];
+    await page.touchscreen.tap(x, y);
+    await page.waitForTimeout(130);
+    await page.touchscreen.tap(x, y);
+    await page.waitForTimeout(700);
+  };
+  // Mark paid on A011: the button disappears and "Start preparing" grows under the finger.
+  const newBefore = await count('new');
+  await dbl(card(page, 'A011').getByRole('button', { name: 'Mark paid' }));
+  const markPaid = {
+    paid: (await card(page, 'A011').getByTestId('pay-badge').textContent())?.includes('Paid'),
+    stillNew: (await count('new')) === newBefore
+  };
+  // Create order: the sheet closes and the board is under the finger.
+  await page.getByTestId('new-cash-order').click();
+  await page.getByTestId('cash-sheet').locator('[data-item-id="croissant"]').click();
+  const before = { new: await count('new'), preparing: await count('preparing') };
+  await dbl(page.getByTestId('cash-create'));
+  const after = { new: await count('new'), preparing: await count('preparing') };
+  const create = {
+    created: after.new === before.new + 1,
+    nothingAdvanced: after.preparing === before.preparing
+  };
+  // Close ×: the header (Start shift / Sign out) is under it.
+  await page.getByTestId('new-cash-order').click();
+  await dbl(page.getByRole('button', { name: 'Close' }).first());
+  const close = {
+    stillSignedIn: !page.url().includes('/login'),
+    shiftNotStarted: await page.getByTestId('start-shift').isVisible()
+  };
+  const res = { markPaid, create, close };
+  metric(
+    info,
+    'ST-3b other double taps',
+    res,
+    Object.values(res).every((o) => Object.values(o).every(Boolean))
+  );
+  expect(res).toEqual({
+    markPaid: { paid: true, stillNew: true },
+    create: { created: true, nothingAdvanced: true },
+    close: { stillSignedIn: true, shiftNotStarted: true }
+  });
+});
+
 test('ST-4 three-item cash order: ≤ 9 taps (incl. one category tap), each step responsive', async ({
   page
 }, info) => {
@@ -184,27 +235,31 @@ test('ST-4 three-item cash order: ≤ 9 taps (incl. one category tap), each step
   expect(taps).toBeLessThanOrEqual(9);
 });
 
-test('ST-5 undo: one tap, offered ≥ 4.5 s, restores the order', async ({ page }, info) => {
+test('ST-5 undo: one tap, offered ≥ 4.5 s, and each recently advanced order keeps its own undo', async ({
+  page
+}, info) => {
   await signIn(page);
   await card(page, 'A010').getByTestId('advance').click();
   await page.waitForTimeout(4500);
-  const undo = page.getByRole('button', { name: 'Undo' });
-  const stillThere = await undo.isVisible();
+  const undo = page.getByRole('button', { name: 'Undo', exact: true });
+  const toastUndoAfter4500 = await undo.isVisible();
   await undo.click();
   await expect(page.getByTestId('toast')).toContainText('#A010 moved back to Received');
   await expect(page.getByTestId('count-new')).toHaveText('3');
-  // Advancing two orders quickly: is undo still offered for the FIRST one?
+  // Two orders advanced quickly: the toast offers the last one; the first keeps its own undo.
   await card(page, 'A010').getByTestId('advance').click();
+  await page.waitForTimeout(700);
   await card(page, 'A012').getByTestId('advance').click();
-  const toastText = await page.getByTestId('toast').textContent();
-  const firstUndoLost = !toastText?.includes('A010');
-  metric(
-    info,
-    'ST-5 undo',
-    { visibleAfter4500ms: stillThere, undoForEarlierActionLostAfterSecondAdvance: firstUndoLost },
-    stillThere
-  );
-  expect(stillThere).toBe(true);
+  await page.getByTestId('tab-preparing').click();
+  const cardUndo = card(page, 'A010').getByTestId('card-undo');
+  await expect(cardUndo).toHaveText('Undo · back to Received');
+  await shot(page, info, 'card-undo');
+  await cardUndo.click();
+  await expect(page.getByTestId('toast')).toContainText('#A010 moved back to Received');
+  await expect(card(page, 'A010')).toHaveCount(0); // left the Preparing tab
+  await expect(card(page, 'A012').getByTestId('card-undo')).toBeVisible();
+  metric(info, 'ST-5 undo', { toastUndoAfter4500, perCardUndo: true }, toastUndoAfter4500);
+  expect(toastUndoAfter4500).toBe(true);
 });
 
 test('ST-6 reconnect: banner ≤ 1 s after drop, missed orders shown ≤ 2 s after reconnect', async ({

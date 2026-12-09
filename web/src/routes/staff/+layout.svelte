@@ -59,7 +59,8 @@
     { path: '/staff/menu', label: 'staff.menu', icon: 'menu' }
   ] as const;
 
-  async function logout() {
+  async function logout(e: MouseEvent) {
+    if (!staff.acceptTap(e)) return; // e.g. second tap of a double tap on a sheet's ×
     await staff.signOut();
   }
 </script>

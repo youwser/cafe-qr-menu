@@ -80,8 +80,13 @@
     else push({ item_id: item.id, qty: 1, options: {}, note: null });
   }
 
-  async function create() {
-    if (!canCreate) return;
+  function close(e?: MouseEvent) {
+    staff.acceptTap(e); // a second tap must not hit the board under the closed sheet
+    onclose();
+  }
+
+  async function create(e?: MouseEvent) {
+    if (!canCreate || !staff.acceptTap(e)) return;
     busy = true;
     error = '';
     try {
@@ -113,11 +118,13 @@
     else onclose();
   }}
 >
-  {#if open && menu && catalog}
+  <!-- Rendered once the menu is loaded and kept mounted while closed, so opening the
+       sheet only shows it (building ~40 tiles on every open was slow on older iPads). -->
+  {#if menu && catalog}
     <header class="cash__head">
       <h2 id="cash-title">{t('cash.title')}</h2>
       {#if menu.onlinePaused}<p class="cash__paused">{t('cash.pausedNote')}</p>{/if}
-      <button type="button" class="iconbtn" aria-label={t('cash.close')} onclick={onclose}
+      <button type="button" class="iconbtn" aria-label={t('cash.close')} onclick={close}
         ><Icon name="close" size={20} /></button
       >
     </header>
@@ -277,7 +284,7 @@
             class="btn btn--primary tcreate"
             disabled={!canCreate}
             data-testid="cash-create"
-            onclick={create}
+            onclick={(e) => create(e)}
             >{busy
               ? t('cash.creating')
               : t('cash.create', { price: formatSen(quote?.totalSen ?? 0) })}</button

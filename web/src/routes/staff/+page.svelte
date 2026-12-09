@@ -38,8 +38,9 @@
     document.getElementById(`tab-${next}`)?.focus();
   }
 
-  async function confirmCancel() {
-    if (!cancelling) return;
+  // Both buttons close the dialog; a second quick tap would land on the board below.
+  async function confirmCancel(e?: MouseEvent) {
+    if (!cancelling || cancelBusy || !staff.acceptTap(e)) return;
     cancelBusy = true;
     await staff.cancel(cancelling);
     cancelBusy = false;
@@ -57,7 +58,9 @@
     class="btn btn--primary btn--cash"
     data-testid="new-cash-order"
     disabled={!staff.menu}
-    onclick={() => (cashOpen = true)}><Icon name="cash" />{t('cash.open')}</button
+    onclick={(e) => {
+      if (staff.acceptTap(e)) cashOpen = true;
+    }}><Icon name="cash" />{t('cash.open')}</button
   >
 </div>
 
@@ -105,7 +108,10 @@
   cancelLabel={t('cancel.keep')}
   busy={cancelBusy}
   onconfirm={confirmCancel}
-  oncancel={() => (cancelling = null)}
+  oncancel={(e) => {
+    staff.acceptTap(e);
+    cancelling = null;
+  }}
 >
   {#if cancelling}
     {@const total = formatSen(cancelling.total_sen)}
