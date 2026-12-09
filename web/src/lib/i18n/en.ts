@@ -177,6 +177,7 @@ export const en = {
   'board.note': 'Note: {note}',
   'board.moved': '#{no} moved to {status}',
   'board.undo': 'Undo',
+  'board.undoTo': 'Undo · back to {status}',
   'board.undone': '#{no} moved back to {status}',
   'board.markedPaid': '#{no} marked paid',
   'board.cancelled': '#{no} cancelled',

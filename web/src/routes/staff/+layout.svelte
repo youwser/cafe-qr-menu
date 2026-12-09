@@ -59,7 +59,8 @@
     { path: '/staff/menu', label: 'staff.menu', icon: 'menu' }
   ] as const;
 
-  async function logout() {
+  async function logout(e: MouseEvent) {
+    if (!staff.acceptTap(e)) return; // e.g. second tap of a double tap on a sheet's ×
     await staff.signOut();
   }
 </script>
@@ -163,6 +164,10 @@
 {/if}
 
 <style>
+  /* staff screens are read at arm's length: no text under 13px */
+  .staff :global(.label) {
+    font-size: 13px;
+  }
   .staff {
     min-height: 100vh;
     display: flex;
@@ -290,7 +295,7 @@
     border-radius: 11px;
     background: var(--accent);
     color: #fff;
-    font-size: 12px;
+    font-size: 13px;
     font-weight: 600;
     display: inline-grid;
     place-items: center;
@@ -302,6 +307,9 @@
   @media (max-width: 860px) {
     .slayout {
       grid-template-columns: 1fr;
+      /* nav keeps its height; spare space goes to main (else the tab bar grows while
+         the board is short or loading, then jumps when orders arrive) */
+      grid-template-rows: auto 1fr;
     }
     .snav {
       flex-direction: row;

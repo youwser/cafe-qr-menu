@@ -17,8 +17,9 @@
     confirmLabel: string;
     cancelLabel: string;
     busy?: boolean;
-    onconfirm: () => void;
-    oncancel: () => void;
+    /** Receives the click so callers can apply the double-tap guard. */
+    onconfirm: (e?: MouseEvent) => void;
+    oncancel: (e?: MouseEvent) => void;
     children: Snippet;
   } = $props();
 
@@ -43,8 +44,8 @@
   <h2 id="confirm-title">{title}</h2>
   <div class="confirm__body">{@render children()}</div>
   <div class="confirm__acts">
-    <button type="button" class="btn" onclick={oncancel}>{cancelLabel}</button>
-    <button type="button" class="btn btn--primary" disabled={busy} onclick={onconfirm}
+    <button type="button" class="btn" onclick={(e) => oncancel(e)}>{cancelLabel}</button>
+    <button type="button" class="btn btn--primary" disabled={busy} onclick={(e) => onconfirm(e)}
       >{confirmLabel}</button
     >
   </div>

@@ -40,8 +40,23 @@ const NEXT: Partial<Record<OrderStatus, OrderStatus>> = {
 };
 
 export const UNDO_MS = 5000;
+/** Per-order undo stays on the card this long (the server allows 60 s; keep a margin). */
+export const UNDO_WINDOW_MS = 50_000;
+/**
+ * Double-tap guard: after a board action, a second tap within this time and distance is
+ * ignored. The tapped card leaves its tab at once (optimistic update) and the next card's
+ * button slides under the finger; without this, a hurried double tap moved two orders.
+ */
+export const TAP_GUARD_MS = 600;
+export const TAP_GUARD_PX = 80;
 const SAFETY_REFRESH_MS = 60_000;
 const CLOCK_MS = 15_000;
+
+export interface RecentAdvance {
+  from: OrderStatus;
+  to: OrderStatus;
+  at: number;
+}
 
 export interface Toast {
   id: number;
@@ -98,6 +113,8 @@ class StaffStore {
 
   tab = $state<BoardTab>('new');
   busy = $state<Record<string, boolean>>({});
+  /** Orders advanced from this iPad recently: each card offers its own undo. */
+  recent = $state<Record<string, RecentAdvance>>({});
   toast = $state<Toast | null>(null);
 
   tz = $derived(this.menu?.timezone ?? DEFAULT_TZ);
@@ -125,9 +142,26 @@ class StaffStore {
   #authUnsub: (() => void) | null = null;
   #toastTimer: ReturnType<typeof setTimeout> | undefined;
   #toastSeq = 0;
+  /** Last status reported by the live subscription (the browser's online/offline is only a hint). */
+  #rtStatus: ConnectionState = 'connecting';
+  // Previous and current pointer click anywhere (document capture listener). A tap is
+  // "the second tap of a double tap" only if the click right before it was a board action.
+  #prevTap: { t: number; x: number; y: number; action: boolean } | null = null;
+  #curTap: { t: number; x: number; y: number; action: boolean } | null = null;
+  #recentTimers = new Map<string, ReturnType<typeof setTimeout>>();
 
   async init(): Promise<void> {
     if (this.api) return;
+    if (typeof document !== 'undefined')
+      document.addEventListener(
+        'click',
+        (e) => {
+          if (e.detail === 0) return; // keyboard / programmatic
+          this.#prevTap = this.#curTap;
+          this.#curTap = { t: performance.now(), x: e.clientX, y: e.clientY, action: false };
+        },
+        true
+      );
     const api = await loadStaffApi();
     this.api = api;
     this.session = await api.getSession().catch(() => null);
@@ -175,6 +209,7 @@ class StaffStore {
       api.subscribe({
         onChange: () => void this.refreshBoard(),
         onStatus: (s) => {
+          this.#rtStatus = s;
           this.connection = s;
           if (s === 'live') {
             this.everLive = true;
@@ -198,7 +233,15 @@ class StaffStore {
         void this.refreshAll();
         if (this.shiftStarted) void requestWakeLock().then((w) => (this.wake = w));
       };
-      const onOnline = () => void this.refreshAll();
+      // Back online: refetch, then show what the live subscription last reported. If the
+      // socket survived a short drop it is still 'live' and emits nothing new, so the
+      // banner must not wait for an event that never comes.
+      const onOnline = async () => {
+        this.connection = 'connecting';
+        await this.refreshAll();
+        if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+        this.connection = this.loadError ? 'offline' : this.#rtStatus;
+      };
       const onOffline = () => (this.connection = 'offline');
       document.addEventListener('visibilitychange', onVisible);
       window.addEventListener('online', onOnline);
@@ -264,6 +307,24 @@ class StaffStore {
     this.shiftStarted = true;
   }
 
+  // ---- tap guard ------------------------------------------------------------------
+  /**
+   * Call first in every board action handler. Returns false for the second tap of a
+   * double tap (same spot, within TAP_GUARD_MS), whatever element it landed on.
+   * Keyboard activation (detail 0) is never blocked.
+   */
+  acceptTap(e?: MouseEvent): boolean {
+    if (!e || e.detail === 0) return true;
+    const cur = this.#curTap;
+    const prev = this.#prevTap;
+    // Mark this click as an action, accepted or not: a triple tap is blocked too.
+    if (cur) cur.action = true;
+    if (!cur || !prev?.action) return true;
+    return !(
+      cur.t - prev.t < TAP_GUARD_MS && Math.hypot(cur.x - prev.x, cur.y - prev.y) < TAP_GUARD_PX
+    );
+  }
+
   // ---- actions --------------------------------------------------------------------
   #patch(id: string, patch: Partial<BoardOrder>) {
     this.#seq++;
@@ -285,6 +346,7 @@ class StaffStore {
     this.#patch(o.id, { status: next, status_updated_at: new Date().toISOString() });
     try {
       await this.api.advance(o.id, from);
+      this.#remember(o.id, { from, to: next, at: Date.now() });
       this.showToast(t('board.moved', { no: o.order_no, status: t(`status.${next}`) }), {
         undo: () => void this.undo(o, next)
       });
@@ -296,9 +358,30 @@ class StaffStore {
     }
   }
 
+  /** The undo this card can offer now, if any (same status as we left it, within the window). */
+  undoFor(o: BoardOrder): RecentAdvance | null {
+    const r = this.recent[o.id];
+    return r && r.to === o.status ? r : null;
+  }
+
+  #remember(id: string, r: RecentAdvance | null) {
+    clearTimeout(this.#recentTimers.get(id));
+    this.#recentTimers.delete(id);
+    const next = { ...this.recent };
+    if (r) {
+      next[id] = r;
+      this.#recentTimers.set(
+        id,
+        setTimeout(() => this.#remember(id, null), UNDO_WINDOW_MS)
+      );
+    } else delete next[id];
+    this.recent = next;
+  }
+
   async undo(o: BoardOrder, current: OrderStatus): Promise<void> {
-    if (!this.api) return;
-    this.dismissToast();
+    if (!this.api || this.busy[o.id]) return;
+    if (this.toast?.undo) this.dismissToast();
+    this.#remember(o.id, null);
     this.#setBusy(o.id, true);
     try {
       const prev = await this.api.undoAdvance(o.id, current);
@@ -433,6 +516,7 @@ class StaffStore {
     this.everLive = false;
     this.connection = 'connecting';
     this.toast = null;
+    for (const id of [...this.#recentTimers.keys()]) this.#remember(id, null);
   }
 
   dispose(): void {
