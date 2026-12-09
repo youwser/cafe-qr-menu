@@ -1,0 +1,56 @@
+<script lang="ts">
+  // Shell for the customer pages (menu, cart, status, mock gateway): one polite live
+  // region + toast, and the DEMO bar in demo builds only.
+  import { live } from '#lib/customer/live.svelte.ts';
+
+  let { children } = $props();
+
+  // Inline MODE check so production builds drop the demo bar and its import entirely.
+  const demoBar =
+    import.meta.env.MODE === 'demo' ? import('#lib/demo/CustomerDemoBar.svelte') : null;
+</script>
+
+{#if demoBar}
+  {#await demoBar then m}<m.default />{/await}
+{/if}
+
+{@render children()}
+
+<div class="sr-only" aria-live="polite" aria-atomic="true" data-testid="live">{live.message}</div>
+{#if live.toast}
+  {#key live.toast.id}
+    <div class="toast" aria-hidden="true" data-testid="toast">{live.toast.text}</div>
+  {/key}
+{/if}
+
+<style>
+  .toast {
+    position: fixed;
+    z-index: 40;
+    left: 50%;
+    bottom: calc(96px + var(--safe-b));
+    transform: translateX(-50%);
+    max-width: calc(100% - 32px);
+    padding: 12px 16px;
+    min-height: 48px;
+    display: flex;
+    align-items: center;
+    border-radius: var(--r);
+    background: var(--ink);
+    color: #fff;
+    font-size: 15px;
+    pointer-events: none;
+    animation: toast-in 0.18s ease-out;
+  }
+  @keyframes toast-in {
+    from {
+      opacity: 0;
+      transform: translate(-50%, 8px);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .toast {
+      animation: none;
+    }
+  }
+</style>

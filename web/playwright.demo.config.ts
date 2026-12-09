@@ -1,8 +1,10 @@
 import { defineConfig, devices, type Project } from '@playwright/test';
 
 /**
- * Staff app e2e against the DEMO build (in-memory data, no backend), at iPad size in
- * landscape and portrait. Same WebKit/Chromium switch as playwright.config.ts:
+ * E2E against the DEMO build (in-browser data, no backend):
+ *   - staff app (staff*.spec.ts) at iPad size in landscape and portrait;
+ *   - customer app (customer*.spec.ts) on an iPhone 13 and a small 360×640 Android phone.
+ * Same WebKit/Chromium switch as playwright.config.ts:
  *   PW_FORCE_CHROMIUM=1 [PW_CHROMIUM_EXECUTABLE=/usr/bin/google-chrome] npm run test:e2e:demo
  */
 const forceChromium = process.env.PW_FORCE_CHROMIUM === '1';
@@ -33,8 +35,23 @@ export default defineConfig({
     acceptDownloads: true
   },
   projects: [
-    { name: 'ipad-landscape', use: device('iPad (gen 7) landscape') },
-    { name: 'ipad-portrait', use: device('iPad (gen 7)') }
+    {
+      name: 'ipad-landscape',
+      use: device('iPad (gen 7) landscape'),
+      testIgnore: /customer.*\.spec\.ts/
+    },
+    { name: 'ipad-portrait', use: device('iPad (gen 7)'), testIgnore: /customer.*\.spec\.ts/ },
+    { name: 'iphone-13', use: device('iPhone 13'), testMatch: /customer.*\.spec\.ts/ },
+    {
+      // small Android phone (Chromium engine even without the switch)
+      name: 'android-360',
+      use: {
+        ...devices['Galaxy S8'],
+        viewport: { width: 360, height: 640 },
+        ...(chromiumExe ? { launchOptions: { executablePath: chromiumExe } } : {})
+      },
+      testMatch: /customer.*\.spec\.ts/
+    }
   ],
   webServer: {
     command: `npm run build:demo && node scripts/serve-static.mjs build-demo ${PORT}`,
