@@ -65,7 +65,7 @@ Options: `PW_CHROMIUM_EXECUTABLE=/path/to/chrome`, `UX_EVIDENCE_DIR=<dir>` (scre
 ### Robustness
 | ID | Requirement | Pass if | How |
 |---|---|---|---|
-| CU-11, CU-16, ST-3 | Double tap | One order or payment per double tap; on the board, a double tap never acts on the **next** card | auto |
+| CU-11, CU-16, ST-3, ST-3b | Double tap | One order or payment per double tap; on the board, a double tap never acts on the **next** card | auto |
 | CU-8, ST-6 | Slow / offline network | Offline state shown ≤ 1 s (staff) / ≤ 15 s (customer); recovers by itself when back online | auto |
 | CU-4 | Returning from the payment app | See Speed | auto (fixme), M-C5 |
 | CU-19, ST-12 | Rotation | No sideways scroll; half-entered ticket and fields kept | auto |
@@ -87,77 +87,52 @@ Options: `PW_CHROMIUM_EXECUTABLE=/path/to/chrome`, `UX_EVIDENCE_DIR=<dir>` (scre
 |---|---|---|---|
 | ST-4, M-S1 | 3-item cash order | ≤ 9 taps; ≤ 20 s for the owner | auto + manual |
 | ST-2, ST-3 | One-tap advance | 1 tap, feedback ≤ 100 ms, double tap safe | auto |
-| ST-5 | Undo | 1 tap, offered ≥ 4.5 s, restores the order | auto |
+| ST-5 | Undo | 1 tap, offered ≥ 4.5 s, restores the order; each recently advanced order keeps its own undo | auto |
 | ST-6, M-S3 | Reconnect | Banner ≤ 1 s after a drop; missed orders shown ≤ 2 s after reconnect; banner clears ≤ 5 s after the device is back online | auto + manual |
 | ST-7, M-S2 | Readable at arm's length (~60 cm) | Order no ≥ 24 px; name, items and buttons ≥ 16 px; nothing < 13 px | auto + manual |
 
-## 2. Results so far (staff demo build, Chromium, iPad portrait + landscape, 9 Dec 2026)
+## 2. Results (staff demo build, Chromium, iPad portrait + landscape, 9 Dec 2026)
 
-| Requirement | Result | Measured |
-|---|---|---|
-| ST-1 cold start | PASS | login LCP 2.1–2.2 s; board 0.56–0.62 s after Sign in; CLS 0.06 |
-| ST-2 tap response | **FAIL (borderline)** | advance 14–24 ms, tab 14–41 ms, add tile ~20 ms; **opening "New cash order" 74–156 ms** (failed 3 of 10 runs); worst input→paint 88–104 ms |
-| ST-3 double tap | **FAIL (portrait)** | portrait: 5 of 5 runs, a double tap on "Start preparing" also advanced the next order; landscape passed only by luck of card heights |
-| ST-4 3-item cash order | PASS | 9 taps. Butter Croissant is off-screen under "All", so 1 category tap is needed |
-| ST-5 undo | PASS | still offered at 4.5 s. A second advance replaces the undo toast for the first one |
-| ST-6 reconnect | **FAIL** | banner after 13–75 ms and catch-up 0.6 s pass. After the device goes offline and back, "Reconnecting…" never clears (see issue 2) |
-| ST-7 font sizes | **FAIL (minor)** | "TNG / FPX / Cash" 12 px, "NEW" tag 11 px |
-| ST-8 contrast | **FAIL (minor)** | board and cash sheet pass; Menu page sold-out rows 3.0:1 and 2.5:1 |
-| ST-9 touch targets ≥ 48 px | PASS | board, toast, cash sheet, option panel, menu, sales |
-| ST-10 reduced motion | PASS | no animations |
-| ST-11 200 % zoom | PASS | no overflow; Create button reachable |
-| ST-12 rotation | PASS | ticket and name kept |
-| ST-13 reload | PASS | board in ~1.05 s, still signed in |
-| ST-14 focus | **FAIL (minor)** | toast is `aria-live=polite` and the banner is `role=status`, but focus drops to `<body>` after advancing |
+All 15 staff checks (ST-1 … ST-14, ST-3b) pass in both orientations after the fixes in section 3.
 
-Customer (placeholder screens, fixture API) passing now: CU-1 (Fast 4G LCP 1.1–1.3 s, menu
-1.6–1.8 s; Slow 4G LCP 3.3 s, menu 4.5 s), CU-2 (JS 47.6 KB gz, CSS 1.5 KB, **25 requests,
-at the limit**), CU-3 (3.8 s), CU-5, CU-6, CU-7, CU-16 to CU-20.
-CU-17 menu **fails**: sold-out rows at `opacity: .45` give 2.3:1. 10 tests are `fixme` (20 runs across the two phone projects).
+| Requirement | Measured |
+|---|---|
+| ST-1 cold start | login LCP 1.8–2.3 s; board 0.46–0.76 s after Sign in; CLS 0.058 (was 0.22 in portrait some runs) |
+| ST-2 tap response | visible change 13–40 ms; input→paint 40–104 ms. Opening "New cash order" ~40 ms (was 74–156 ms) |
+| ST-3 / ST-3b double tap | one order per double tap on Start preparing, Mark paid, Create order. Double tap on the sheet's × does not hit Sign out / Start shift |
+| ST-4 3-item cash order | 9 taps (1 category tap) |
+| ST-5 undo | toast Undo at 4.5 s; each recently advanced order keeps "Undo · back to …" on its card for 50 s |
+| ST-6 reconnect | banner 13–75 ms; catch-up 0.6 s; banner clears after the device is back online |
+| ST-7 font sizes | order no 26 px, name 18, items 16, buttons 17; nothing under 13 px on any staff screen |
+| ST-8 contrast | AA on board, cash sheet, menu page |
+| ST-9 … ST-14 | targets ≥ 48 px, reduced motion, 200 % zoom, rotation, reload 1.05 s, focus moves to the next card |
 
-## 3. Known issues (ranked by impact)
+Customer (placeholder screens, fixture API) passing now:
+- CU-1: Fast 4G LCP 1.1–1.3 s, menu 1.6–1.8 s; Slow 4G LCP 3.3 s, menu 4.5 s.
+- CU-2: JS 47.6 KB gz, CSS 1.5 KB, **25 requests, at the limit**.
+- CU-3: 3.8 s. Also CU-5, CU-6, CU-7, CU-16, CU-17 (status, mock pay), CU-18 to CU-20.
 
-1. **Double tap on the board advances the next order** (ST-3).
-   - Where: `store.svelte.ts` `advance()` and `OrderCard.svelte`.
-   - The optimistic update removes the card at once, so the next card slides under the finger.
-     The per-order `busy` flag cannot protect a different order.
-   - Fix idea: ignore taps on board actions for about 400 ms after any advance. Or keep the card in
-     place (greyed out, "→ Preparing") until the toast ends.
-2. **"Reconnecting…" can stick after a short hotspot drop** (ST-6).
-   - Where: `store.svelte.ts` `startLive()`.
-   - `onOffline` forces `connection = 'offline'`. `onOnline` only refetches, so the state clears only
-     if Realtime emits a new `SUBSCRIBED`. If the socket survived a short blip, the banner may never clear.
-   - Seen in demo; check on the real device (M-S3).
-   - Fix idea: on `online`, set `connecting`. Then go `live` after a successful refetch, or resubscribe.
-3. **Opening "New cash order" is slow on a slow CPU** (ST-2).
-   - Where: `CashOrderSheet.svelte`.
-   - It renders all 41 tiles on open: 74–156 ms at 4× CPU, over 100 ms in 3 of 10 runs.
-   - Fix idea: keep the sheet mounted, or render the first category first.
-4. **Undo only covers the last action** (ST-5).
-   - Where: `store.svelte.ts` `showToast`.
-   - Advancing two orders quickly drops the undo for the first one. The server allows undo for 60 s.
-5. **Small labels** (ST-7).
-   - Where: `OrderCard.svelte` `.badge small` and `.newtag`.
-   - Payment method is 12 px and the "NEW" tag is 11 px; hard to read at arm's length. Use ≥ 14 px.
-6. **Dimmed sold-out rows fail contrast** (ST-8, CU-17).
-   - Where: `staff/menu/+page.svelte`, customer `+page.svelte` `.item.out`.
-   - The owner must find these rows to switch them back on. Use a "Sold out" tag and muted colour,
-     not opacity.
-7. **Focus is lost after advancing** (ST-14).
-   - Where: `OrderCard.svelte` / board.
-   - Move focus to the next card's action, or to the tab.
-8. **Quantity badge covers the tile name in the cash sheet.**
-   - Where: `CashOrderSheet.svelte` `.tile__n`.
-   - The badge sits on top of the name ("Butter Croissan[1]"). Reserve right padding on the name.
-   - Seen in the ST-4 screenshot.
-9. **`npm run build:demo` fails on a clean checkout.**
-   - It reads `.svelte-kit/output/server/index.js` unless `npm run build` has run first.
-   - CI hides this because it builds first. `tests/ux/serve.mjs` works around it.
-   - Fix in the build config, not in tests.
+Waiting for the customer app (`fixme`): CU-4, CU-7b, CU-8 to CU-15, and CU-17 menu.
+CU-17 menu is fixme because the placeholder dims sold-out rows with `opacity: .45` (2.3:1). The new menu must not do this.
 
-Demo limits:
-- The demo adapter keeps working when the browser is offline: a tap while offline still "succeeds".
-- Optimistic write failures and Realtime rejoin must be checked against Supabase in M-S3.
+## 3. Issues found and fixed (staff)
+
+| # | Issue | Fix | Commit |
+|---|---|---|---|
+| 1 | Double tap advanced the next card that slid under the finger | `staff.acceptTap()`: a second tap within 600 ms / 80 px of a board action is ignored (advance, Mark paid, Cancel + dialog, New cash order, Create, sheet ×, Sign out). Keyboard never blocked | 5ae84e3 |
+| 2 | "Reconnecting…" stuck after the device came back online | On `online`: connecting → refetch → subscription's last status | 0b85050 |
+| 3 | Opening "New cash order" slow on slow CPUs | Sheet content stays mounted once the menu is loaded | 5ae84e3 |
+| 4 | Undo only for the last action | Per-card undo for 50 s (server: 60 s) plus the toast | 5ae84e3 |
+| 5 | 11–12 px labels | ≥ 13 px on staff screens | 4439340 |
+| 6 | Sold-out rows below AA (Menu page) | Muted colour, no opacity | 4439340 |
+| 7 | Focus lost after advancing | Next card's action, else the tab | 5ae84e3 |
+| 8 | Quantity badge over the tile name | Name padding | 71eb648 |
+| 9 | `build:demo` failed on a clean checkout | Pass the demo mode to SvelteKit's analyse worker | 5ad4739 |
+| 10 | Portrait nav stretched to 269 px while the board loads, then jumps (CLS 0.15) | `grid-template-rows: auto 1fr` | 71eb648 |
+
+Still to check on real hardware:
+- Realtime rejoin after a long outage, against Supabase (M-S3). The demo adapter keeps working while the browser is offline, so a tap made offline cannot fail there.
+- The tap guard's 600 ms window with the owner's real rhythm (M-S4).
 
 ## 4. Real-device trial day checklist
 
