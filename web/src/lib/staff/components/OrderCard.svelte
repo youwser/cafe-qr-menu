@@ -212,8 +212,8 @@
     overflow-wrap: anywhere;
   }
   .newtag {
-    font-size: 11px;
-    letter-spacing: 0.12em;
+    font-size: 13px;
+    letter-spacing: 0.1em;
     text-transform: uppercase;
     color: var(--accent);
     border: 1px solid var(--accent);
@@ -231,7 +231,7 @@
     font-weight: 500;
   }
   .badge {
-    font-size: 13px;
+    font-size: 14px;
     font-weight: 500;
     letter-spacing: 0.04em;
     padding: 3px 8px;
@@ -243,7 +243,7 @@
   }
   .badge small {
     display: block;
-    font-size: 12px;
+    font-size: 13px;
     font-weight: 400;
   }
   .badge--unpaid {

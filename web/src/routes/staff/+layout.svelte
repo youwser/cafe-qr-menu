@@ -164,6 +164,10 @@
 {/if}
 
 <style>
+  /* staff screens are read at arm's length: no text under 13px */
+  .staff :global(.label) {
+    font-size: 13px;
+  }
   .staff {
     min-height: 100vh;
     display: flex;
@@ -291,7 +295,7 @@
     border-radius: 11px;
     background: var(--accent);
     color: #fff;
-    font-size: 12px;
+    font-size: 13px;
     font-weight: 600;
     display: inline-grid;
     place-items: center;

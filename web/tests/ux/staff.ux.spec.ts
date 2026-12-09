@@ -310,32 +310,51 @@ test('ST-6 reconnect: banner ≤ 1 s after drop, missed orders shown ≤ 2 s aft
   expect(recovered, 'banner still "Reconnecting…" 5 s after the device is back online').toBe(true);
 });
 
-test('ST-7 readable at arm’s length: order no ≥ 24 px, name/items/actions ≥ 16 px, nothing < 13 px', async ({
+test('ST-7 readable at arm’s length: order no ≥ 24 px, name/items/actions ≥ 16 px, no staff text < 13 px', async ({
   page
 }, info) => {
   await signIn(page);
+  const tiny = (root: string) =>
+    page.evaluate((root) => {
+      return [...document.querySelectorAll(`${root} *`)]
+        .filter((e) => !e.closest('.demobar, .sr-only') && e.getBoundingClientRect().height > 0)
+        .filter((e) => [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent?.trim()))
+        .map((e) => ({
+          t: e.textContent!.trim().slice(0, 24),
+          px: parseFloat(getComputedStyle(e).fontSize)
+        }))
+        .filter((x) => x.px < 13);
+    }, root);
   const sizes = await page.evaluate(() => {
     const px = (sel: string) =>
-      [...document.querySelectorAll(sel)].map((e) => parseFloat(getComputedStyle(e).fontSize));
-    const all = [...document.querySelectorAll('main *')]
-      .filter((e) => [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent?.trim()))
-      .map((e) => ({
-        t: e.textContent!.trim().slice(0, 24),
-        px: parseFloat(getComputedStyle(e).fontSize)
-      }));
+      Math.min(
+        ...[...document.querySelectorAll(sel)].map((e) => parseFloat(getComputedStyle(e).fontSize))
+      );
     return {
-      orderNo: Math.min(...px('.ono')),
-      name: Math.min(...px('.oname')),
-      lines: Math.min(...px('.olines li')),
-      action: Math.min(...px('[data-testid="advance"]')),
-      tabCount: Math.min(...px('.stabs .n')),
-      tooSmall: all.filter((x) => x.px < 13)
+      orderNo: px('.ono'),
+      name: px('.oname'),
+      lines: px('.olines li'),
+      action: px('[data-testid="advance"]')
     };
   });
-  metric(info, 'ST-7 font sizes', sizes, sizes.orderNo >= 24 && sizes.tooSmall.length === 0);
+  const found: Record<string, unknown> = { board: await tiny('.staff') };
+  await page.getByTestId('new-cash-order').click();
+  found.sheet = await tiny('[data-testid="cash-sheet"]');
+  await page.getByTestId('cash-sheet').locator('[data-item-id="latte"]').click();
+  found.optionPanel = await tiny('[data-testid="option-panel"]');
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
+  await page.getByRole('link', { name: 'Menu' }).click();
+  await expect(page.getByTestId('pause-panel')).toBeVisible();
+  found.menu = await tiny('.staff');
+  await page.getByRole('link', { name: 'Sales' }).click();
+  await expect(page.getByTestId('kpi-orders')).toBeVisible();
+  found.sales = await tiny('.staff');
+  const bad = Object.values(found).flat().length;
+  metric(info, 'ST-7 font sizes', { ...sizes, under13px: found }, sizes.orderNo >= 24 && bad === 0);
   expect(sizes.orderNo).toBeGreaterThanOrEqual(24);
   expect(Math.min(sizes.name, sizes.lines, sizes.action)).toBeGreaterThanOrEqual(16);
-  expect(sizes.tooSmall, 'text smaller than 13 px on the board').toEqual([]);
+  expect(found).toEqual({ board: [], sheet: [], optionPanel: [], menu: [], sales: [] });
 });
 
 test('ST-8 contrast AA on board, cash sheet and menu page', async ({ page }, info) => {

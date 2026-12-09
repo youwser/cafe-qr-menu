@@ -181,7 +181,11 @@
     font-weight: 500;
     display: block;
   }
-  .mrow.is-out .mrow__t {
-    opacity: 0.55;
+  /* Sold out: muted but still readable (AA); the switch says "Sold out". No opacity. */
+  .mrow.is-out {
+    background: var(--bg);
+  }
+  .mrow.is-out .mrow__t b {
+    color: var(--ink2);
   }
 </style>

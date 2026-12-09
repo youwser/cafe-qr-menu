@@ -350,7 +350,7 @@
   .vlabels span {
     flex: 1;
     text-align: center;
-    font-size: 12px;
+    font-size: 13px;
     color: var(--ink2);
   }
 </style>

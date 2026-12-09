@@ -436,7 +436,7 @@
     font-size: 14px;
   }
   .tile__opt {
-    font-size: 12px;
+    font-size: 13px;
     color: var(--ink2);
     letter-spacing: 0.06em;
     text-transform: uppercase;
@@ -447,8 +447,8 @@
     cursor: not-allowed;
   }
   .soldtag {
-    font-size: 11px;
-    letter-spacing: 0.1em;
+    font-size: 13px;
+    letter-spacing: 0.06em;
     text-transform: uppercase;
     color: var(--ink);
     border: 1px solid var(--line);
