@@ -11,7 +11,8 @@
 </script>
 
 {#if demoBar}
-  {#await demoBar then m}<m.default />{/await}
+  <!-- reserve the bar's height so its async load does not shift the page (CLS) -->
+  <div class="demoslot">{#await demoBar then m}<m.default />{/await}</div>
 {/if}
 
 {@render children()}
@@ -24,6 +25,9 @@
 {/if}
 
 <style>
+  .demoslot {
+    min-height: 57px;
+  }
   .toast {
     position: fixed;
     z-index: 40;

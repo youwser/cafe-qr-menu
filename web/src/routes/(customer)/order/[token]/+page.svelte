@@ -130,15 +130,21 @@
     const onRefresh = () => {
       if (!done) start();
     };
+    // Back from the payment app / restored from the back-forward cache: fetch now.
+    const onPageShow = (e: PageTransitionEvent) => {
+      if (e.persisted && !done) start();
+    };
 
     document.addEventListener('visibilitychange', onVisibility);
     window.addEventListener('kopi:refresh', onRefresh);
+    window.addEventListener('pageshow', onPageShow);
     start();
     return () => {
       alive = false;
       stop?.();
       document.removeEventListener('visibilitychange', onVisibility);
       window.removeEventListener('kopi:refresh', onRefresh);
+      window.removeEventListener('pageshow', onPageShow);
     };
   });
 </script>
@@ -157,47 +163,55 @@
     <p class="state" aria-busy="true">{t('app.loading')}</p>
   {:else}
     <section class="conf" data-testid="order-status" data-status={order.status}>
-      <div class="conf__ic" class:is-warn={!paid && order.status !== 'awaiting_payment'}>
-        <Icon
-          name={paid
-            ? order.status === 'ready'
-              ? 'bell'
-              : 'check'
-            : order.status === 'awaiting_payment'
-              ? 'clock'
-              : 'alert'}
-          size={28}
-        />
-      </div>
-      <p class="label">{t('order.number')}</p>
-      <h1 class="no" tabindex="-1" bind:this={heading} data-testid="order-no">
-        {order.order_no ? `#${order.order_no}` : '—'}
-      </h1>
-      <p class="name">{t('order.for', { name: order.pickup_name })}</p>
-
       {#if order.status === 'ready'}
-        <div class="ready" data-testid="ready-banner">
-          <Icon name="bell" size={28} />
-          <div>
-            <b>{t('order.readyTitle')}</b>
-            <span>{t('statusMsg.ready')}</span>
-          </div>
+        <div class="readypanel" data-testid="ready-banner">
+          <span class="ready__ic"><Icon name="check" size={28} /></span>
+          <p class="label ready__label">{t('order.readyTitle')}</p>
+          <h1 class="no" tabindex="-1" bind:this={heading} data-testid="order-no">
+            #{order.order_no}
+          </h1>
+          <p class="ready__come">{t('order.readyCome', { name: order.pickup_name })}</p>
+          <p class="ready__show">{t('order.readyShow')}</p>
         </div>
-      {:else if order.status === 'received' || order.status === 'preparing'}
-        <div class="call">
-          <Icon name="bell" size={24} />
-          <b>{t('order.callMsg')}</b>
+      {:else}
+        <div class="conf__ic" class:is-warn={!paid && order.status !== 'awaiting_payment'}>
+          <Icon
+            name={paid ? 'check' : order.status === 'awaiting_payment' ? 'clock' : 'alert'}
+            size={28}
+          />
         </div>
+        <p class="label">{t('order.number')}</p>
+        <h1 class="no" tabindex="-1" bind:this={heading} data-testid="order-no">
+          {order.order_no ? `#${order.order_no}` : '—'}
+        </h1>
+        <p class="name">{t('order.for', { name: order.pickup_name })}</p>
       {/if}
 
       {#if paid}
         <StatusTracker status={order.status} />
       {/if}
 
-      <p class="statusline" role="status" data-testid="status-line">
-        <b>{t(`status.${order.status}`)}.</b>
-        {t(`statusMsg.${order.status}`)}
-      </p>
+      {#if order.status !== 'ready'}
+        <div class="statuscard" role="status" data-testid="status-line">
+          <Icon
+            name={order.status === 'received'
+              ? 'bell'
+              : order.status === 'preparing' || order.status === 'awaiting_payment'
+                ? 'clock'
+                : paid
+                  ? 'check'
+                  : 'alert'}
+          />
+          <div>
+            <b>{t(`status.${order.status}`)}</b>
+            <span>{t(`statusMsg.${order.status}`)}</span>
+          </div>
+        </div>
+      {:else}
+        <p class="sr-only" role="status" data-testid="status-line">
+          {t('status.ready')}. {t('statusMsg.ready')}
+        </p>
+      {/if}
 
       {#if order.status === 'awaiting_payment'}
         <p class="note">{t('order.awaitingHint')}</p>
@@ -302,40 +316,53 @@
   .name {
     font-size: 18px;
   }
-  .call,
-  .ready {
-    margin-top: 16px;
+  /* Ready: the one place green is used (soft moss panel, edge to edge). */
+  .readypanel {
+    margin: -32px -20px 0;
+    padding: 28px 20px 24px;
+    background: var(--moss-bg);
+  }
+  .ready__ic {
+    width: 64px;
+    height: 64px;
+    margin: 0 auto 12px;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    background: var(--moss);
+    color: #fff;
+  }
+  .conf .ready__label {
+    color: var(--moss);
+  }
+  .readypanel .no {
+    font-size: 72px;
+  }
+  .ready__come {
+    font-size: 18px;
+    font-weight: 500;
+  }
+  .ready__show {
+    margin-top: 4px;
+    color: var(--ink2);
+  }
+  .statuscard {
+    margin-top: 20px;
     padding: 16px;
     display: flex;
     gap: 12px;
     text-align: left;
-    border-radius: var(--r);
-  }
-  .call {
-    background: var(--surface);
     border: 1px solid var(--line);
+    border-radius: var(--r);
+    background: var(--surface);
   }
-  .call b {
+  .statuscard b {
+    display: block;
     font-weight: 500;
   }
-  .ready {
-    align-items: center;
-    background: var(--accent);
-    color: #fff;
-  }
-  .ready b {
-    display: block;
-    font-size: 20px;
-    font-weight: 600;
-  }
-  .statusline {
-    margin-top: 20px;
-    padding: 12px 16px;
-    border-top: 1px solid var(--line);
-    border-bottom: 1px solid var(--line);
-  }
-  .statusline b {
-    font-weight: 600;
+  .statuscard span {
+    color: var(--ink2);
+    font-size: 15px;
   }
   .note {
     margin-top: 12px;

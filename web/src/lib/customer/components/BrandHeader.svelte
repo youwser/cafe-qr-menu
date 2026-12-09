@@ -2,44 +2,79 @@
   import { t } from '#lib/i18n/index.svelte.ts';
   import Icon from './Icon.svelte';
 
-  let { name }: { name: string } = $props();
-  // "Kopi Kinari (placeholder)" -> main name + small suffix, like the prototype
+  let { name, paused = null }: { name: string; paused?: boolean | null } = $props();
+  // "Kopi Kinari (placeholder)" -> main name + small suffix
   const parts = $derived(/^(.*?)\s*(\(.*\))\s*$/.exec(name));
 </script>
 
 <header class="hdr">
-  <h1 class="brand">
-    {#if parts}{parts[1]}<small>{parts[2]}</small>{:else}{name}{/if}
-  </h1>
-  <p class="tag"><Icon name="bag" size={18} />{t('app.takeaway')}</p>
+  <span class="logo"><Icon name="bag" size={22} /></span>
+  <div class="txt">
+    <h1 class="brand">{parts ? parts[1] : name}</h1>
+    <p class="sub">{parts ? `${parts[2]} · ` : ''}{t('app.takeaway')}</p>
+  </div>
+  {#if paused !== null}
+    <span class="state" class:is-paused={paused} data-testid="open-pill"
+      >{paused ? t('menu.pausedPill') : t('menu.open')}</span
+    >
+  {/if}
 </header>
 
 <style>
   .hdr {
-    padding: 24px 20px 16px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 20px 20px 16px;
   }
-  .brand {
-    font-size: 24px;
-    font-weight: 500;
-    letter-spacing: 0.05em;
-    line-height: 1.2;
-  }
-  small {
-    display: block;
-    font-size: 13px;
-    font-weight: 400;
-    letter-spacing: 0.04em;
+  .logo {
+    flex: none;
+    width: 44px;
+    height: 44px;
+    display: grid;
+    place-items: center;
+    border-radius: var(--r);
+    background: var(--beige);
     color: var(--ink2);
   }
-  .tag {
+  .txt {
+    flex: 1;
+    min-width: 0;
+  }
+  .brand {
+    font-size: 22px;
+    font-weight: 500;
+    letter-spacing: 0.04em;
+    line-height: 1.2;
+  }
+  .sub {
+    font-size: 13px;
+    color: var(--muted);
+  }
+  .state {
+    flex: none;
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    margin-top: 10px;
-    padding: 3px 10px 3px 8px;
+    padding: 3px 10px;
     border: 1px solid var(--line);
-    border-radius: var(--r);
+    border-radius: 999px;
     background: var(--surface);
-    font-size: 14px;
+    font-size: 13px;
+    font-weight: 500;
+  }
+  .state::before {
+    content: '';
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--ink);
+  }
+  .state.is-paused {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+  .state.is-paused::before {
+    background: var(--accent);
   }
 </style>

@@ -14,6 +14,7 @@
   import { checkoutSignature, reusableOrder } from '#lib/customer/persist.ts';
   import { recentOrders } from '#lib/customer/recent.svelte.ts';
   import { onResume } from '#lib/customer/resume.ts';
+  import { blocked, settle } from '#lib/customer/tapguard.ts';
   import type { CartLine } from '#lib/cart/cart.ts';
   import { t, tn } from '#lib/i18n/index.svelte.ts';
   import { charLength, cleanText, formatSen, LIMITS } from '#lib/shared.ts';
@@ -65,16 +66,20 @@
   }
 
   function change(i: number, delta: -1 | 1) {
+    if (blocked()) return;
     const name = itemName(cart.lines[i]!.item_id);
     const removing = cart.lines[i]!.qty + delta <= 0;
     cart.change(i, delta);
+    if (removing) settle(); // the next line slides under the finger
     if (removing) live.announce(t('cart.removed', { name }));
     else announceCart();
   }
 
   function remove(i: number) {
+    if (blocked()) return;
     const name = itemName(cart.lines[i]!.item_id);
     cart.remove(i);
+    settle();
     live.announce(t('cart.removed', { name }));
   }
 
@@ -109,7 +114,7 @@
   }
 
   async function pay() {
-    if (submitting) return; // synchronous guard: a double tap never sends twice
+    if (submitting || blocked()) return; // a double tap never sends twice
     const name = cleanText(cart.pickupName);
     if (!nameOk()) {
       nameError = true;
@@ -169,10 +174,41 @@
     }
   }
 
+  /**
+   * Back on the cart after the payment app (browser back / bfcache): if the order for
+   * this exact cart is already paid, show its status instead of the cart.
+   */
+  async function checkPaidOnReturn() {
+    const name = cleanText(cart.pickupName);
+    if (!name || !cart.lines.length) return;
+    const sig = checkoutSignature({
+      lines: cart.lines,
+      pickup_name: name,
+      note: cleanText(cart.note),
+      method: cart.method
+    });
+    const rec = recentOrders.list.find(
+      (r) => r.signature === sig && r.status === 'awaiting_payment'
+    );
+    if (!rec) return;
+    try {
+      const api = await loadCustomerApi();
+      const st = await api.getOrderStatus(rec.token);
+      if (st && st.status !== 'awaiting_payment' && st.status !== 'expired') {
+        await goto(resolve('/(customer)/order/[token]', { token: rec.token }));
+      }
+    } catch {
+      /* stay on the cart */
+    }
+  }
+
   onMount(() => {
     void menuStore.ensureFresh();
+    void checkPaidOnReturn();
     const reset = (e: PageTransitionEvent) => {
-      if (e.persisted) submitting = false;
+      if (!e.persisted) return;
+      submitting = false;
+      void checkPaidOnReturn();
     };
     window.addEventListener('pageshow', reset);
     const stop = onResume(() => {
@@ -217,6 +253,8 @@
               type="button"
               class="btn rm"
               onclick={() => {
+                if (blocked()) return;
+                settle();
                 const id = problemItem!;
                 const name = itemName(id);
                 cart.removeItem(id);

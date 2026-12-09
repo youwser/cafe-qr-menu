@@ -8,7 +8,12 @@
   const idx = $derived(status === 'collected' ? STEPS.length : STEPS.indexOf(status as never));
 </script>
 
-<ol class="track" aria-label={t('order.track')} data-testid="tracker">
+<ol
+  class="track"
+  class:is-ready={status === 'ready'}
+  aria-label={t('order.track')}
+  data-testid="tracker"
+>
   {#each STEPS as s, i (s)}
     <li
       class:is-done={i < idx}
@@ -45,7 +50,7 @@
     height: 12px;
     transform: translateX(-50%);
     border-radius: 50%;
-    border: 1px solid var(--muted);
+    border: 1px solid var(--muted-icon);
     background: var(--bg);
   }
   li::after {
@@ -81,5 +86,18 @@
     height: 16px;
     background: var(--accent);
     border-color: var(--accent);
+  }
+  /* Ready: line and dots turn moss green (the only green in the app) */
+  .is-ready .is-done::before,
+  .is-ready .is-cur::before {
+    background: var(--moss);
+    border-color: var(--moss);
+  }
+  .is-ready .is-done::after,
+  .is-ready .is-cur::after {
+    background: var(--moss);
+  }
+  .is-ready .is-cur {
+    color: var(--moss);
   }
 </style>

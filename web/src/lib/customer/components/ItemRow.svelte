@@ -114,11 +114,12 @@
   }
   .soldtag {
     padding: 1px 6px;
-    border: 1px solid var(--line);
+    border: 1px solid var(--ink);
     border-radius: 2px;
     background: var(--surface);
-    font-size: 12px;
-    letter-spacing: 0.1em;
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
     text-transform: uppercase;
     color: var(--ink);
   }
@@ -132,11 +133,17 @@
     border-radius: var(--r);
     background: var(--surface);
   }
-  .is-out .ph,
-  .is-out .name,
-  .is-out .desc,
-  .is-out .price {
+  /* Sold out: badge + muted text that still meets AA (--ink2 on --bg is about 6.4:1).
+     Only the decorative picture is faded. */
+  .is-out .ph {
     opacity: 0.45;
+  }
+  .is-out .name,
+  .is-out .price {
+    color: var(--ink2);
+  }
+  .is-out .price {
+    text-decoration: line-through;
   }
   .is-out .add {
     border-color: var(--line);

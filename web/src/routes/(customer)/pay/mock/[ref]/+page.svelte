@@ -10,6 +10,7 @@
   import { page } from '$app/state';
   import { loadCustomerApi } from '#lib/customer/api.ts';
   import { recentOrders } from '#lib/customer/recent.svelte.ts';
+  import { blocked, settle } from '#lib/customer/tapguard.ts';
   import type { MockPaymentInfo } from '#lib/customer/types.ts';
   import { t } from '#lib/i18n/index.svelte.ts';
   import { formatSen } from '#lib/shared.ts';
@@ -44,6 +45,7 @@
 
   function startFlow() {
     clearTimeout(timer);
+    settle(); // buttons change under the finger
     if (method === 'fpx') {
       step = 'bank';
     } else {
@@ -86,6 +88,8 @@
   }
 
   async function submit(result: 'paid' | 'failed') {
+    if (blocked() || step !== 'app') return;
+    settle();
     step = 'processing';
     try {
       const api = await loadCustomerApi();
@@ -98,6 +102,8 @@
   }
 
   function toBank() {
+    if (blocked()) return;
+    settle();
     step = 'redirecting';
     timer = setTimeout(() => (step = 'app'), 1000);
   }
@@ -206,7 +212,7 @@
           type="button"
           class="btn btn--primary btn--lg"
           bind:this={focusEl}
-          onclick={startFlow}
+          onclick={() => !blocked() && startFlow()}
           data-testid="mock-retry">{t('mock.tryAgain')}</button
         >
       </div>
@@ -235,8 +241,8 @@
     padding: 1px 6px;
     border: 1px solid var(--line);
     border-radius: 2px;
-    font-size: 11px;
-    letter-spacing: 0.14em;
+    font-size: 13px;
+    letter-spacing: 0.1em;
     text-transform: uppercase;
     color: var(--ink2);
   }
@@ -326,7 +332,7 @@
     width: 20px;
     height: 20px;
     border-radius: 50%;
-    border: 1px solid var(--muted);
+    border: 1px solid var(--muted-icon);
     display: grid;
     place-items: center;
   }

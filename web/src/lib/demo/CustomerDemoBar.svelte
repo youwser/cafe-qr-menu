@@ -46,6 +46,9 @@
     border-bottom: 1px solid var(--line);
     font-size: 13px;
   }
+  .demotag {
+    font-size: 13px;
+  }
   .demobar__note {
     flex: 1;
     min-width: 160px;

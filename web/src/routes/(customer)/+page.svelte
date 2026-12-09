@@ -11,9 +11,11 @@
   import { menuStore } from '#lib/customer/menu.svelte.ts';
   import { recentOrders } from '#lib/customer/recent.svelte.ts';
   import { onResume } from '#lib/customer/resume.ts';
+  import { blocked, settle } from '#lib/customer/tapguard.ts';
   import type { MenuItem } from '#lib/customer/types.ts';
   import type { CartLine } from '#lib/cart/cart.ts';
   import { t, tn, tOr } from '#lib/i18n/index.svelte.ts';
+  import { pluralKey } from '#lib/i18n/translate.ts';
   import { formatSen } from '#lib/shared.ts';
   import { isTerminal } from '#lib/status.ts';
   import Banner from '#lib/customer/components/Banner.svelte';
@@ -43,6 +45,13 @@
         )
       }))
       .filter((s) => s.items.length > 0)
+  );
+
+  const resultCount = $derived(sections.reduce((n, s) => n + s.items.length, 0));
+  // "Popular today" chips on the no-results card (static picks; shown if on the menu).
+  const POPULAR = ['spanish', 'kopipeng', 'tehtarik', 'croissant'];
+  const popular = $derived(
+    POPULAR.map((id) => menuStore.byId.get(id)).filter((i): i is MenuItem => !!i && !i.sold_out)
   );
 
   const total = $derived(menuStore.catalog ? cartTotal(cart.lines, menuStore.catalog) : 0);
@@ -81,7 +90,12 @@
 
   // ---- add to cart ---------------------------------------------------------------
   function addLine(line: CartLine, name: string) {
+    const first = cart.count === 0;
     const r = cart.add(line);
+    // The cart bar slides in at the bottom: if the tapped "+" is where it lands,
+    // swallow the second tap of a double tap.
+    const tapped = document.activeElement?.getBoundingClientRect();
+    if (first && tapped && tapped.bottom > window.innerHeight - 100) settle();
     if (!r.ok) {
       live.showToast(t('checkout.limit'), 3000);
       live.announce(t('checkout.limit'));
@@ -94,6 +108,7 @@
   }
 
   function open(item: MenuItem) {
+    if (blocked()) return;
     if (item.sold_out) {
       live.showToast(t('menu.isSoldOut', { name: item.name }));
       return;
@@ -102,7 +117,7 @@
   }
 
   function quickAdd(item: MenuItem) {
-    if (item.sold_out) return;
+    if (item.sold_out || blocked()) return;
     addLine({ item_id: item.id, qty: 1, options: defaultOptions(item), note: null }, item.name);
   }
 
@@ -152,7 +167,7 @@
 <svelte:head><title>{brand}</title></svelte:head>
 
 <main class="cust">
-  <BrandHeader name={brand} />
+  <BrandHeader name={brand} paused={menu ? menuStore.paused : null} />
 
   {#if menuStore.notConfigured}
     <p class="placeholder" data-testid="not-configured">{t('app.notConfigured')}</p>
@@ -186,6 +201,12 @@
       </a>
     {/if}
 
+    {#if q.trim() && resultCount > 0}
+      <p class="results" aria-live="polite" data-testid="result-count">
+        {t(pluralKey('menu.results', resultCount), { n: resultCount, q: q.trim() })}
+      </p>
+    {/if}
+
     <CategoryTabs cats={sections} active={activeCat} onpick={pickCat} />
 
     {#each sections as sec (sec.id)}
@@ -207,10 +228,30 @@
         </ul>
       </section>
     {:else}
-      <div class="noresults" data-testid="no-results">
+      <div class="noresults" data-testid="no-results" aria-live="polite">
+        <span class="noresults__ic"><Icon name="search" size={24} /></span>
         <b>{t('menu.noResults', { q: q.trim() })}</b>
         <p>{t('menu.noResultsSub')}</p>
-        <button type="button" class="btn" onclick={() => (q = '')}>{t('menu.clearSearch')}</button>
+        <button type="button" class="btn" onclick={() => (q = '')}
+          ><Icon name="close" size={18} />{t('menu.clearSearch')}</button
+        >
+        {#if popular.length}
+          <h2 class="label popular">{t('menu.popular')}</h2>
+          <ul class="chips">
+            {#each popular as p (p.id)}
+              <li>
+                <button
+                  type="button"
+                  class="chip"
+                  onclick={() => {
+                    q = '';
+                    open(p);
+                  }}>{p.name}</button
+                >
+              </li>
+            {/each}
+          </ul>
+        {/if}
       </div>
     {/each}
 
@@ -278,6 +319,39 @@
     display: grid;
     gap: 8px;
     justify-items: center;
+  }
+  .noresults__ic {
+    width: 64px;
+    height: 64px;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    background: var(--beige);
+    color: var(--ink2);
+  }
+  .popular {
+    justify-self: stretch;
+    margin-top: 24px;
+    text-align: left;
+  }
+  .chips {
+    justify-self: stretch;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .chip {
+    min-height: 44px;
+    padding: 0 16px;
+    border: 1px solid var(--line);
+    border-radius: 22px;
+    background: var(--surface);
+    font-size: 15px;
+  }
+  .results {
+    margin: -4px 20px 12px;
+    font-size: 14px;
+    color: var(--muted);
   }
   .noresults b {
     color: var(--ink);

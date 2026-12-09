@@ -3,6 +3,7 @@
   // Escape closes, and focus returns to whatever opened it. Tapping the dimmed
   // backdrop closes too.
   import type { Snippet } from 'svelte';
+  import { settle } from '../tapguard.ts';
 
   let {
     open,
@@ -44,6 +45,7 @@
   });
 
   function handleClose() {
+    settle(); // the page under the finger is revealed: swallow a double tap
     document.documentElement.classList.remove('is-locked');
     const target =
       opener?.isConnected && !opener.hasAttribute('disabled')

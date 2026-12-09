@@ -11,7 +11,11 @@
   --kraft: #b89f7e;
   --ink: #3c3c3c;
   --ink2: #5e5954;
-  --muted: #8a8580;
+  --muted: #736e69; /* muted TEXT (AA on --bg / --surface) */
+  --muted-icon: #8a8580; /* icons, radio rings, decorative strokes only */
+  --kraft-dark: #7a5f3d; /* small section labels on customer pages */
+  --moss-bg: #e4eae2; /* "Ready" only: green is used nowhere else */
+  --moss: #3d6a4c;
   --accent: #7f0019;
   --line: #ddd6ca;
   --scrim: rgba(60, 60, 60, 0.38);
@@ -240,6 +244,23 @@ ol {
   min-height: 100vh;
   min-height: 100dvh;
   padding-bottom: calc(112px + var(--safe-b));
+}
+
+/* Customer pages: no text below 13px. */
+.cust .label,
+.sheet .label {
+  font-size: 13px;
+  color: var(--kraft-dark);
+}
+
+/* No double-tap-to-zoom delay on controls (faster visible response to taps). */
+a,
+button,
+input,
+label,
+select,
+textarea {
+  touch-action: manipulation;
 }
 
 /* Customer pages: keep focused / scrolled-to controls clear of the sticky top bar and

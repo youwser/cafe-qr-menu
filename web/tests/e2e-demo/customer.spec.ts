@@ -69,10 +69,16 @@ test('happy path: search, options, cart, TNG success, live status from the staff
   const search = page.getByTestId('menu-search');
   await search.fill('zzz');
   await expect(page.getByTestId('no-results')).toContainText('Nothing matches “zzz”');
+  await expect(page.getByTestId('no-results')).toContainText('Popular today');
+  await expect(
+    page.getByTestId('no-results').getByRole('button', { name: 'Teh Tarik' })
+  ).toBeVisible();
   await page.getByRole('button', { name: 'Clear search' }).first().click();
   await expect(search).toHaveValue('');
   await search.fill('silky');
   await expect(page.getByTestId('menu-item')).toHaveCount(1);
+  await expect(page.getByTestId('result-count')).toHaveText('1 result for “silky”');
+  await expect(page.getByTestId('open-pill')).toHaveText('Open');
 
   // options sheet with live price: Latte 12 + iced 1 + large 2 + oat 2 = 17 × 2
   await item(page, 'latte').locator('.item__main').click();
@@ -92,7 +98,9 @@ test('happy path: search, options, cart, TNG success, live status from the staff
 
   await search.fill('');
   await addCroissant(page);
-  await expect(page.getByTestId('cart-bar')).toContainText('3 items · RM 42.00');
+  await expect(page.getByTestId('cart-bar-count')).toHaveText('3');
+  await expect(page.getByTestId('cart-bar-total')).toHaveText('RM 42.00');
+  await expect(page.getByTestId('cart-bar')).toContainText('View order');
 
   // cart: name is required
   await page.getByTestId('cart-bar').click();
@@ -133,6 +141,7 @@ test('happy path: search, options, cart, TNG success, live status from the staff
   await staff.getByRole('tab', { name: /Preparing/ }).click();
   await staff.locator('[data-order-no="A013"]').getByTestId('advance').click();
   await expect(page.getByTestId('ready-banner')).toBeVisible({ timeout: 12_000 });
+  await expect(page.getByTestId('ready-banner')).toContainText('Come to the truck, Aiman.');
   await expect(page).toHaveTitle('Ready · #A013');
 
   // cart was cleared after payment; the menu shows the order pill
@@ -224,6 +233,7 @@ test('ordering paused: menu browsable with a banner, Pay disabled', async ({ pag
   await editDb(page, 'db.settings.onlinePaused = true;');
   await page.reload();
   await expect(page.getByTestId('paused-banner')).toContainText('Online ordering is paused');
+  await expect(page.getByTestId('open-pill')).toHaveText('Paused');
   await expect(item(page, 'latte')).toBeVisible();
   await toCartWithName(page);
   await expect(page.getByTestId('paused-banner')).toBeVisible();
@@ -261,9 +271,7 @@ test('double-tapping Pay creates exactly one order', async ({ page }) => {
   expect(db.orders.filter((o) => o.pickup_name === 'Double')).toHaveLength(1);
 });
 
-test('layout fits the phone: no horizontal scroll, 16px inputs, 44px targets', async ({
-  page
-}) => {
+test('layout fits the phone: no horizontal scroll, 16px inputs, 44px targets', async ({ page }) => {
   await openMenu(page);
   const overflow = await page.evaluate(
     () => document.documentElement.scrollWidth - window.innerWidth
@@ -279,4 +287,62 @@ test('layout fits the phone: no horizontal scroll, 16px inputs, 44px targets', a
     if (box) expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
   }
   await expect(page.locator('meta[name="referrer"]')).toHaveAttribute('content', 'no-referrer');
+});
+
+test('double-tap on a cart "remove" does not also remove the line that slides up', async ({
+  page
+}) => {
+  await openMenu(page);
+  await addCroissant(page);
+  await item(page, 'banana').getByTestId('quick-add').click();
+  await page.getByTestId('cart-bar').click();
+  await expect(page.getByTestId('cart-line')).toHaveCount(2);
+  await page.getByRole('button', { name: 'Remove Butter Croissant' }).dblclick();
+  await expect(page.getByTestId('cart-line')).toHaveCount(1);
+  await expect(page.getByTestId('cart-line')).toContainText('Banana Bread');
+});
+
+test('sold-out rows stay readable (WCAG AA text contrast) and text is at least 13px', async ({
+  page
+}) => {
+  await openMenu(page);
+  const ratio = await item(page, 'almond').evaluate((li) => {
+    const lum = (c: string) => {
+      const [r, g, b] = c
+        .match(/\d+/g)!
+        .slice(0, 3)
+        .map((v) => {
+          const s = Number(v) / 255;
+          return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+        });
+      return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
+    };
+    const bg = lum(getComputedStyle(document.body).backgroundColor);
+    return ['.name', '.desc', '.price', '.soldtag'].map((sel) => {
+      const el = li.querySelector(sel)!;
+      const cs = getComputedStyle(el);
+      // any opacity on the text or its ancestors would lower the real contrast
+      let op = 1;
+      for (let n: Element | null = el; n; n = n.parentElement)
+        op *= Number(getComputedStyle(n).opacity);
+      const fg = lum(cs.color);
+      const [hi, lo] = fg > bg ? [fg, bg] : [bg, fg];
+      return { sel, ratio: (hi + 0.05) / (lo + 0.05), op };
+    });
+  });
+  for (const r of ratio) {
+    expect(r.op, r.sel).toBe(1);
+    expect(r.ratio, r.sel).toBeGreaterThanOrEqual(4.5);
+  }
+  const smallest = await page.evaluate(() => {
+    let min = 99;
+    for (const el of document.querySelectorAll('main *, .demobar *')) {
+      const own = [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent!.trim());
+      if (own && (el as HTMLElement).offsetParent !== null) {
+        min = Math.min(min, parseFloat(getComputedStyle(el).fontSize));
+      }
+    }
+    return min;
+  });
+  expect(smallest).toBeGreaterThanOrEqual(13);
 });
