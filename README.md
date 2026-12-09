@@ -97,12 +97,15 @@ cash order (owner) ────────────────────�
         ├── app.css               design tokens from the prototype
         ├── lib/
         │   ├── i18n/             en.ts dictionary + t() (zh/ms later)
+        │   ├── customer/         customer app: CustomerApi seam, cart/menu/order stores,
+        │   │                     components (sheet, item rows, cart lines, tracker)
+        │   ├── demo/             demo-only adapters + shared demo db (--mode demo only)
         │   ├── api/public.ts     customer API (plain fetch, anon key)
         │   ├── api/staff.ts      owner API (lazy supabase-js, Realtime stub)
         │   ├── shared.ts         re-exports supabase/functions/_shared
         │   ├── cart/, util/      cart ops, polling, CSV export
-        └── routes/               / , /cart, /order/[token], /pay/mock/[ref],
-                                  /staff, /staff/stats, /staff/menu
+        └── routes/               (customer)/: / , /cart, /order/[token], /pay/mock/[ref]
+                                  staff/: /staff, /staff/stats, /staff/menu
 ```
 
 ## Prerequisites
@@ -132,10 +135,18 @@ Without a backend the web app still runs and shows a "backend not configured" no
 
 ### Demo mode (no backend)
 
-`npm run build:demo` builds the app with an in-memory demo data adapter into
-`web/build-demo/` (`npm run dev:demo` for a dev server). Sign in at `/staff` with any
-email and password; seed orders, a "DEMO" label and buttons to simulate an online
-order, a dropped connection and an expired session are shown. Demo code exists only
+`npm run build:demo` builds the app with in-browser demo data adapters into
+`web/build-demo/` (`npm run dev:demo` for a dev server).
+
+- **Customer** (`/`): the full flow works (menu, options, cart, mock Touch 'n Go / FPX
+  payment with success or failure, live status). A "DEMO" bar is always shown; on the
+  status page "Barista: next step" moves the order along.
+- **Staff** (`/staff`): sign in with any email and password; seed orders and buttons to
+  simulate an online order, a dropped connection and an expired session.
+- Both share one demo "database" in the browser's localStorage (`web/src/lib/demo/db.ts`,
+  reseeded each business day), so a customer order paid in one tab appears on the staff
+  board in another, and the staff sold-out / pause switches reach the demo menu.
+ Demo code exists only
 in `--mode demo` builds: `npm run build` (production) fails if any of it reaches
 `web/build` (`web/scripts/assert-no-demo.mjs`). Never deploy `build-demo`.
 
@@ -166,14 +177,18 @@ The role is read from the JWT, so sign out and in again after changing it.
 | `npm run test:db` | Creates a fresh `cafe_qr_test` DB, applies shim + migrations + seed, runs RLS / pricing parity / order / webhook tests |
 | `npm run test -w web` | Web unit tests (i18n, cart, polling, CSV) |
 | `npm test` | unit + db + web |
-| `npm run test:e2e` | Playwright smoke tests, then the staff app e2e on the demo build (iPad landscape + portrait) |
+| `npm run test:e2e` | Playwright smoke tests, then e2e on the demo build: staff app (iPad landscape + portrait) and customer app (iPhone 13 + 360×640 Android) |
 | `npm run build:demo` | Demo build (in-memory data, labelled DEMO) to `web/build-demo` |
 
 DB tests connect with `TEST_PG_ADMIN_URL`
 (default `postgres://postgres:postgres@localhost:5432/postgres`) and recreate the
 database `cafe_qr_test` (override with `TEST_PG_DB`). They never touch other databases.
 
-E2E: CI uses WebKit for both device projects. If WebKit cannot be downloaded,
+Review screenshots (not part of the normal run):
+`SCREENSHOT_DIR=/path npm run test:e2e:demo -w web -- --project=iphone-13 customer-screenshots`
+(and `--project=ipad-landscape screenshots` for the staff app).
+
+E2E: CI uses WebKit for the Apple device projects. If WebKit cannot be downloaded,
 run the same device emulation on Chromium:
 `PW_FORCE_CHROMIUM=1 PW_CHROMIUM_EXECUTABLE=/path/to/chrome npm run test:e2e`.
 

@@ -1,0 +1,80 @@
+import { describe, expect, it } from 'vitest';
+import { ApiError } from '#lib/api/public.ts';
+import { createDemoDb } from './db.ts';
+import { createDemoCustomerApi } from './customer-demo.ts';
+import { createDemoStaffApi } from './staff-demo.ts';
+
+let now = Date.parse('2030-03-04T06:00:00Z');
+const setup = () => {
+  const db = createDemoDb({ now: () => now, storage: null });
+  return {
+    db,
+    api: createDemoCustomerApi({ db, latencyMs: 0 }),
+    staff: createDemoStaffApi({ db, now: () => now, latencyMs: 0, storage: null })
+  };
+};
+const body = {
+  lines: [{ item_id: 'latte', qty: 2, options: { temp: 'iced' as const } }],
+  pickup_name: '  Aiman ',
+  note: null,
+  method: 'tng' as const
+};
+const code = async (p: Promise<unknown>) => {
+  try {
+    await p;
+    return null;
+  } catch (e) {
+    return e instanceof ApiError ? e.code : String(e);
+  }
+};
+
+describe('demo customer api', () => {
+  it('server-priced unpaid order, numbered only when the mock payment arrives', async () => {
+    const { api, staff } = setup();
+    const r = await api.createOrder(body);
+    expect(r.totalSen).toBe(2 * 1300);
+    expect(r.redirectUrl).toMatch(/^\/pay\/mock\/mock_[0-9a-f]{32}\?return=%2Forder%2F/);
+    expect(await api.getOrderStatus(r.token)).toMatchObject({
+      status: 'awaiting_payment',
+      order_no: null,
+      pickup_name: 'Aiman'
+    });
+    const ref = /mock_[0-9a-f]{32}/.exec(r.redirectUrl)![0];
+    expect((await api.submitMockPayment(ref, 'failed')).outcome).toBe('ignored');
+    expect((await api.submitMockPayment(ref, 'paid')).outcome).toBe('applied');
+    expect((await api.submitMockPayment(ref, 'paid')).outcome).toBe('already_paid');
+    expect(await api.getOrderStatus(r.token)).toMatchObject({
+      status: 'received',
+      order_no: 'A013'
+    });
+
+    // the staff board sees it and can advance it; the customer sees the change
+    await staff.signIn('o@x', 'pw');
+    const board = await staff.fetchBoard('2030-03-04');
+    const o = board.find((x) => x.order_no === 'A013')!;
+    await staff.advance(o.id, 'received');
+    expect((await api.getOrderStatus(r.token))!.status).toBe('preparing');
+    expect(api.controls.advance(r.token)).toBe('ready');
+  });
+
+  it('rejects prices, sold-out items, paused ordering; expires unpaid orders', async () => {
+    const { api, db } = setup();
+    expect(await code(api.createOrder({ ...body, total_sen: 1 } as never))).toBe('invalid_cart');
+    expect(await code(api.createOrder({ ...body, lines: [{ item_id: 'almond', qty: 1 }] }))).toBe(
+      'item_sold_out'
+    );
+    db.tx((s) => (s.settings.onlinePaused = true));
+    expect(await code(api.createOrder(body))).toBe('online_paused');
+    db.tx((s) => (s.settings.onlinePaused = false));
+    const r = await api.createOrder(body);
+    now += 16 * 60_000;
+    expect((await api.getOrderStatus(r.token))!.status).toBe('expired');
+    expect(await api.getOrderStatus('f'.repeat(48))).toBeNull();
+  });
+
+  it('rate limits create-order like the server (30 per 10 minutes)', async () => {
+    const { api } = setup();
+    for (let i = 0; i < 30; i++) await api.createOrder(body);
+    expect(await code(api.createOrder(body))).toBe('rate_limited');
+  });
+});

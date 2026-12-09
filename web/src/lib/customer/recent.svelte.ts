@@ -1,0 +1,50 @@
+/** Recent order tokens on this phone (see persist.ts). */
+import type { OrderStatus } from '#lib/status.ts';
+import {
+  browserStorage,
+  ORDERS_KEY,
+  parseRecentOrders,
+  patchRecent,
+  pillOrder,
+  readJson,
+  upsertRecent,
+  writeJson,
+  type RecentOrder
+} from './persist.ts';
+
+class RecentOrders {
+  list = $state<RecentOrder[]>([]);
+  pill = $derived(pillOrder(this.list));
+  readonly #store = browserStorage();
+
+  constructor() {
+    this.reload();
+  }
+
+  reload(): void {
+    this.list = parseRecentOrders(readJson(this.#store, ORDERS_KEY), Date.now());
+  }
+
+  #save(list: RecentOrder[]) {
+    this.list = list;
+    writeJson(this.#store, ORDERS_KEY, list);
+  }
+
+  get(token: string): RecentOrder | undefined {
+    return this.list.find((r) => r.token === token);
+  }
+
+  add(rec: RecentOrder): void {
+    this.reload();
+    this.#save(upsertRecent(this.list, rec));
+  }
+
+  update(token: string, patch: { orderNo?: string | null; status?: OrderStatus }): void {
+    this.reload();
+    const cur = this.get(token);
+    if (!cur || (cur.status === patch.status && cur.orderNo === patch.orderNo)) return;
+    this.#save(patchRecent(this.list, token, patch));
+  }
+}
+
+export const recentOrders = new RecentOrders();

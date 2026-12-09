@@ -5,8 +5,14 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
-// Strings that only exist in src/lib/demo/* (adapter session key, demo menu data).
-const MARKERS = ['kopi-demo-adapter-session', 'Stone-ground matcha whisked into milk.'];
+// Strings that only exist in src/lib/demo/* (staff adapter session key, demo menu data,
+// customer adapter marker, shared demo db key).
+const MARKERS = [
+  'kopi-demo-adapter-session',
+  'Stone-ground matcha whisked into milk.',
+  'kopi-demo-customer-adapter',
+  'kopi-demo-db-v1'
+];
 const dir = resolve(import.meta.dirname, '..', process.argv[2] ?? 'build');
 const expect = process.argv.includes('--expect');
 
@@ -24,12 +30,18 @@ for (const f of files(dir)) {
   for (const m of MARKERS) if (text.includes(m)) hits.push(`${f}: ${m}`);
 }
 
-if (expect && !hits.some((h) => h.endsWith(MARKERS[0]))) {
-  console.error(`assert-no-demo: demo adapter marker not found in ${dir} (check the markers)`);
-  process.exit(1);
+// Both demo adapters (staff + customer) must be in the demo build, or the production
+// check above would be meaningless.
+for (const m of [MARKERS[0], MARKERS[2]]) {
+  if (expect && !hits.some((h) => h.endsWith(m))) {
+    console.error(`assert-no-demo: demo marker "${m}" not found in ${dir} (check the markers)`);
+    process.exit(1);
+  }
 }
 if (!expect && hits.length) {
   console.error(`assert-no-demo: demo code found in production build:\n  ${hits.join('\n  ')}`);
   process.exit(1);
 }
-console.log(`assert-no-demo: ${expect ? 'demo build contains the demo adapter' : 'no demo code in'} ${dir}`);
+console.log(
+  `assert-no-demo: ${expect ? 'demo build contains the demo adapter' : 'no demo code in'} ${dir}`
+);

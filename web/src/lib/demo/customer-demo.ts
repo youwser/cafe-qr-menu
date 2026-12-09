@@ -1,0 +1,195 @@
+/**
+ * DEMO ONLY — CustomerApi over the demo db (db.ts), so the whole customer flow
+ * (menu → cart → mock payment → live status) works as a static build with no backend.
+ * Only reachable from `--mode demo` builds (see #lib/customer/api.ts).
+ *
+ * Mirrors the real rules: the "server" validates and prices from the menu (the client
+ * never sends prices), online ordering can be paused, items can be sold out, orders are
+ * numbered only when the (mock) payment arrives, unpaid orders expire after 15 minutes,
+ * and create-order is rate limited. Orders land in the same storage as the demo staff
+ * board, so the owner can advance them from /staff in another tab.
+ */
+import { ApiError } from '#lib/api/public.ts';
+import type { Menu, OrderStatusView } from '#lib/api/public.ts';
+import { LIMITS, OrderError, parseCreateOrderRequest } from '#lib/shared.ts';
+import type { CartLineInput, OrderErrorCode } from '#lib/shared.ts';
+import type { OrderStatus } from '#lib/status.ts';
+import type { CustomerApi } from '#lib/customer/types.ts';
+import { createDemoDb, randomHex, type DemoDb, type DemoOrder, type DemoState } from './db.ts';
+import { DEMO_CATEGORIES, DEMO_OPTIONS } from './menu-data.ts';
+
+/** Build marker checked by web/scripts/assert-no-demo.mjs. */
+export const CUSTOMER_DEMO_MARKER = 'kopi-demo-customer-adapter';
+
+const RATE_LIMIT = 30;
+const RATE_WINDOW_MS = 10 * 60_000;
+const NEXT: Partial<Record<OrderStatus, OrderStatus>> = {
+  received: 'preparing',
+  preparing: 'ready',
+  ready: 'collected'
+};
+
+export interface CustomerDemoControls {
+  /** Plays the barista: moves a paid order one step (received → … → collected). */
+  advance(token: string): OrderStatus | null;
+}
+
+export interface CustomerDemoOptions {
+  db?: DemoDb;
+  latencyMs?: number;
+}
+
+function httpStatus(code: OrderErrorCode): number {
+  if (code === 'rate_limited') return 429;
+  if (['online_paused', 'item_sold_out', 'item_unavailable'].includes(code)) return 409;
+  return 400;
+}
+
+export function createDemoCustomerApi(
+  opts: CustomerDemoOptions = {}
+): CustomerApi & { controls: CustomerDemoControls; marker: string } {
+  const db = opts.db ?? createDemoDb();
+  const latency = opts.latencyMs ?? 250;
+  const wait = <T>(v: T, ms = latency): Promise<T> =>
+    ms > 0 ? new Promise((r) => setTimeout(() => r(v), ms)) : Promise.resolve(v);
+
+  async function call<T>(fn: (s: DemoState) => T, ms?: number): Promise<T> {
+    try {
+      return await wait(db.tx(fn), ms);
+    } catch (e) {
+      await wait(null, ms);
+      if (e instanceof OrderError) {
+        throw new ApiError(httpStatus(e.code), e.code, e.detail);
+      }
+      throw e;
+    }
+  }
+
+  const effectiveStatus = (o: DemoOrder): OrderStatus =>
+    o.status === 'awaiting_payment' && o.expires_at && Date.parse(o.expires_at) < db.now()
+      ? 'expired'
+      : o.status;
+
+  const byToken = (s: DemoState, token: string) => s.orders.find((o) => o.public_token === token);
+  const byRef = (s: DemoState, ref: string) => s.orders.find((o) => o.gateway_ref === ref);
+  const returnPath = (o: DemoOrder) => `/order/${o.public_token}`;
+
+  return {
+    demo: true,
+    configured: true,
+    marker: CUSTOMER_DEMO_MARKER,
+
+    fetchMenu: () =>
+      call<Menu>((s) => ({
+        categories: DEMO_CATEGORIES.map((c) => ({ ...c, name_i18n: {} })),
+        items: s.items.map((i) => ({ ...i, i18n: {} })),
+        options: DEMO_OPTIONS.map(({ code, kind, price_sen, sort, active }) => ({
+          code,
+          kind,
+          price_sen,
+          sort,
+          active
+        })),
+        settings: {
+          business_name: s.settings.businessName,
+          online_paused: s.settings.onlinePaused,
+          timezone: db.tz
+        }
+      })),
+
+    createOrder: (body) =>
+      call((s) => {
+        const input = parseCreateOrderRequest(body);
+        if (s.settings.onlinePaused) throw new OrderError('online_paused');
+        const now = db.now();
+        s.rate = s.rate.filter((t) => t > now - RATE_WINDOW_MS);
+        if (s.rate.length >= RATE_LIMIT) throw new OrderError('rate_limited');
+        s.rate.push(now);
+        const ref = `mock_${randomHex(16)}`;
+        const expiresAt = new Date(now + LIMITS.paymentWindowMinutes * 60_000).toISOString();
+        const o = db.insertOrder(s, {
+          // unknown[] on purpose: priceLines() validates every line like the SQL does
+          lines: input.lines as CartLineInput[],
+          name: input.pickup_name,
+          note: input.note,
+          method: input.method,
+          status: 'awaiting_payment',
+          at: now,
+          paid: false,
+          cashPending: false,
+          gatewayRef: ref,
+          expiresAt
+        });
+        return {
+          token: o.public_token,
+          redirectUrl: `/pay/mock/${ref}?return=${encodeURIComponent(returnPath(o))}`,
+          totalSen: o.total_sen,
+          expiresAt
+        };
+      }, latency * 2),
+
+    getOrderStatus: (token) =>
+      call((s): OrderStatusView | null => {
+        const o = byToken(s, token);
+        if (!o) return null;
+        return {
+          order_no: o.order_no,
+          status: effectiveStatus(o),
+          pickup_name: o.pickup_name,
+          total_sen: o.total_sen,
+          method: o.payment_method,
+          items: o.items.map((i) => ({
+            name: i.name,
+            qty: i.qty,
+            options: i.options,
+            note: i.note,
+            unit_price_sen: i.unit_price_sen,
+            line_total_sen: i.line_total_sen
+          }))
+        };
+      }),
+
+    getMockPayment: (ref) =>
+      call((s) => {
+        const o = byRef(s, ref);
+        if (!o) throw new ApiError(404, 'not_found');
+        return {
+          amountSen: o.total_sen,
+          status: effectiveStatus(o),
+          businessName: s.settings.businessName,
+          returnPath: returnPath(o)
+        };
+      }),
+
+    submitMockPayment: (ref, result) =>
+      call((s) => {
+        const o = byRef(s, ref);
+        if (!o) throw new ApiError(404, 'not_found');
+        let outcome = 'ignored';
+        if (result === 'paid') {
+          // Like apply_payment_event: a verified late payment on an expired order is
+          // still accepted (real money); anything already paid is a no-op.
+          if (o.status === 'awaiting_payment' || o.status === 'expired') {
+            db.markPaid(s, o, db.now());
+            outcome = 'applied';
+          } else {
+            outcome = 'already_paid';
+          }
+        }
+        return { delivered: true, outcome, returnPath: returnPath(o) };
+      }, latency * 3),
+
+    controls: {
+      advance(token) {
+        return db.tx((s) => {
+          const o = byToken(s, token);
+          const next = o && o.paid_at ? NEXT[o.status] : undefined;
+          if (!o || !next) return null;
+          o.status = next;
+          o.status_updated_at = new Date(db.now()).toISOString();
+          return next;
+        });
+      }
+    }
+  };
+}

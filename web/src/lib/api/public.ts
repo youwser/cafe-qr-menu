@@ -22,13 +22,20 @@ function headers(extra: Record<string, string> = {}): Record<string, string> {
 
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   if (!isConfigured) throw new ApiError(0, 'not_configured');
-  const res = await fetch(`${SUPABASE_URL}${path}`, {
-    ...init,
-    headers: headers({
-      'content-type': 'application/json',
-      ...(init.headers as Record<string, string>)
-    })
-  });
+  let res: Response;
+  try {
+    res = await fetch(`${SUPABASE_URL}${path}`, {
+      ...init,
+      headers: headers({
+        'content-type': 'application/json',
+        ...(init.headers as Record<string, string>)
+      })
+    });
+  } catch {
+    // Offline, DNS, CORS or a dropped mobile connection. The request may or may not
+    // have reached the server.
+    throw new ApiError(0, 'network');
+  }
   const body = await res.json().catch(() => null);
   if (!res.ok) {
     const b = (body ?? {}) as { error?: string; detail?: string; message?: string };
