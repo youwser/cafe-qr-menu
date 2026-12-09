@@ -203,7 +203,8 @@
   }
 
   onMount(() => {
-    void menuStore.ensureFresh();
+    // Always re-check sold-out / paused before paying (the cached menu may be stale).
+    void menuStore.load();
     void checkPaidOnReturn();
     const reset = (e: PageTransitionEvent) => {
       if (!e.persisted) return;
