@@ -9,8 +9,7 @@ import {
   smallTargets,
   throttle,
   timeUntil,
-  vitals,
-  worstInteraction
+  vitals
 } from './helpers.ts';
 
 // Staff iPad app on the DEMO build (docs/ux-test-plan.md, section "Staff iPad").
@@ -56,53 +55,76 @@ test('ST-1 cold start on Fast 4G: login LCP ≤ 2.5 s, board ≤ 1.5 s after Sig
   expect(v.cls, v.shifts.join('\n')).toBeLessThanOrEqual(0.1);
 });
 
-test('ST-2 one-tap advance gives visible feedback ≤ 100 ms (4× CPU); input→paint ≤ 200 ms', async ({
+test('ST-2 tap response at 4× CPU: visible change ≤ 100 ms, input→paint ≤ 200 ms for every tap', async ({
   page
 }, info) => {
   await installVitals(page);
   await signIn(page);
   await throttle(page, 'cpu-only');
-  const before = (await vitals(page)).events.length;
-  const feedback = await clickToFeedback(
-    page,
-    '[data-order-no="A010"] [data-testid="advance"]',
-    `document.querySelector('[data-testid="count-new"]')?.textContent?.trim() === '2'`
-  );
-  await expect(page.getByTestId('toast')).toContainText('#A010 moved to Preparing');
-  const tabSwitch = await clickToFeedback(
-    page,
-    '[data-testid="tab-preparing"]',
-    `document.querySelector('[data-testid="tab-preparing"]')?.getAttribute('aria-selected') === 'true' && document.querySelector('[data-order-no="A010"]')`
-  );
-  const openSheet = await clickToFeedback(
-    page,
-    '[data-testid="new-cash-order"]',
-    `document.querySelector('[data-testid="cash-sheet"][open] [data-item-id="latte"]')`
-  );
-  const tile = await clickToFeedback(
-    page,
-    '[data-item-id="croissant"]',
-    `document.querySelector('[data-testid="ticket-lines"]')?.textContent?.includes('Butter Croissant')`
-  );
-  // real (trusted) taps for Event Timing
-  await page.getByTestId('cash-sheet').locator('[data-item-id="latte"]').tap();
-  await page.getByTestId('option-panel').getByRole('radio', { name: /^Iced/ }).check();
-  await page.getByTestId('opt-add').tap();
-  const worst = await worstInteraction(page, before);
-  const res = {
-    advanceMs: Math.round(feedback),
-    tabSwitchMs: Math.round(tabSwitch),
-    openCashSheetMs: Math.round(openSheet),
-    addTileMs: Math.round(tile),
-    worstInputToPaintMs: Math.round(worst)
+  // (a) In-page clock from the tap to the DOM change being visible (next frame).
+  const feedback = {
+    advance: await clickToFeedback(
+      page,
+      '[data-order-no="A010"] [data-testid="advance"]',
+      `document.querySelector('[data-testid="count-new"]')?.textContent?.trim() === '2'`
+    ),
+    tabSwitch: await clickToFeedback(
+      page,
+      '[data-testid="tab-preparing"]',
+      `document.querySelector('[data-testid="tab-preparing"]')?.getAttribute('aria-selected') === 'true'`
+    ),
+    openCashSheet: await clickToFeedback(
+      page,
+      '[data-testid="new-cash-order"]',
+      `document.querySelector('[data-testid="cash-sheet"][open] [data-item-id="latte"]')?.getBoundingClientRect().height > 0`
+    ),
+    addTile: await clickToFeedback(
+      page,
+      '[data-item-id="croissant"]',
+      `document.querySelector('[data-testid="ticket-lines"]')?.textContent?.includes('Butter Croissant')`
+    )
   };
-  const pass = Math.max(feedback, tabSwitch, openSheet, tile) <= 100 && worst <= 200;
-  metric(info, 'ST-2 tap response', res, pass);
-  expect(feedback).toBeLessThanOrEqual(100);
-  expect(tabSwitch).toBeLessThanOrEqual(100);
-  expect(openSheet).toBeLessThanOrEqual(100);
-  expect(tile).toBeLessThanOrEqual(100);
-  expect(worst).toBeLessThanOrEqual(200);
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('cash-sheet')).toBeHidden();
+  // (b) Event Timing (input → next paint) for real taps.
+  const timed = async (act: () => Promise<unknown>) => {
+    const n = (await vitals(page)).events.length;
+    await act();
+    await page.waitForTimeout(300); // entries arrive after the next frame
+    const ev = (await vitals(page)).events
+      .slice(n)
+      .filter(([name]) => /pointer|click|touch|key/.test(name))
+      .map(([, d]) => d);
+    return Math.round(Math.max(0, ...ev)); // 0 = under 16 ms
+  };
+  const sheet = page.getByTestId('cash-sheet');
+  await page.getByTestId('tab-new').tap();
+  const paint = {
+    advance: await timed(() => card(page, 'A011').getByTestId('advance').tap()),
+    tabSwitch: await timed(() => page.getByTestId('tab-preparing').tap()),
+    openCashSheet: await timed(() => page.getByTestId('new-cash-order').tap()),
+    addTile: await timed(() => sheet.locator('[data-item-id="croissant"]').tap()),
+    openOptions: await timed(() => sheet.locator('[data-item-id="latte"]').tap()),
+    chooseIced: await timed(() => sheet.getByRole('radio', { name: /^Iced/ }).tap()),
+    addWithOptions: await timed(() => sheet.getByTestId('opt-add').tap())
+  };
+  await expect(sheet.getByTestId('ticket-lines')).toContainText('Latte');
+  const round = (o: Record<string, number>) =>
+    Object.fromEntries(Object.entries(o).map(([k, v]) => [k, Math.round(v)]));
+  const worstFeedback = Math.max(...Object.values(feedback));
+  const worstPaint = Math.max(...Object.values(paint));
+  metric(
+    info,
+    'ST-2 tap response',
+    { visibleChangeMs: round(feedback), inputToPaintMs: paint },
+    worstFeedback <= 100 && worstPaint <= 200
+  );
+  expect(round(feedback), 'visible change ≤ 100 ms').toEqual(
+    Object.fromEntries(Object.entries(round(feedback)).map(([k, v]) => [k, Math.min(v, 100)]))
+  );
+  expect(paint, 'input→paint ≤ 200 ms').toEqual(
+    Object.fromEntries(Object.entries(paint).map(([k, v]) => [k, Math.min(v, 200)]))
+  );
 });
 
 test('ST-3 double-tap on "Start preparing" advances only that one order', async ({

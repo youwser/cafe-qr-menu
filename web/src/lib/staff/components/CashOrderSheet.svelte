@@ -426,6 +426,7 @@
   }
   .tile__name {
     font-weight: 500;
+    padding-right: 26px; /* room for the quantity badge */
     line-height: 1.3;
   }
   .tile__row {

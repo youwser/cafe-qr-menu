@@ -307,6 +307,9 @@
   @media (max-width: 860px) {
     .slayout {
       grid-template-columns: 1fr;
+      /* nav keeps its height; spare space goes to main (else the tab bar grows while
+         the board is short or loading, then jumps when orders arrive) */
+      grid-template-rows: auto 1fr;
     }
     .snav {
       flex-direction: row;

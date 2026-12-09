@@ -35,8 +35,9 @@ export default defineConfig({
   testDir: '.',
   outputDir: '../../test-results/ux',
   fullyParallel: true,
-  // Timing tests are sensitive to CPU contention: keep parallelism modest.
-  workers: 2,
+  // Timing tests are sensitive to CPU contention (CPU throttling multiplies it): one
+  // worker gives stable numbers. Override with --workers for a quick functional run.
+  workers: 1,
   forbidOnly: !!process.env.CI,
   retries: 0,
   reporter: [['list']],
