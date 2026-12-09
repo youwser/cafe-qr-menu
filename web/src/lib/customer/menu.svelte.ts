@@ -16,6 +16,7 @@ class MenuStore {
   notConfigured = $state(false);
   demo = $state(false);
   #inflight: Promise<void> | null = null;
+  #again: Promise<void> | null = null;
   #loadedAt = 0;
 
   catalog = $derived<PricingCatalog | null>(
@@ -26,8 +27,19 @@ class MenuStore {
 
   paused = $derived(this.menu?.settings?.online_paused ?? false);
 
+  /**
+   * Fetch the menu. Called while a fetch is in flight (e.g. the page came back into
+   * view just as it started), it queues ONE more fetch so the newest state wins.
+   */
   load(): Promise<void> {
-    this.#inflight ??= (async () => {
+    if (this.#inflight) {
+      this.#again ??= this.#inflight.then(() => {
+        this.#again = null;
+        return this.load();
+      });
+      return this.#again;
+    }
+    this.#inflight = (async () => {
       try {
         const api = await loadCustomerApi();
         this.demo = api.demo;
