@@ -28,7 +28,24 @@ export default defineConfig(({ mode }) => ({
     fs: { allow: ['..'] }
   },
   build: {
-    target: 'es2020'
+    target: 'es2020',
+    rolldownOptions: {
+      output: {
+        // Fewer, larger chunks for the customer's first load on mobile data (each request
+        // costs a round trip). Staff-only code and supabase-js are NOT grouped, so they
+        // stay out of the customer's download.
+        codeSplitting: {
+          groups: [
+            {
+              name: 'framework',
+              test: /node_modules[\\/](svelte|esm-env|clsx)[\\/]|src[\\/]lib[\\/](i18n|config\.ts|status\.ts|shared\.ts|util|cart)|functions[\\/]_shared[\\/](money|pricing|validation)/,
+              priority: 20
+            },
+            { name: 'customer', test: /src[\\/]lib[\\/](customer|api[\\/]public)/, priority: 10 }
+          ]
+        }
+      }
+    }
   },
   test: {
     include: ['src/**/*.test.ts'],
