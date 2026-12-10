@@ -172,7 +172,9 @@ class StaffStore {
     this.api = api;
     this.session = await api.getSession().catch(() => null);
     this.#authUnsub = api.onAuthChange((s) => {
-      const had = this.session !== null;
+      // Only an OWNER session ending is "your session ended". A non-owner sign-in is
+      // signed out again by signIn() below, which must not add that message.
+      const had = !!this.session?.isOwner;
       this.session = s;
       if (!s && had) this.#ended();
     });
