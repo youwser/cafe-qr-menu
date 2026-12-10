@@ -18,6 +18,11 @@ describe('cleanText', () => {
     ['a\t\tb\nc', 'a b c'],
     ['a\u0085b', 'a b'],
     ['Ah  Meng', 'Ah Meng'],
+    // SEC-04: bidi overrides / zero-width removed, line separators -> space
+    ['Ali\u202Ex', 'Alix'],
+    ['\u200B\u2066\u2069', null],
+    ['a\u2028b', 'a b'],
+    ['\uFEFF Ali \u200F', 'Ali'],
     [' nbsp ', ' nbsp ']
   ])('%j -> %j', (input, out) => expect(cleanText(input)).toBe(out));
 });

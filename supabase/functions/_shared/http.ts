@@ -13,26 +13,56 @@ export function json(body: unknown, status = 200, headers: HeadersInit = {}): Re
   return new Response(JSON.stringify(body), { status, headers: h });
 }
 
-/** Read the body as text, refusing anything larger than maxBytes. */
+/**
+ * Read the body as text, refusing anything larger than maxBytes. The limit is enforced
+ * while streaming, so a chunked body without content-length is never fully buffered
+ * (security review SEC-06).
+ */
 export async function readTextLimited(req: Request, maxBytes: number): Promise<string> {
   const declared = Number(req.headers.get('content-length') ?? '0');
   if (Number.isFinite(declared) && declared > maxBytes) throw new BodyTooLargeError();
-  const text = await req.text();
-  if (new TextEncoder().encode(text).byteLength > maxBytes) throw new BodyTooLargeError();
-  return text;
+  if (!req.body) return '';
+  const reader = req.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > maxBytes) {
+      await reader.cancel().catch(() => {});
+      throw new BodyTooLargeError();
+    }
+    chunks.push(value);
+  }
+  const buf = new Uint8Array(total);
+  let at = 0;
+  for (const c of chunks) {
+    buf.set(c, at);
+    at += c.byteLength;
+  }
+  return new TextDecoder().decode(buf);
 }
 
 /**
  * Best-effort client IP for rate limiting only. It is hashed with a secret salt
  * before it reaches the database; the raw IP is never stored.
+ *
+ * Only headers the client cannot choose are used (security review SEC-02):
+ *  1. cf-connecting-ip: Supabase sits behind Cloudflare, which overwrites it;
+ *  2. otherwise the LAST x-forwarded-for hop (appended by the nearest proxy). The
+ *     left-most entries and x-real-ip are whatever the client sent, so they are ignored.
+ * Verify after deploying that cf-connecting-ip is present (see the review checklist).
  */
 export function clientIp(req: Request): string {
   const h = req.headers;
-  const direct = h.get('cf-connecting-ip') ?? h.get('x-real-ip');
-  if (direct) return direct.trim();
-  const fwd = h.get('x-forwarded-for');
-  if (fwd) return fwd.split(',')[0]!.trim();
-  return 'unknown';
+  const cf = h.get('cf-connecting-ip')?.trim();
+  if (cf) return cf;
+  const hops = (h.get('x-forwarded-for') ?? '')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
+  return hops.at(-1) ?? 'unknown';
 }
 
 export function corsHeaders(req: Request, allowedOrigins: readonly string[]): Headers {

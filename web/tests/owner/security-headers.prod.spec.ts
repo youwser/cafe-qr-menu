@@ -31,6 +31,7 @@ for (const [label, origin] of [
       expect(h['referrer-policy'], path).toBe('no-referrer');
       expect(h['x-content-type-options'], path).toBe('nosniff');
       expect(h['x-frame-options'], path).toBe('DENY');
+      expect(h['strict-transport-security'], path).toBe('max-age=31536000');
       const csp = h['content-security-policy'];
       expect(csp, `${path}: Content-Security-Policy`).toBeTruthy();
       const d = directives(csp!);
