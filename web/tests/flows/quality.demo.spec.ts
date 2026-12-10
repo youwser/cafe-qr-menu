@@ -188,6 +188,7 @@ test('Q6 "Added" toast docks above the cart bar, short, never over the rows', as
   await row.getByTestId('quick-add').click();
   const toast = page.getByTestId('toast');
   await expect(toast).toHaveText('Added Kaya Butter Toast');
+  await page.waitForTimeout(450); // let the toast slide-in and the bar's bounce finish
   const t = await box(toast);
   const b = await box(bar);
   expect(t.y + t.height, 'above the bar').toBeLessThanOrEqual(b.y);
