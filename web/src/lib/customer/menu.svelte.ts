@@ -65,8 +65,9 @@ class MenuStore {
     return this.#inflight;
   }
 
-  /** Load once, or again if older than a few seconds. */
+  /** Load once, or again if older than a few seconds. Joins a load already in flight. */
   ensureFresh(): Promise<void> {
+    if (this.#inflight) return this.#inflight;
     if (this.menu && Date.now() - this.#loadedAt < STALE_MS) return Promise.resolve();
     return this.load();
   }
