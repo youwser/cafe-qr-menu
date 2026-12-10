@@ -123,7 +123,7 @@ export async function resetDb(): Promise<void> {
     update public.settings set online_paused = false, timezone = 'Asia/Kuala_Lumpur', order_prefix = 'A';
     update public.categories set active = true;
     update public.option_prices set active = true;
-    update public.menu_items set active = true, sold_out = (id = 'almond');
+    update public.menu_items set active = true, sold_out = (id = 'almond'), image_url = null;
   `);
 }
 

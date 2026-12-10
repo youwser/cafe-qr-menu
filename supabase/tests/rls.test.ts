@@ -102,6 +102,24 @@ describe('structural guarantees', () => {
     expect(rows).toEqual([]);
   });
 
+  it('menu_items.image_url only accepts https URLs up to 500 characters', async () => {
+    for (const bad of [
+      'http://img.example/a.jpg',
+      'javascript:alert(1)',
+      'data:image/png;base64,AAAA',
+      'https://img.example/a b.jpg',
+      `https://img.example/${'a'.repeat(500)}.jpg`
+    ]) {
+      const err = await errorOf(
+        asAdmin(`update public.menu_items set image_url = $1 where id = 'latte'`, [bad])
+      );
+      expect(err?.code, bad).toBe('23514'); // check_violation
+    }
+    await asAdmin(
+      `update public.menu_items set image_url = 'https://abc.supabase.co/storage/v1/object/public/menu/latte.webp' where id = 'latte'`
+    );
+  });
+
   it('no money column uses a floating point or numeric type', async () => {
     const rows = await asAdmin<{ col: string }>(`
       select table_schema || '.' || table_name || '.' || column_name as col
@@ -144,6 +162,26 @@ describe('anon (customer)', () => {
       cats: (await c.query(`select id from public.categories where id = 'addon'`)).rowCount
     }));
     expect(ids).toEqual({ items: 0, cats: 0 });
+  });
+
+  it('can read menu_items.image_url, which the seed leaves empty', async () => {
+    const rows = await asRole(
+      ANON,
+      async (c) =>
+        (await c.query<{ image_url: string | null }>('select image_url from public.menu_items'))
+          .rows
+    );
+    expect(rows).toHaveLength(41);
+    expect(rows.every((r) => r.image_url === null)).toBe(true);
+  });
+
+  it('cannot set an item picture directly', async () => {
+    const err = await errorOf(
+      asRole(ANON, (c) =>
+        c.query(`update public.menu_items set image_url = 'https://x.example/a.jpg'`)
+      )
+    );
+    expect(err?.code).toBe('42501');
   });
 
   it.each(['orders', 'order_items', 'payment_events'])('cannot select public.%s', async (table) => {
@@ -296,6 +334,21 @@ describe('authenticated non-owner', () => {
   it('cannot call service-role RPCs', async () => {
     expect((await errorOf(createOnlineAs(STRANGER as never)))?.code).toBe('42501');
   });
+  it('can read item pictures like any other menu column', async () => {
+    await asAdmin(
+      `update public.menu_items set image_url = 'https://img.example/latte.webp' where id = 'latte'`
+    );
+    const [row] = await asRole(
+      STRANGER,
+      async (c) =>
+        (
+          await c.query<{ image_url: string | null }>(
+            `select image_url from public.menu_items where id = 'latte'`
+          )
+        ).rows
+    );
+    expect(row?.image_url).toBe('https://img.example/latte.webp');
+  });
 });
 
 describe('owner', () => {
@@ -347,5 +400,19 @@ describe('owner', () => {
       async (c) => (await c.query(`select id from public.menu_items where id = 'latte'`)).rowCount
     );
     expect(n).toBe(1);
+  });
+
+  it('reads item pictures but cannot change them directly', async () => {
+    await asAdmin(
+      `update public.menu_items set image_url = 'https://img.example/latte.webp' where id = 'latte'`
+    );
+    const r = await asRole(OWNER, async (c) => ({
+      img: (await c.query(`select image_url from public.menu_items where id = 'latte'`)).rows
+    }));
+    expect(r.img).toEqual([{ image_url: 'https://img.example/latte.webp' }]);
+    const err = await errorOf(
+      asRole(OWNER, (c) => c.query(`update public.menu_items set image_url = null`))
+    );
+    expect(err?.code).toBe('42501');
   });
 });
