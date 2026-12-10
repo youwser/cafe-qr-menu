@@ -91,12 +91,12 @@ async function payOnline(id: string, ref: string, amount: number, eventId = `evt
 // Findings
 // ---------------------------------------------------------------------------
 
-describe('SEC-03 undo_advance_order steps back only once', () => {
-  // OPEN, needs an owner decision (docs/security-review.md SEC-03): CLAUDE.md says undo
-  // "steps back once", but staff.test.ts expects chained undos (collected -> ready ->
-  // preparing) and the demo adapter does the same. Un-skip once the rule is decided;
-  // the fix sketch is in the review.
-  it.skip('a second undo in a row is refused (no walking a collected order back to received)', async () => {
+describe('SEC-03 undo_advance_order: multi-step undo, owner only, 60 s per step', () => {
+  // DECIDED (quality pass Q17): multi-step undo stays as an owner convenience. Each undo
+  // steps back ONE status and is allowed only within 60 s of the order's last change
+  // (advance or undo), so a chain must be walked step by step, each step promptly. The
+  // original PoC asserted "only once"; it is rewritten to pin the decided behaviour.
+  it('the owner can walk an order back one step at a time, each within 60 s', async () => {
     const c = await rpc<{ order_id: string }>(OWNER, 'create_cash_order', {
       p_lines: [{ item_id: 'kopio', qty: 1 }]
     });
@@ -107,22 +107,62 @@ describe('SEC-03 undo_advance_order steps back only once', () => {
     expect(await rpc(OWNER, 'undo_advance_order', { p_order_id: id, p_from: 'collected' })).toBe(
       'ready'
     );
-    // PoC: before the fix these succeeded (ready -> preparing -> received) because the
-    // undo itself refreshed status_updated_at, re-opening the 60 s window.
+    expect(await rpc(OWNER, 'undo_advance_order', { p_order_id: id, p_from: 'ready' })).toBe(
+      'preparing'
+    );
+    // one step per call: claiming to be somewhere else is refused
     expect(
       await codeOf(rpc(OWNER, 'undo_advance_order', { p_order_id: id, p_from: 'ready' }))
+    ).toBe('stale_status');
+    expect(await rpc(OWNER, 'undo_advance_order', { p_order_id: id, p_from: 'preparing' })).toBe(
+      'received'
+    );
+    // received is the start: nothing further back
+    expect(
+      await codeOf(rpc(OWNER, 'undo_advance_order', { p_order_id: id, p_from: 'received' }))
+    ).toBe('invalid_transition');
+  });
+
+  it('a step older than 60 s is refused (no rewinding old orders later)', async () => {
+    const c = await rpc<{ order_id: string }>(OWNER, 'create_cash_order', {
+      p_lines: [{ item_id: 'kopio', qty: 1 }]
+    });
+    const id = c.order_id;
+    for (const from of ['received', 'preparing', 'ready'])
+      await rpc(OWNER, 'advance_order', { p_order_id: id, p_from: from });
+    await asAdmin(
+      `update public.orders set status_updated_at = now() - interval '61 seconds' where id = $1`,
+      [id]
+    );
+    expect(
+      await codeOf(rpc(OWNER, 'undo_advance_order', { p_order_id: id, p_from: 'collected' }))
     ).toBe('stale_status');
     const [row] = await asAdmin<{ status: string }>(
       `select status from public.orders where id = $1`,
       [id]
     );
-    expect(row!.status).toBe('ready');
+    expect(row!.status).toBe('collected');
+  });
 
-    // A fresh advance can be undone again (the normal 5 s board Undo still works).
-    await rpc(OWNER, 'advance_order', { p_order_id: id, p_from: 'ready' });
-    expect(await rpc(OWNER, 'undo_advance_order', { p_order_id: id, p_from: 'collected' })).toBe(
-      'ready'
-    );
+  it('only the owner can undo (stolen non-owner sessions and anon are refused)', async () => {
+    const c = await rpc<{ order_id: string }>(OWNER, 'create_cash_order', {
+      p_lines: [{ item_id: 'kopio', qty: 1 }]
+    });
+    await rpc(OWNER, 'advance_order', { p_order_id: c.order_id, p_from: 'received' });
+    expect(
+      (
+        await errorOf(
+          rpc(STRANGER, 'undo_advance_order', { p_order_id: c.order_id, p_from: 'preparing' })
+        )
+      )?.hint
+    ).toBe('owner_only');
+    expect(
+      (
+        await errorOf(
+          rpc(ANON, 'undo_advance_order', { p_order_id: c.order_id, p_from: 'preparing' })
+        )
+      )?.code
+    ).toBe('42501');
   });
 
   it('a just-paid or just-created order cannot be "undone" without an advance', async () => {
