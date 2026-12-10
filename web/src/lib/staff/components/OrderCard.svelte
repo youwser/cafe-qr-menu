@@ -1,7 +1,7 @@
 <script lang="ts">
-  import { tick } from 'svelte';
+  import { tick, untrack } from 'svelte';
   import { formatSen } from '#lib/shared.ts';
-  import { t, tn } from '#lib/i18n/index.svelte.ts';
+  import { t } from '#lib/i18n/index.svelte.ts';
   import { ageLabel, clockTime, methodShort, minutesSince, optionSummary } from '../format.ts';
   import { staff } from '../store.svelte.ts';
   import type { BoardOrder } from '../types.ts';
@@ -11,13 +11,15 @@
 
   const open = $derived(['received', 'preparing', 'ready'].includes(order.status));
   const busy = $derived(!!staff.busy[order.id]);
-  const qty = $derived(order.items.reduce((n, l) => n + l.qty, 0));
   const fresh = $derived(order.status === 'received' && minutesSince(order.paid_at, staff.now) < 3);
   const late = $derived(open && minutesSince(order.paid_at, staff.now) >= 15);
   const icedOnly = (itemId: string | null) =>
     !!staff.menu?.items.find((i) => i.id === itemId)?.iced_only;
   const undo = $derived(staff.undoFor(order));
   let el = $state<HTMLElement | null>(null);
+  // Spring in once when a paid online order arrives live (not on load or tab switch).
+  // Read once at mount (untracked): later updates must not replay the animation.
+  const arrive = untrack(() => Date.now() - (staff.arrived[order.id] ?? 0) < 2000);
 
   /**
    * The card leaves this tab at once. If focus was in it (keyboard / Switch Control),
@@ -70,102 +72,116 @@
 <article
   bind:this={el}
   class="ocard"
+  class:is-fresh={fresh}
+  class:is-arriving={arrive}
   class:is-cancelled={order.status === 'cancelled'}
   aria-labelledby="h-{order.id}"
   data-testid="order-card"
   data-order-no={order.order_no}
 >
-  <header class="ocard__h">
-    <div class="ocard__who">
-      <h3 class="ono" id="h-{order.id}">
-        #{order.order_no}
-        {#if fresh}<span class="newtag">{t('board.newTag')}</span>{/if}
-      </h3>
-      <p class="oname">{order.pickup_name}</p>
-      <p class="ometa" class:is-late={late}>{ageLabel(order.paid_at, staff.now)}</p>
-    </div>
+  <div class="ocard__top">
+    <h2 class="ono" id="h-{order.id}">{order.order_no}</h2>
+    {#if fresh}<span class="newtag">{t('board.newTag')}</span>{/if}
+    <span class="ometa" class:is-late={late}>{ageLabel(order.paid_at, staff.now)}</span>
+  </div>
+  <div class="ocard__who">
+    <p class="oname">{order.pickup_name}</p>
     <span class="badge" class:badge--unpaid={order.cash_pending} data-testid="pay-badge"
-      >{order.cash_pending ? t('board.unpaid') : t('board.paid')}<small
-        >{methodShort(order.payment_method)}</small
-      ></span
+      >{order.cash_pending ? t('board.unpaid') : t('board.paid')} · {methodShort(
+        order.payment_method
+      )}</span
     >
-  </header>
+  </div>
 
   <ul class="olines">
     {#each order.items as l (l.line_no)}
       {@const sub = optionSummary(l.options, { icedOnly: icedOnly(l.item_id) })}
       <li>
         <span class="q">{l.qty}×</span>
-        <span
-          >{l.name}
-          {#if sub || l.note}
-            <small
-              >{sub}{#if sub && l.note}&nbsp;·
-              {/if}{#if l.note}<i>“{l.note}”</i>{/if}</small
-            >
-          {/if}
-        </span>
+        {l.name}
+        {#if sub || l.note}
+          <small
+            >{sub}{#if sub && l.note}&nbsp;·
+            {/if}{#if l.note}<i>“{l.note}”</i>{/if}</small
+          >
+        {/if}
       </li>
     {/each}
   </ul>
   {#if order.note}<p class="onote">{t('board.note', { note: order.note })}</p>{/if}
   <div class="ofoot">
-    <span>{tn('board.items', qty)}</span>
+    <span>{t('board.total')}</span>
     <b>{formatSen(order.total_sen)}</b>
   </div>
 
   {#if open}
     <div class="oact">
-      {#if order.cash_pending}
-        <button type="button" class="btn" disabled={busy} onclick={onMarkPaid}
-          >{t('board.markPaid')}</button
-        >
-      {/if}
       <button
         type="button"
-        class="btn btn--dark btn--go"
+        class="s-btn s-btn--block"
         disabled={busy}
         data-testid="advance"
-        onclick={onAdvance}>{t(advanceKey)}<Icon name="next" size={18} /></button
+        onclick={onAdvance}>{t(advanceKey)}</button
       >
+      {#if order.cash_pending}
+        <button
+          type="button"
+          class="s-btn s-btn--ghost s-btn--block"
+          disabled={busy}
+          onclick={onMarkPaid}
+          >{t('board.markPaidAmount', { price: formatSen(order.total_sen) })}</button
+        >
+      {/if}
     </div>
     <div class="ocancel">
-      <button type="button" class="linkbtn" disabled={busy} onclick={onCancel}
+      <button type="button" class="s-link" disabled={busy} onclick={onCancel}
         >{t('board.cancel')}</button
       >
       {#if undo}
         <button
           type="button"
-          class="linkbtn linkbtn--undo"
+          class="s-link oundo"
           disabled={busy}
           data-testid="card-undo"
-          onclick={onUndo}>{t('board.undoTo', { status: t(`status.${undo.from}`) })}</button
+          onclick={onUndo}
+          ><Icon name="undo" size={18} />{t('board.undoTo', {
+            status: t(`status.${undo.from}`)
+          })}</button
         >
       {/if}
     </div>
   {:else}
     <div class="odone">
-      {#if order.status === 'cancelled'}
-        <Icon name="close" size={18} />{t('board.cancelledAt', {
-          time: clockTime(order.status_updated_at, staff.tz)
-        })}
-      {:else}
-        <Icon name="check" size={18} />{t('board.completedAt', {
-          time: clockTime(order.status_updated_at, staff.tz)
-        })}
-      {/if}
+      <span class="odone__st">
+        {#if order.status === 'cancelled'}
+          <Icon name="close" size={18} />{t('board.cancelledAt', {
+            time: clockTime(order.status_updated_at, staff.tz)
+          })}
+        {:else}
+          <Icon name="check" size={18} />{t('board.completedAt', {
+            time: clockTime(order.status_updated_at, staff.tz)
+          })}
+        {/if}
+      </span>
       {#if undo}
         <button
           type="button"
-          class="linkbtn linkbtn--undo"
+          class="s-link oundo"
           disabled={busy}
           data-testid="card-undo"
-          onclick={onUndo}>{t('board.undoTo', { status: t(`status.${undo.from}`) })}</button
+          onclick={onUndo}
+          ><Icon name="undo" size={18} />{t('board.undoTo', {
+            status: t(`status.${undo.from}`)
+          })}</button
         >
       {/if}
       {#if order.cash_pending && order.status !== 'cancelled'}
-        <button type="button" class="btn odone__pay" disabled={busy} onclick={onMarkPaid}
-          >{t('board.markPaid')}</button
+        <button
+          type="button"
+          class="s-btn s-btn--ghost s-btn--block"
+          disabled={busy}
+          onclick={onMarkPaid}
+          >{t('board.markPaidAmount', { price: formatSen(order.total_sen) })}</button
         >
       {/if}
     </div>
@@ -174,165 +190,192 @@
 
 <style>
   .ocard {
-    background: var(--surface);
-    border: 1px solid var(--line);
-    border-radius: var(--r);
     display: flex;
     flex-direction: column;
+    padding: 24px;
+    border-radius: 24px;
+    background: var(--surface);
+    box-shadow: var(--shadow-soft);
+  }
+  .ocard.is-fresh {
+    outline: 2px solid var(--caramel-2);
+  }
+  .ocard.is-arriving {
+    animation: arrive 0.7s cubic-bezier(0.3, 1.3, 0.5, 1) both;
   }
   .ocard.is-cancelled {
-    opacity: 0.7;
+    background: var(--oat);
+    box-shadow: none;
   }
-  .ocard__h {
-    display: flex;
-    justify-content: space-between;
-    align-items: flex-start;
-    gap: 12px;
-    padding: 14px 16px 12px;
-    border-bottom: 1px solid var(--line);
-  }
-  .ocard__who {
-    min-width: 0;
-  }
-  .ono {
-    font-size: 26px;
-    font-weight: 500;
-    letter-spacing: 0.04em;
-    line-height: 1.15;
+  .ocard__top {
     display: flex;
     align-items: center;
-    gap: 8px;
-    flex-wrap: wrap;
+    gap: 10px;
   }
-  .oname {
-    font-size: 18px;
+  .ono {
+    font-family: var(--font-head);
+    font-size: 34px;
     font-weight: 500;
-    margin-top: 2px;
-    line-height: 1.3;
-    overflow-wrap: anywhere;
+    letter-spacing: 0.04em;
+    line-height: 1;
   }
   .newtag {
+    display: inline-grid;
+    place-items: center;
+    height: 24px;
+    padding: 0 9px;
+    border-radius: var(--pill);
+    background: var(--caramel);
+    color: var(--ink3);
     font-size: 13px;
-    letter-spacing: 0.1em;
+    font-weight: 700;
+    letter-spacing: 0.12em;
     text-transform: uppercase;
-    color: var(--accent);
-    border: 1px solid var(--accent);
-    padding: 0 5px;
-    border-radius: 2px;
-    font-weight: 600;
+    animation: tag 2.4s ease-in-out infinite;
   }
   .ometa {
-    font-size: 14px;
+    margin-left: auto;
+    font-size: 13px;
     color: var(--ink2);
-    margin-top: 2px;
+    white-space: nowrap;
   }
   .ometa.is-late {
     color: var(--accent);
+    font-weight: 600;
+  }
+  .ocard__who {
+    margin-top: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .oname {
+    font-size: 17px;
     font-weight: 500;
+    line-height: 1.3;
+    overflow-wrap: anywhere;
+    min-width: 0;
   }
   .badge {
-    font-size: 14px;
-    font-weight: 500;
-    letter-spacing: 0.04em;
-    padding: 3px 8px;
-    border-radius: 2px;
-    white-space: nowrap;
-    border: 1px solid var(--ink);
-    text-align: center;
-    line-height: 1.35;
-  }
-  .badge small {
-    display: block;
+    flex: none;
+    display: inline-grid;
+    place-items: center;
+    min-height: 26px;
+    padding: 0 10px;
+    border-radius: var(--pill);
+    background: var(--sage);
+    color: var(--moss-2);
     font-size: 13px;
-    font-weight: 400;
+    font-weight: 600;
+    white-space: nowrap;
   }
   .badge--unpaid {
-    background: var(--accent);
-    border-color: var(--accent);
-    color: #fff;
+    background: var(--accent-bg);
+    color: var(--accent);
   }
   .olines {
-    padding: 10px 16px;
-    flex: 1;
+    margin-top: 16px;
+    padding-top: 14px;
+    border-top: 1px solid var(--line-soft);
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
   }
   .olines li {
-    display: flex;
-    gap: 10px;
-    padding: 3px 0;
     font-size: 16px;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
   }
   .olines .q {
     font-weight: 600;
-    min-width: 30px;
   }
   .olines small {
     display: block;
-    font-size: 14px;
+    margin-top: 2px;
+    font-size: 13px;
     color: var(--ink2);
   }
   .onote {
-    margin: 0 16px 10px;
-    padding: 8px 12px;
+    margin-top: 14px;
+    padding: 10px 14px;
+    border-radius: var(--radius-sm);
     background: var(--bg);
-    border-radius: var(--r);
-    font-size: 15px;
+    font-size: 14px;
+    line-height: 1.45;
+    overflow-wrap: anywhere;
   }
   .ofoot {
+    margin-top: 16px;
     display: flex;
     justify-content: space-between;
-    align-items: center;
-    padding: 0 16px 10px;
     font-size: 15px;
+  }
+  .ofoot span {
     color: var(--ink2);
   }
   .ofoot b {
-    color: var(--ink);
-    font-weight: 500;
+    font-weight: 600;
   }
   .oact {
+    margin-top: 18px;
     display: flex;
-    gap: 8px;
-    padding: 12px 16px 4px;
-    border-top: 1px solid var(--line);
-  }
-  .oact .btn {
-    flex: 1;
-    min-height: 56px;
-  }
-  .oact .btn--go {
-    flex: 1.6;
-    font-size: 17px;
+    flex-direction: column;
+    gap: 10px;
   }
   .ocancel {
+    margin-top: 4px;
     display: flex;
-    justify-content: space-between;
-    gap: 8px;
-    padding: 0 16px 8px;
+    flex-wrap: wrap;
+    justify-content: center;
   }
-  .linkbtn--undo {
+  .ocancel .s-link {
+    flex: 1;
+  }
+  .oundo {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
     color: var(--ink);
-    font-weight: 500;
-  }
-  .linkbtn {
-    min-height: 48px;
-    padding: 0 4px;
-    color: var(--ink2);
-    font-size: 15px;
-    text-decoration: underline;
-    text-underline-offset: 4px;
-    text-decoration-color: var(--kraft);
+    font-weight: 600;
   }
   .odone {
-    padding: 8px 16px;
-    border-top: 1px solid var(--line);
+    margin-top: 16px;
+    padding-top: 14px;
+    border-top: 1px solid var(--line-soft);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
     color: var(--ink2);
     font-size: 15px;
+  }
+  .odone__st {
     display: flex;
     align-items: center;
     gap: 8px;
-    min-height: 64px;
+    min-height: 32px;
   }
-  .odone__pay {
-    margin-left: auto;
+  @keyframes arrive {
+    0% {
+      transform: translateY(-16px) scale(0.97);
+      opacity: 0;
+    }
+    60% {
+      transform: translateY(2px) scale(1.005);
+      opacity: 1;
+    }
+    100% {
+      transform: none;
+    }
+  }
+  @keyframes tag {
+    0%,
+    100% {
+      background: var(--caramel);
+    }
+    50% {
+      background: var(--caramel-2);
+    }
   }
 </style>

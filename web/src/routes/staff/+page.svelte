@@ -1,10 +1,13 @@
 <script lang="ts">
   // Order board: New / Preparing / Ready / Done. Live via Realtime (see store).
   import { formatSen } from '#lib/shared.ts';
+  import { methodShort } from '#lib/staff/format.ts';
   import { t } from '#lib/i18n/index.svelte.ts';
   import CashOrderSheet from '#lib/staff/components/CashOrderSheet.svelte';
   import ConfirmDialog from '#lib/staff/components/ConfirmDialog.svelte';
   import Icon from '#lib/staff/components/Icon.svelte';
+  import ShiftPrompt from '#lib/staff/components/ShiftPrompt.svelte';
+  import StaffHeader from '#lib/staff/components/StaffHeader.svelte';
   import OrderCard from '#lib/staff/components/OrderCard.svelte';
   import { BOARD_TABS, ordersForTab, staff, type BoardTab } from '#lib/staff/store.svelte.ts';
   import type { BoardOrder } from '#lib/staff/types.ts';
@@ -12,6 +15,8 @@
   let cashOpen = $state(false);
   let cancelling = $state<BoardOrder | null>(null);
   let cancelBusy = $state(false);
+  /** "Not now" on the start-shift prompt (until the next visit). */
+  let shiftLater = $state(false);
 
   const list = $derived(ordersForTab(staff.orders, staff.tab, staff.today));
   const label: Record<
@@ -39,6 +44,11 @@
   }
 
   // Both buttons close the dialog; a second quick tap would land on the board below.
+  function cancelEyebrow(o: BoardOrder): string {
+    const paid = o.cash_pending ? t('board.unpaid') : t('board.paid');
+    return `${o.pickup_name} · ${paid} · ${methodShort(o.payment_method)}`;
+  }
+
   async function confirmCancel(e?: MouseEvent) {
     if (!cancelling || cancelBusy || !staff.acceptTap(e)) return;
     cancelBusy = true;
@@ -48,23 +58,34 @@
   }
 </script>
 
-<div class="headrow">
-  <div>
-    <h1>{t('staff.orders')}</h1>
-    <p class="note">{t('staff.boardHint')}</p>
-  </div>
+<StaffHeader title={t('staff.orders')} board>
+  {#if staff.shiftStarted}
+    <span class="shiftpill shiftpill--on" data-testid="shift-on"
+      ><span class="s-dot"></span>{t('shift.on')}</span
+    >
+  {:else}
+    <button
+      type="button"
+      class="shiftpill"
+      aria-label={t('shift.offAction')}
+      data-testid="start-shift"
+      onclick={(e) => {
+        if (staff.acceptTap(e)) void staff.startShift();
+      }}><span class="s-dot s-dot--hollow"></span>{t('shift.off')}</button
+    >
+  {/if}
   <button
     type="button"
-    class="btn btn--primary btn--cash"
+    class="s-btn"
     data-testid="new-cash-order"
     disabled={!staff.menu}
     onclick={(e) => {
       if (staff.acceptTap(e)) cashOpen = true;
-    }}><Icon name="cash" />{t('cash.open')}</button
+    }}><Icon name="plus" size={18} stroke={2} />{t('cash.open')}</button
   >
-</div>
+</StaffHeader>
 
-<div class="stabs" role="tablist" aria-label={t('board.tabs')}>
+<div class="s-seg stabs" role="tablist" aria-label={t('board.tabs')}>
   {#each BOARD_TABS as tab, i (tab)}
     <button
       type="button"
@@ -77,10 +98,8 @@
       onclick={() => (staff.tab = tab)}
       onkeydown={(e) => onTabKey(e, i)}
     >
-      <span class="n" class:hot={tab === 'new' && staff.counts.new > 0} data-testid="count-{tab}"
-        >{staff.counts[tab]}</span
-      >
       {t(label[tab])}
+      {#if tab !== 'done'}<span class="n" data-testid="count-{tab}">{staff.counts[tab]}</span>{/if}
     </button>
   {/each}
 </div>
@@ -101,8 +120,14 @@
 
 <CashOrderSheet open={cashOpen} onclose={() => (cashOpen = false)} />
 
+<ShiftPrompt
+  open={!staff.shiftStarted && !shiftLater && !cashOpen && !cancelling}
+  ondismiss={() => (shiftLater = true)}
+/>
+
 <ConfirmDialog
   open={!!cancelling}
+  eyebrow={cancelling ? cancelEyebrow(cancelling) : ''}
   title={t('cancel.title', { no: cancelling?.order_no ?? '' })}
   confirmLabel={t('cancel.confirm')}
   cancelLabel={t('cancel.keep')}
@@ -122,90 +147,79 @@
           ? t('cancel.cashPending')
           : t('cancel.cash', { total })}
     </p>
+    {#if cancelling.payment_method !== 'cash'}
+      <p class="confirm__sub">{t('cancel.onlineSub', { name: cancelling.pickup_name })}</p>
+    {/if}
   {/if}
 </ConfirmDialog>
 
 <style>
-  .headrow {
-    display: flex;
-    justify-content: space-between;
+  .shiftpill {
+    display: inline-flex;
     align-items: center;
-    gap: 12px;
-    flex-wrap: wrap;
-    margin-bottom: 16px;
+    gap: 8px;
+    min-height: 48px;
+    padding: 0 18px;
+    border: 1px solid var(--control);
+    border-radius: var(--pill);
+    background: transparent;
+    font-size: 14px;
+    color: var(--ink2);
+    white-space: nowrap;
   }
-  h1 {
-    font-size: 22px;
-    font-weight: 500;
+  button.shiftpill:active {
+    background: var(--oat);
   }
-  .headrow .note {
-    margin-top: 2px;
-  }
-  .btn--cash {
-    min-height: 56px;
-    font-size: 17px;
-    padding: 0 22px;
+  .shiftpill--on {
+    min-height: 44px;
+    border-color: transparent;
+    background: var(--sage);
+    color: var(--moss-2);
+    font-weight: 600;
   }
   .stabs {
-    display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    border: 1px solid var(--line);
-    border-radius: var(--r);
-    background: var(--surface);
-    overflow: hidden;
-  }
-  .stabs button {
-    min-height: 64px;
-    padding: 6px 4px;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    line-height: 1.25;
-    border-right: 1px solid var(--line);
-    color: var(--ink2);
-    font-size: 15px;
-  }
-  .stabs button:last-child {
-    border-right: 0;
+    margin-top: 28px;
   }
   .stabs .n {
-    font-size: 22px;
-    font-weight: 500;
-    color: var(--ink);
+    font-size: 14px;
+    font-weight: 600;
   }
-  .stabs button[aria-selected='true'] {
+  .stabs [aria-selected='true'] .n {
+    display: grid;
+    place-items: center;
+    min-width: 24px;
+    height: 24px;
+    padding: 0 7px;
+    border-radius: var(--pill);
     background: var(--ink);
-    color: #fff;
-  }
-  .stabs button[aria-selected='true'] .n {
-    color: #fff;
-  }
-  .stabs .n.hot {
-    color: var(--accent);
-  }
-  .stabs button[aria-selected='true'] .n.hot {
-    color: #fff;
+    color: var(--surface);
+    font-size: 13px;
   }
   .ogrid {
+    margin-top: 28px;
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
     align-items: start;
-    gap: 12px;
-    margin-top: 16px;
+    gap: 24px;
   }
   .sempty {
     grid-column: 1 / -1;
-    padding: 56px 24px;
+    padding: 120px 24px;
     text-align: center;
-    border: 1px dashed var(--line);
-    border-radius: var(--r);
     color: var(--ink2);
+    font-size: 16px;
   }
   .sempty b {
     display: block;
-    color: var(--ink);
-    font-weight: 500;
     margin-bottom: 4px;
+    font-family: var(--font-head);
+    font-size: 22px;
+    font-weight: 500;
+    color: var(--ink);
+  }
+  @media (max-width: 900px) {
+    .ogrid {
+      gap: 16px;
+    }
   }
 </style>
