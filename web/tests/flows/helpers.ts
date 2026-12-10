@@ -102,10 +102,15 @@ export async function baristaNext(page: Page, expected: RegExp | string): Promis
   await expect(page.getByTestId('status-line')).toContainText(expected);
 }
 
-/** Nothing on the page scrolls sideways. */
+/**
+ * Nothing on the page scrolls sideways. Measured against the configured viewport: under
+ * mobile emulation Chromium widens the layout viewport (innerWidth) to fit content that
+ * overflows, so `scrollWidth - innerWidth` alone would hide the overflow.
+ */
 export async function noSideways(page: Page): Promise<void> {
-  const overflow = await page.evaluate(
-    () => document.documentElement.scrollWidth - window.innerWidth
+  const width = page.viewportSize()!.width;
+  const widest = await page.evaluate(() =>
+    Math.max(document.documentElement.scrollWidth, window.innerWidth)
   );
-  expect(overflow, 'horizontal overflow (px)').toBeLessThanOrEqual(0);
+  expect(widest - width, 'horizontal overflow (px)').toBeLessThanOrEqual(0);
 }
