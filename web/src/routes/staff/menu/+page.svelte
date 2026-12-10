@@ -1,8 +1,9 @@
 <script lang="ts">
-  // Menu manager: prominent "Pause online orders" switch + sold-out switch per item.
+  // Menu manager: prominent "Online ordering" switch (pause) + availability switch per item.
   import { t, tOr } from '#lib/i18n/index.svelte.ts';
   import { formatSen } from '#lib/shared.ts';
   import Icon from '#lib/staff/components/Icon.svelte';
+  import StaffHeader from '#lib/staff/components/StaffHeader.svelte';
   import Switch from '#lib/staff/components/Switch.svelte';
   import { staff } from '#lib/staff/store.svelte.ts';
 
@@ -17,16 +18,12 @@
   const out = $derived((menu?.items ?? []).filter((i) => i.active && i.sold_out).length);
 </script>
 
-<div class="headrow">
-  <div>
-    <h1>{t('staff.menu')}</h1>
-    <p class="note">{t('menuMgr.hint')}</p>
-  </div>
-  {#if menu}<span class="note">{t('menuMgr.counts', { out, n: total })}</span>{/if}
-</div>
+<StaffHeader title={t('staff.menu')}>
+  {#if menu}<span class="counts">{t('menuMgr.counts', { out, n: total })}</span>{/if}
+</StaffHeader>
 
 {#if !menu}
-  <p class="placeholder">{t('app.loading')}</p>
+  <p class="loading">{t('app.loading')}</p>
 {:else}
   <section
     class="pause"
@@ -35,32 +32,42 @@
     data-testid="pause-panel"
     data-paused={menu.onlinePaused}
   >
-    <span class="pause__ic"><Icon name={menu.onlinePaused ? 'pause' : 'check'} size={26} /></span>
-    <div class="pause__t">
-      <h2 id="pause-h">
-        {menu.onlinePaused ? t('menuMgr.onlinePaused') : t('menuMgr.onlineOpen')}
-      </h2>
-      <p>{menu.onlinePaused ? t('menuMgr.onlinePausedSub') : t('menuMgr.onlineOpenSub')}</p>
+    <div class="pause__row">
+      <span class="pause__ic"
+        ><Icon
+          name={menu.onlinePaused ? 'pause' : 'qr'}
+          size={menu.onlinePaused ? 24 : 28}
+          stroke={menu.onlinePaused ? 2 : 1.5}
+        /></span
+      >
+      <div class="pause__t">
+        <h2 id="pause-h">{t('menuMgr.online')}</h2>
+        {#if menu.onlinePaused}
+          <p class="pause__state"><span class="s-dot s-dot--fade"></span>{t('menuMgr.paused')}</p>
+        {:else}
+          <p>{t('menuMgr.onlineOpenSub')}</p>
+        {/if}
+      </div>
+      <!-- checked = online ordering open -->
+      <Switch
+        size="big"
+        checked={!menu.onlinePaused}
+        label={t('menuMgr.online')}
+        onLabel={t('menuMgr.open')}
+        offLabel={t('menuMgr.paused')}
+        testid="pause-switch"
+        onchange={(open) => staff.setOnlinePaused(!open)}
+      />
     </div>
-    <!-- checked = online ordering open -->
-    <Switch
-      checked={!menu.onlinePaused}
-      label={t('menuMgr.pause')}
-      onLabel={t('menuMgr.open')}
-      offLabel={t('menuMgr.paused')}
-      testid="pause-switch"
-      onchange={(open) => staff.setOnlinePaused(!open)}
-    />
+    {#if menu.onlinePaused}<p class="pause__more">{t('menuMgr.onlinePausedSub')}</p>{/if}
   </section>
+  {#if menu.onlinePaused}<p class="pause__foot">{t('menuMgr.pausedFoot')}</p>{/if}
 
   <div class="mgrgrid">
     {#each groups as g (g.id)}
       {#if g.items.length}
-        <section class="mgr">
-          <div class="mgr__cat">
-            <h2 class="label">{tOr(`cat.${g.id}`, g.name)}</h2>
-            <span class="note">{g.items.length}</span>
-          </div>
+        <section class="mgr" aria-labelledby="cat-{g.id}">
+          <h2 class="s-eyebrow" id="cat-{g.id}">{tOr(`cat.${g.id}`, g.name)}</h2>
           {#each g.items as item (item.id)}
             <div
               class="mrow"
@@ -70,7 +77,7 @@
             >
               <div class="mrow__t">
                 <b>{item.name}</b>
-                <span class="note">{formatSen(item.price_sen)}</span>
+                <span>{formatSen(item.price_sen)}</span>
               </div>
               <Switch
                 checked={!item.sold_out}
@@ -89,84 +96,100 @@
 {/if}
 
 <style>
-  .headrow {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 12px;
-    flex-wrap: wrap;
-    margin-bottom: 16px;
+  .counts {
+    font-size: 14px;
+    color: var(--ink2);
   }
-  h1 {
-    font-size: 22px;
-    font-weight: 500;
+  .loading {
+    margin-top: 24px;
+    color: var(--ink2);
   }
   .pause {
-    display: flex;
-    align-items: center;
-    gap: 16px;
-    padding: 16px 16px 16px 20px;
-    border: 2px solid var(--ink);
-    border-radius: var(--r);
+    margin-top: 24px;
+    padding: 22px 28px;
+    border-radius: var(--radius-lg);
     background: var(--surface);
+    box-shadow: var(--shadow-soft);
+    transition: background 0.25s ease;
   }
   .pause.is-paused {
-    border-color: var(--accent);
-    background: #fbf1f2;
+    background: var(--caramel);
+    box-shadow: none;
+  }
+  .pause__row {
+    display: flex;
+    align-items: center;
+    gap: 20px;
   }
   .pause__ic {
-    width: 48px;
-    height: 48px;
+    width: 56px;
+    height: 56px;
+    flex: none;
     border-radius: 50%;
     display: grid;
     place-items: center;
-    background: var(--ink);
-    color: #fff;
-    flex: none;
+    background: var(--sage);
+    color: var(--moss-2);
   }
   .pause.is-paused .pause__ic {
-    background: var(--accent);
+    background: var(--surface);
+    color: var(--stroke);
   }
   .pause__t {
     flex: 1;
     min-width: 0;
   }
   .pause__t h2 {
-    font-size: 19px;
+    font-family: var(--font-head);
+    font-size: 24px;
     font-weight: 500;
-  }
-  .pause.is-paused .pause__t h2 {
-    color: var(--accent);
+    line-height: 1.3;
   }
   .pause__t p {
-    color: var(--ink2);
+    margin-top: 4px;
     font-size: 15px;
+    color: var(--ink2);
+  }
+  .pause__t .pause__state {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-weight: 600;
+    color: var(--ink3);
+  }
+  .pause__state .s-dot {
+    background: var(--label);
+    border: 0;
+  }
+  .pause__more {
+    margin-top: 20px;
+    padding-top: 16px;
+    border-top: 1px solid var(--caramel-line);
+    font-size: 15px;
+    line-height: 1.55;
+  }
+  .pause__foot {
+    margin: 18px 4px 0;
+    font-size: 13px;
+    color: var(--ink2);
   }
   .mgrgrid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
-    gap: 16px;
-    align-items: start;
-    margin-top: 16px;
+    margin-top: 36px;
+    columns: 2 300px;
+    column-gap: 56px;
   }
   .mgr {
-    background: var(--surface);
-    border: 1px solid var(--line);
-    border-radius: var(--r);
+    break-inside: avoid;
+    padding-bottom: 32px;
   }
-  .mgr__cat {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    padding: 12px 16px 8px;
-    border-bottom: 1px solid var(--line);
-    background: var(--bg);
+  .mgr h2 {
+    margin-bottom: 6px;
   }
   .mrow {
     display: flex;
     align-items: center;
-    gap: 12px;
-    padding: 4px 8px 4px 16px;
+    gap: 16px;
+    min-height: 64px;
     border-bottom: 1px solid var(--line);
   }
   .mrow:last-child {
@@ -175,17 +198,29 @@
   .mrow__t {
     flex: 1;
     min-width: 0;
-    line-height: 1.35;
+    line-height: 1.4;
   }
   .mrow__t b {
-    font-weight: 500;
     display: block;
+    font-size: 16px;
+    font-weight: 500;
   }
-  /* Sold out: muted but still readable (AA); the switch says "Sold out". No opacity. */
-  .mrow.is-out {
-    background: var(--bg);
+  .mrow__t span {
+    display: block;
+    font-size: 13px;
+    color: var(--ink2);
   }
+  /* Sold out: muted name but still AA; the switch says "Sold out". No opacity. */
   .mrow.is-out .mrow__t b {
     color: var(--ink2);
+  }
+  @media (max-width: 640px) {
+    .pause {
+      padding: 18px;
+    }
+    .pause__row {
+      flex-wrap: wrap;
+      gap: 14px;
+    }
   }
 </style>

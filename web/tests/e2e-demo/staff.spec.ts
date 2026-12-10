@@ -11,6 +11,11 @@ async function signIn(page: Page) {
   await page.getByLabel('Password').fill('demo');
   await page.getByRole('button', { name: 'Sign in' }).click();
   await expect(page).toHaveURL(/\/staff$/);
+  // The board opens with the "Start your shift" prompt; these tests run with the shift off.
+  const prompt = page.getByRole('dialog', { name: 'Start your shift' });
+  await expect(prompt).toBeVisible();
+  await prompt.getByRole('button', { name: 'Not now' }).click();
+  await expect(prompt).toBeHidden();
   await expect(page.getByTestId('conn-state')).toHaveAttribute('data-state', 'live');
 }
 
@@ -52,7 +57,7 @@ test('new cash order with drink options: running total, unpaid, mark paid', asyn
   await panel.getByRole('checkbox', { name: /^Oat milk/ }).check();
   await panel.getByPlaceholder('e.g. Less ice').fill('less ice');
   await panel.getByRole('button', { name: 'One more Latte' }).click();
-  await expect(panel.getByTestId('opt-add')).toHaveText('Add · RM 34.00');
+  await expect(panel.getByTestId('opt-add')).toHaveText('Add to ticket · RM 34.00');
   await panel.getByTestId('opt-add').click();
 
   // Croissant: no options, one tap
@@ -75,10 +80,10 @@ test('new cash order with drink options: running total, unpaid, mark paid', asyn
   const c = card(page, 'A013');
   await expect(c).toContainText('Ahmad');
   await expect(c).toContainText('RM 42.00');
-  await expect(c).toContainText('Note: At the window');
-  await expect(c.getByTestId('pay-badge')).toHaveText(/Unpaid\s*Cash/);
+  await expect(c).toContainText('“At the window”');
+  await expect(c.getByTestId('pay-badge')).toHaveText('Unpaid · Cash');
   await c.getByRole('button', { name: 'Mark paid' }).click();
-  await expect(c.getByTestId('pay-badge')).toHaveText(/Paid\s*Cash/);
+  await expect(c.getByTestId('pay-badge')).toHaveText('Paid · Cash');
   await expect(c.getByRole('button', { name: 'Mark paid' })).toHaveCount(0);
 });
 
@@ -111,10 +116,10 @@ test('cancel a paid online order with a confirm step', async ({ page }) => {
   await signIn(page);
   const siti = card(page, 'A012');
   await siti.getByRole('button', { name: 'Cancel order' }).click();
-  const dialog = page.getByRole('dialog', { name: 'Cancel order #A012?' });
+  const dialog = page.getByRole('dialog', { name: 'Cancel A012?' });
   await expect(dialog).toBeVisible();
   await expect(dialog.getByTestId('cancel-text')).toContainText(
-    'refund the customer in the payment gateway dashboard'
+    'Refund the RM 43.00 in your payment gateway dashboard'
   );
   await dialog.getByRole('button', { name: 'Keep order' }).click();
   await expect(dialog).toBeHidden();
@@ -147,13 +152,16 @@ test('pause online orders switch shows a clear paused state', async ({ page }) =
   await signIn(page);
   await page.getByRole('link', { name: 'Menu' }).click();
   const panel = page.getByTestId('pause-panel');
-  await expect(panel).toContainText('Online ordering is open');
+  await expect(panel).toHaveAttribute('data-paused', 'false');
+  await expect(panel).toContainText('Customers can order and pay from the QR menu.');
   await page.getByTestId('pause-switch').click();
   await expect(panel).toHaveAttribute('data-paused', 'true');
   await expect(page.getByTestId('pause-switch')).toHaveAttribute('aria-checked', 'false');
   await expect(page.getByTestId('pause-switch')).toHaveText('Paused');
-  await expect(panel).toContainText('Online ordering is paused');
-  await expect(panel).toContainText('Walk-up cash orders still work');
+  await expect(panel).toContainText('Paused');
+  await expect(panel).toContainText(
+    "Customers can browse the menu but can't pay or place orders. Cash orders still work here."
+  );
   // cash orders still work while paused
   await page.getByRole('link', { name: 'Orders' }).click();
   await page.getByTestId('new-cash-order').click();

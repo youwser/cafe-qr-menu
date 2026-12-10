@@ -38,7 +38,10 @@ export function tOr(key: string, fallback: string): string {
 }
 
 /** t() for counted messages: tn('cart.items', 3) -> "3 items" */
-export function tn(base: 'cart.items' | 'board.items', n: number): string {
+export function tn(
+  base: 'cart.items' | 'board.items' | 'stats.outstandingOrders',
+  n: number
+): string {
   return t(pluralKey(base, n), { n });
 }
 

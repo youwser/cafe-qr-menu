@@ -1,0 +1,352 @@
+/*
+ * Staff iPad app: design tokens + shared primitives (owner-approved "warm" mockups).
+ * Scoped to .staff-root so nothing here reaches the customer pages. The palette names
+ * and values are identical to the customer palette in app.css :root; the staff-only
+ * tokens below them (--ink3 ... --spring) are used on staff screens only.
+ */
+.staff-root {
+  --bg: #f4eee3;
+  --surface: #fffdf8;
+  --caramel: #f1dfc2;
+  --oat: #efe6d6;
+  --sage: #e3e6d5;
+  --sage-bg: #dfe5d6;
+  --line: #e6dccb;
+  --line-soft: #efe6d6;
+  --control: #cfc2ae;
+  --control-2: #dccfbb;
+  --ink: #3a2e26;
+  --ink2: #6b5d52;
+  --label: #7a5f3d;
+  --stroke: #8a5a2b;
+  --moss: #4f6b4a;
+  --moss-2: #3b5238;
+  --moss-ink: #26361f;
+  --accent: #7f0019;
+  --radius-sm: 14px;
+  --radius: 20px;
+  --radius-lg: 28px;
+  --pill: 999px;
+  --shadow-soft: 0 8px 28px rgba(58, 46, 38, 0.05);
+  --shadow-btn: 0 12px 26px rgba(58, 46, 38, 0.22);
+  --font-head: 'Zen Kaku Gothic New', system-ui, sans-serif;
+  --font-body: 'Noto Sans', system-ui, sans-serif;
+
+  /* staff-only */
+  --ink3: #5b4e44; /* secondary text on oat / caramel */
+  --accent-bg: #f3e4e1; /* "Unpaid" badge */
+  --caramel-2: #e9cfa5; /* NEW tag pulse, new-card outline */
+  --caramel-line: #e2cba4; /* divider on caramel panels */
+  --switch-off: #998a77;
+  --disabled: #b9ac98;
+  --chart: #dcc6a2;
+  --chart-cash: #d4b88e;
+  --shadow-seg: 0 2px 8px rgba(58, 46, 38, 0.1);
+  --shadow-dialog: 0 30px 80px rgba(58, 46, 38, 0.25);
+  --scrim: rgba(58, 46, 38, 0.34);
+  --rail: 104px;
+  --spring: cubic-bezier(0.2, 1.1, 0.4, 1);
+
+  min-height: 100vh;
+  min-height: 100dvh;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-body);
+}
+.staff-root :focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+/* ---- type ------------------------------------------------------------------------ */
+.staff-root .s-h1 {
+  font-family: var(--font-head);
+  font-size: 28px;
+  font-weight: 500;
+  line-height: 1.2;
+}
+/* Small caps section label. 13px (mockup: 12px) because staff text is never < 13px. */
+.staff-root .s-eyebrow {
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--label);
+  line-height: 1.4;
+}
+.staff-root .s-muted {
+  color: var(--ink2);
+}
+.staff-root .s-err {
+  color: var(--accent);
+  font-weight: 500;
+}
+
+/* ---- buttons ---------------------------------------------------------------------- */
+.staff-root .s-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 56px;
+  padding: 0 26px;
+  border: 0;
+  border-radius: var(--pill);
+  background: var(--ink);
+  color: var(--surface);
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.2;
+  text-align: center;
+  text-decoration: none;
+  box-shadow: var(--shadow-btn);
+  transition:
+    transform 0.12s ease,
+    box-shadow 0.12s ease;
+}
+.staff-root .s-btn:active:not(:disabled) {
+  transform: scale(0.98);
+  box-shadow: 0 6px 14px rgba(58, 46, 38, 0.2);
+}
+.staff-root .s-btn:disabled {
+  background: var(--control-2);
+  color: var(--ink3);
+  box-shadow: none;
+  cursor: not-allowed;
+}
+.staff-root .s-btn--block {
+  width: 100%;
+}
+/* outlined secondary (Mark paid, Download CSV) */
+.staff-root .s-btn--ghost {
+  background: transparent;
+  border: 1px solid var(--control);
+  color: var(--ink);
+  font-size: 15px;
+  box-shadow: none;
+}
+.staff-root .s-btn--ghost:active:not(:disabled) {
+  background: var(--oat);
+  box-shadow: none;
+}
+.staff-root .s-btn--ghost:disabled {
+  background: transparent;
+  border-color: var(--control-2);
+}
+/* quiet text action (Cancel order, Not now) */
+.staff-root .s-link {
+  display: inline-grid;
+  place-items: center;
+  min-height: 48px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--pill);
+  background: transparent;
+  color: var(--ink2);
+  font-size: 14px;
+  font-weight: 500;
+}
+.staff-root .s-link:active:not(:disabled) {
+  background: var(--oat);
+}
+.staff-root .s-link:disabled {
+  color: var(--disabled);
+  cursor: not-allowed;
+}
+.staff-root .s-iconbtn {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  flex: none;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--ink);
+}
+.staff-root .s-iconbtn:active {
+  background: var(--oat);
+}
+
+/* ---- segmented control (board tabs, categories, option choices) ------------------- */
+.staff-root .s-seg {
+  display: inline-flex;
+  max-width: 100%;
+  padding: 4px;
+  border-radius: var(--pill);
+  background: var(--oat);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.staff-root .s-seg::-webkit-scrollbar {
+  display: none;
+}
+.staff-root .s-seg > button {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 0 24px;
+  border: 0;
+  border-radius: var(--pill);
+  background: transparent;
+  color: var(--ink3);
+  font-size: 15px;
+  white-space: nowrap;
+  transition:
+    background 0.18s ease,
+    box-shadow 0.18s ease;
+}
+.staff-root .s-seg > button[aria-selected='true'],
+.staff-root .s-seg > button[aria-pressed='true'] {
+  background: var(--surface);
+  color: var(--ink);
+  font-weight: 600;
+  box-shadow: var(--shadow-seg);
+}
+
+/* ---- form controls ------------------------------------------------------------------ */
+.staff-root .s-input {
+  display: block;
+  width: 100%;
+  min-height: 52px;
+  padding: 0 16px;
+  border: 1px solid var(--control-2);
+  border-radius: 16px;
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 16px; /* ≥ 16px: no zoom on focus in iPadOS Safari */
+}
+.staff-root .s-input::placeholder {
+  color: var(--ink2);
+}
+.staff-root .s-input:focus {
+  outline: none;
+  border-color: var(--ink);
+  box-shadow: inset 0 0 0 0.5px var(--ink);
+}
+
+/* ---- status bits ------------------------------------------------------------------- */
+.staff-root .s-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--moss);
+  flex: none;
+}
+.staff-root .s-dot--live {
+  animation: s-breathe 2.6s ease-in-out infinite;
+}
+.staff-root .s-dot--hollow {
+  background: transparent;
+  border: 1.5px solid var(--ink2);
+}
+.staff-root .s-dot--fade {
+  background: transparent;
+  border: 1.5px solid var(--label);
+  animation: s-fade 2.4s ease-in-out infinite;
+}
+.staff-root .s-banner {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 56px;
+  padding: 8px 22px;
+  border-radius: var(--radius);
+  background: var(--caramel);
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 500;
+}
+.staff-root .s-spin {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  border-radius: 50%;
+  border: 2px solid rgba(138, 90, 43, 0.25);
+  border-top-color: var(--stroke);
+  animation: s-spin 1.2s linear infinite;
+}
+
+/* ---- modal dialogs ------------------------------------------------------------------ */
+.staff-root .s-dialog {
+  margin: auto;
+  width: min(480px, calc(100% - 32px));
+  max-height: calc(100% - 32px);
+  padding: 40px 40px 28px;
+  border: 0;
+  border-radius: 32px;
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: var(--shadow-dialog);
+  overflow-y: auto;
+}
+.staff-root .s-dialog[open] {
+  animation: s-dlg 0.4s var(--spring) both;
+}
+.staff-root .s-dialog::backdrop {
+  background: rgba(58, 46, 38, 0.34);
+}
+.staff-root .s-dialog[open]::backdrop {
+  animation: s-dim 0.3s ease-out both;
+}
+.staff-root .s-dialog__title {
+  font-family: var(--font-head);
+  font-size: 32px;
+  font-weight: 500;
+  line-height: 1.2;
+}
+
+/* ---- motion ------------------------------------------------------------------------ */
+@keyframes s-breathe {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(79, 107, 74, 0.45);
+  }
+  50% {
+    box-shadow: 0 0 0 6px rgba(79, 107, 74, 0);
+  }
+}
+@keyframes s-fade {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.4;
+  }
+}
+@keyframes s-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes s-dlg {
+  from {
+    transform: translateY(14px) scale(0.97);
+    opacity: 0;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+@keyframes s-dim {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .staff-root *,
+  .staff-root *::before,
+  .staff-root *::after,
+  .staff-root .s-dialog::backdrop {
+    animation: none !important;
+    transition: none !important;
+  }
+}

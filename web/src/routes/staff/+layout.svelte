@@ -1,5 +1,6 @@
 <script lang="ts">
-  // Staff shell (iPad): auth gate, header (shift, connection, clock), side nav, banners.
+  // Staff shell (iPad): auth gate, left rail (brand, Orders / Sales / Menu, sign out).
+  // Each page draws its own top bar with StaffHeader (live state, clock, banners).
   // Owns the live connection so the chime and board keep working on every staff page.
   import { onDestroy, onMount } from 'svelte';
   import { goto } from '$app/navigation';
@@ -9,8 +10,8 @@
   import { t } from '#lib/i18n/index.svelte.ts';
   import Icon from '#lib/staff/components/Icon.svelte';
   import Toast from '#lib/staff/components/Toast.svelte';
-  import { clockTime } from '#lib/staff/format.ts';
   import { staff } from '#lib/staff/store.svelte.ts';
+  import '#lib/staff/staff.css';
 
   let { children } = $props();
 
@@ -54,9 +55,9 @@
   });
 
   const nav = [
-    { path: '/staff', label: 'staff.orders', icon: 'list' },
+    { path: '/staff', label: 'staff.orders', icon: 'receipt' },
     { path: '/staff/stats', label: 'staff.stats', icon: 'chart' },
-    { path: '/staff/menu', label: 'staff.menu', icon: 'menu' }
+    { path: '/staff/menu', label: 'staff.menu', icon: 'cup' }
   ] as const;
 
   async function logout(e: MouseEvent) {
@@ -68,268 +69,190 @@
 <svelte:head>
   <meta name="robots" content="noindex" />
   <title>{DEMO ? `${t('demo.tag')} · ` : ''}{t('staff.title')}</title>
+  <!-- Staff only (customer pages stay font-download free). display=swap: text shows at once. -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="anonymous" />
+  <link
+    rel="stylesheet"
+    href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@500;700&family=Noto+Sans:wght@400;500;600&display=swap"
+  />
 </svelte:head>
 
-{#if isLogin}
-  {@render children()}
-{:else if !authed}
-  <p class="placeholder">{t('app.loading')}</p>
-{:else}
-  <div class="staff">
-    <header class="shdr">
-      <div class="shdr__brand">
-        <span class="brand">{staff.menu?.businessName || '…'}</span>
-        {#if DEMO}<span class="demotag">{t('demo.tag')}</span>{/if}
-      </div>
-      <div class="shdr__r">
-        <span
-          class="conn conn--{staff.connection}"
-          data-testid="conn-state"
-          data-state={staff.connection}
-          >{t(
-            staff.connection === 'live'
-              ? 'conn.live'
-              : staff.connection === 'offline'
-                ? 'conn.offline'
-                : 'conn.connecting'
-          )}</span
+<div class="staff-root">
+  {#if isLogin}
+    {@render children()}
+  {:else if !authed}
+    <p class="sloading">{t('app.loading')}</p>
+  {:else}
+    <div class="staff">
+      <nav class="rail" aria-label={t('staff.title')}>
+        <!-- 88px rail: a trailing "(…)" note on the name is dropped here (full name on hover) -->
+        <span class="rail__brand" title={staff.menu?.businessName}
+          >{(staff.menu?.businessName || '…').replace(/\s*\(.*\)$/, '')}</span
         >
-        <span class="clock">{clockTime(staff.now, staff.tz)}</span>
-        {#if staff.shiftStarted}
-          <span class="shift-on" data-testid="shift-on"
-            ><Icon name="bell" size={18} />{t('shift.on')}</span
-          >
-        {:else}
-          <button
-            type="button"
-            class="btn btn--dark"
-            data-testid="start-shift"
-            onclick={() => staff.startShift()}
-            ><Icon name="bell" size={18} />{t('shift.start')}</button
-          >
-        {/if}
-        <button type="button" class="iconbtn" aria-label={t('staff.signOut')} onclick={logout}
-          ><Icon name="logout" size={20} /></button
+        {#if DEMO}<span class="demotag rail__demo">{t('demo.tag')}</span>{/if}
+        <div class="rail__links">
+          {#each nav as n (n.path)}
+            <a
+              href={resolve(n.path)}
+              aria-current={page.url.pathname === resolve(n.path) ? 'page' : undefined}
+              ><Icon name={n.icon} size={24} stroke={1.6} />{t(
+                n.label
+              )}{#if n.icon === 'receipt' && staff.counts.new}<span class="rail__dot"
+                  ><span class="sr-only">{t('staff.newOrders', { n: staff.counts.new })}</span
+                  ></span
+                >{/if}</a
+            >
+          {/each}
+        </div>
+        <button type="button" class="rail__out" aria-label={t('staff.signOut')} onclick={logout}
+          ><Icon name="logout" size={22} stroke={1.6} /></button
         >
-      </div>
-    </header>
-    {#if demoBar}{#await demoBar then m}<m.default />{/await}{/if}
-
-    {#if staff.reconnecting}
-      <div class="banner banner--warn" role="status" data-testid="reconnecting">
-        <Icon name="alert" size={20} /><span>{t('conn.reconnecting')}</span>
-      </div>
-    {/if}
-    {#if !staff.shiftStarted}
-      <div class="banner" data-testid="shift-reminder">
-        <Icon name="bell" size={20} /><span>{t('shift.reminder')}</span>
-        <button type="button" class="btn" onclick={() => staff.startShift()}
-          >{t('shift.start')}</button
-        >
-      </div>
-    {:else if staff.wake === 'unsupported' || staff.wake === 'denied' || !staff.soundOk}
-      <div class="banner" role="status" data-testid="shift-warning">
-        <Icon name="alert" size={20} /><span
-          >{!staff.soundOk
-            ? t('shift.soundOff')
-            : staff.wake === 'unsupported'
-              ? t('shift.wakeUnsupported')
-              : t('shift.wakeDenied')}</span
-        >
-        {#if !staff.soundOk}
-          <button type="button" class="btn" onclick={() => staff.startShift()}
-            >{t('shift.start')}</button
-          >
-        {/if}
-      </div>
-    {/if}
-
-    <div class="slayout">
-      <nav class="snav" aria-label={t('staff.title')}>
-        {#each nav as n (n.path)}
-          <a
-            href={resolve(n.path)}
-            aria-current={page.url.pathname === resolve(n.path) ? 'page' : undefined}
-            ><Icon name={n.icon} />{t(n.label)}{#if n.icon === 'list' && staff.counts.new}<span
-                class="dot"
-                aria-label="{staff.counts.new} {t('staff.col.new')}">{staff.counts.new}</span
-              >{/if}</a
-          >
-        {/each}
       </nav>
-      <main class="smain">{@render children()}</main>
+      <div class="scol">
+        {#if demoBar}{#await demoBar then m}<m.default />{/await}{/if}
+        <main class="smain">{@render children()}</main>
+      </div>
     </div>
-  </div>
-  <Toast />
-{/if}
+    <Toast />
+  {/if}
+</div>
 
 <style>
-  /* staff screens are read at arm's length: no text under 13px */
-  .staff :global(.label) {
-    font-size: 13px;
+  .sloading {
+    padding: 40px;
+    color: var(--ink2);
   }
   .staff {
-    min-height: 100vh;
-    display: flex;
-    flex-direction: column;
-  }
-  .shdr {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 16px;
-    padding: 8px 16px 8px 20px;
-    border-bottom: 1px solid var(--line);
-    background: var(--surface);
-  }
-  .shdr__brand {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    min-width: 0;
-  }
-  .brand {
-    font-size: 19px;
-    font-weight: 500;
-    letter-spacing: 0.05em;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-  .shdr__r {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-  }
-  .clock {
-    font-size: 16px;
-    color: var(--ink2);
-    min-width: 44px;
-  }
-  .conn {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    font-size: 14px;
-    color: var(--ink2);
-  }
-  .conn::before {
-    content: '';
-    width: 10px;
-    height: 10px;
-    border-radius: 50%;
-    background: var(--kraft);
-  }
-  .conn--live::before {
-    background: #2e6b3a;
-  }
-  .conn--offline {
-    color: var(--accent);
-    font-weight: 500;
-  }
-  .conn--offline::before {
-    background: var(--accent);
-  }
-  .shift-on {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    min-height: 48px;
-    padding: 0 12px;
-    border: 1px solid var(--line);
-    border-radius: var(--r);
-    font-size: 15px;
-  }
-  .banner {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    padding: 8px 20px;
-    background: var(--surface);
-    border-bottom: 1px solid var(--line);
-    font-size: 15px;
-  }
-  .banner span {
-    flex: 1;
-  }
-  .banner--warn {
-    background: var(--accent);
-    color: #fff;
-    font-weight: 500;
-    min-height: 56px;
-  }
-  .slayout {
-    flex: 1;
     display: grid;
-    grid-template-columns: 172px minmax(0, 1fr);
+    grid-template-columns: var(--rail) minmax(0, 1fr);
+    min-height: 100vh;
+    min-height: 100dvh;
   }
-  .snav {
+  .rail {
+    position: sticky;
+    top: 0;
+    height: 100vh;
+    height: 100dvh;
     display: flex;
     flex-direction: column;
-    gap: 4px;
-    padding: 16px 10px;
-    border-right: 1px solid var(--line);
-    background: var(--surface);
-  }
-  .snav a {
-    display: flex;
     align-items: center;
+    padding: 30px 0 24px;
+    background: var(--surface);
+    border-right: 1px solid var(--line);
+    overflow-y: auto;
+  }
+  .rail__brand {
+    width: 88px;
+    font-family: var(--font-head);
+    font-weight: 700;
+    font-size: 15px;
+    line-height: 1.4;
+    letter-spacing: 0.18em;
+    padding-left: 0.18em;
+    text-align: center;
+    text-transform: uppercase;
+    overflow-wrap: anywhere;
+  }
+  .rail__demo {
+    margin-top: 10px;
+  }
+  .rail__links {
+    margin-top: 44px;
+    display: flex;
+    flex-direction: column;
     gap: 10px;
-    min-height: 56px;
-    padding: 0 12px;
-    border-radius: var(--r);
+  }
+  .rail__links a {
+    position: relative;
+    width: 80px;
+    height: 76px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    border-radius: var(--radius);
     color: var(--ink2);
-    text-decoration: none;
-  }
-  .snav a[aria-current='page'] {
-    background: var(--bg);
-    box-shadow: inset 0 0 0 1px var(--line);
-    color: var(--ink);
-    font-weight: 500;
-  }
-  .dot {
-    margin-left: auto;
-    min-width: 22px;
-    height: 22px;
-    padding: 0 6px;
-    border-radius: 11px;
-    background: var(--accent);
-    color: #fff;
     font-size: 13px;
+    text-decoration: none;
+    transition: background 0.18s ease;
+  }
+  .rail__links a:active {
+    background: var(--oat);
+  }
+  .rail__links a[aria-current='page'] {
+    background: var(--bg);
+    color: var(--ink);
     font-weight: 600;
-    display: inline-grid;
+  }
+  .rail__dot {
+    position: absolute;
+    top: 12px;
+    right: 18px;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--accent);
+  }
+  .rail__out {
+    margin-top: auto;
+    width: 56px;
+    height: 56px;
+    flex: none;
+    display: grid;
     place-items: center;
+    border-radius: 50%;
+    color: var(--ink2);
+  }
+  .rail__out:active {
+    background: var(--oat);
+  }
+  .scol {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
   }
   .smain {
-    padding: 20px 20px 96px;
+    flex: 1;
     min-width: 0;
+    padding: 28px 36px 112px;
   }
-  @media (max-width: 860px) {
-    .slayout {
-      grid-template-columns: 1fr;
-      /* nav keeps its height; spare space goes to main (else the tab bar grows while
-         the board is short or loading, then jumps when orders arrive) */
+  /* iPad portrait keeps the rail; only very narrow windows (Split View, 200% text)
+     move the nav to a bar across the top. */
+  @media (max-width: 640px) {
+    .staff {
+      grid-template-columns: minmax(0, 1fr);
       grid-template-rows: auto 1fr;
     }
-    .snav {
+    .rail {
+      position: static;
+      height: auto;
       flex-direction: row;
-      padding: 0;
+      gap: 8px;
+      padding: 8px 12px;
       border-right: 0;
       border-bottom: 1px solid var(--line);
     }
-    .snav a {
+    .rail__brand,
+    .rail__demo {
+      display: none;
+    }
+    .rail__links {
+      margin-top: 0;
       flex: 1;
-      justify-content: center;
-      border-radius: 0;
-      border-bottom: 2px solid transparent;
+      flex-direction: row;
     }
-    .snav a[aria-current='page'] {
-      box-shadow: none;
-      background: none;
-      border-bottom-color: var(--ink);
+    .rail__links a {
+      flex: 1;
+      width: auto;
+      height: 64px;
     }
-    .dot {
-      margin-left: 0;
+    .rail__out {
+      margin-top: 0;
+    }
+    .smain {
+      padding: 20px 16px 96px;
     }
   }
 </style>

@@ -1,10 +1,11 @@
 <script lang="ts">
   // "New cash order": the owner enters a walk-up order at the window.
-  // Left: search + categories + item tiles (tap = add; drinks open the option panel).
-  // Right: the ticket with running total, name, note and "Cash received".
+  // Left: search + categories + item tiles (tap = add; drinks open the option panel
+  // under the tiles). Right: the ticket with running total, name, note, "Cash received".
+  // A modal <dialog> laid over the board; on wide screens it leaves the nav rail visible.
   // Sends item ids + options + qty + notes only; the server prices the order.
   import { addLine, changeQty, itemCount, type CartLine } from '#lib/cart/cart.ts';
-  import { t, tOr } from '#lib/i18n/index.svelte.ts';
+  import { t, tn, tOr } from '#lib/i18n/index.svelte.ts';
   import { formatSen, LIMITS } from '#lib/shared.ts';
   import { optionSummary } from '../format.ts';
   import { errorMessage, staff } from '../store.svelte.ts';
@@ -121,17 +122,71 @@
   <!-- Rendered once the menu is loaded and kept mounted while closed, so opening the
        sheet only shows it (building ~40 tiles on every open was slow on older iPads). -->
   {#if menu && catalog}
-    <header class="cash__head">
-      <h2 id="cash-title">{t('cash.title')}</h2>
-      {#if menu.onlinePaused}<p class="cash__paused">{t('cash.pausedNote')}</p>{/if}
-      <button type="button" class="iconbtn" aria-label={t('cash.close')} onclick={close}
-        ><Icon name="close" size={20} /></button
-      >
-    </header>
+    <section class="pick" aria-labelledby="cash-title">
+      <header class="pick__head">
+        <button
+          type="button"
+          class="s-iconbtn pick__back"
+          aria-label={t('cash.back')}
+          onclick={close}><Icon name="back" size={20} stroke={1.8} /></button
+        >
+        <h2 id="cash-title" class="s-h1">{t('cash.title')}</h2>
+      </header>
+      {#if menu.onlinePaused}<p class="pick__paused">
+          <Icon name="pause" size={18} stroke={2} />{t('cash.pausedNote')}
+        </p>{/if}
 
-    <div class="cash__body">
-      <section class="pick" aria-label={t('staff.menu')}>
-        {#if picking}
+      <label class="search">
+        <span class="sr-only">{t('cash.search')}</span>
+        <Icon name="search" size={18} stroke={1.7} />
+        <input
+          type="search"
+          placeholder={t('cash.search')}
+          autocomplete="off"
+          enterkeyhint="search"
+          bind:value={query}
+          data-testid="cash-search"
+        />
+      </label>
+      {#if !query.trim()}
+        <div class="s-seg chips" role="group" aria-label={t('menu.title')}>
+          <button type="button" aria-pressed={category === 'all'} onclick={() => (category = 'all')}
+            >{t('cash.all')}</button
+          >
+          {#each cats as c (c.id)}
+            <button type="button" aria-pressed={category === c.id} onclick={() => (category = c.id)}
+              >{tOr(`cat.${c.id}`, c.name)}</button
+            >
+          {/each}
+        </div>
+      {/if}
+      <div class="tiles">
+        {#each visible as item (item.id)}
+          {@const n = qtyOf(item.id)}
+          <button
+            type="button"
+            class="tile"
+            class:is-out={item.sold_out}
+            class:is-picking={picking?.id === item.id}
+            disabled={item.sold_out}
+            aria-label={item.sold_out
+              ? `${item.name}: ${t('menu.soldOut')}`
+              : t('cash.addItem', { name: item.name })}
+            data-testid="cash-item"
+            data-item-id={item.id}
+            onclick={() => tap(item)}
+          >
+            <span class="tile__name">{item.name}</span>
+            {#if item.sold_out}<span class="soldtag">{t('menu.soldOut')}</span>
+            {:else}<span class="tile__price">{formatSen(item.price_sen)}</span>{/if}
+            {#if n}<span class="tile__n" aria-hidden="true">{n}</span>{/if}
+          </button>
+        {:else}
+          <p class="tiles__none">{t('cash.noResults', { q: query.trim() })}</p>
+        {/each}
+      </div>
+      {#if picking}
+        {#key picking.id}
           <OptionPanel
             item={picking}
             {catalog}
@@ -142,445 +197,489 @@
               picking = null;
             }}
           />
-        {:else}
-          <label class="search">
-            <span class="sr-only">{t('cash.search')}</span>
-            <Icon name="search" size={20} />
-            <input
-              type="search"
-              placeholder={t('cash.search')}
-              autocomplete="off"
-              enterkeyhint="search"
-              bind:value={query}
-              data-testid="cash-search"
-            />
-          </label>
-          {#if !query.trim()}
-            <div class="chips" role="group" aria-label={t('menu.title')}>
-              <button
-                type="button"
-                aria-pressed={category === 'all'}
-                onclick={() => (category = 'all')}>{t('cash.all')}</button
-              >
-              {#each cats as c (c.id)}
-                <button
-                  type="button"
-                  aria-pressed={category === c.id}
-                  onclick={() => (category = c.id)}>{tOr(`cat.${c.id}`, c.name)}</button
-                >
-              {/each}
+        {/key}
+      {/if}
+    </section>
+
+    <aside class="ticket" aria-labelledby="ticket-title">
+      <div class="ticket__head">
+        <h3 id="ticket-title">{t('cash.ticket')}</h3>
+        {#if lines.length}<span class="s-muted">{tn('board.items', itemCount(lines))}</span>{/if}
+      </div>
+      <ul class="tlines" data-testid="ticket-lines">
+        {#each lines as l, i (i)}
+          {@const item = byId.get(l.item_id)}
+          {@const sub = optionSummary(l.options, { icedOnly: item?.iced_only })}
+          {@const price = formatSen(quote?.lineTotals[i] ?? 0)}
+          <li class="tline" class:is-out={item?.sold_out}>
+            <span class="tline__q">{l.qty}×</span>
+            <div class="tline__t">
+              <b>{item?.name ?? l.item_id}</b>
+              <small>{sub ? `${sub} · ${price}` : price}</small>
+              {#if l.note}<small><i>“{l.note}”</i></small>{/if}
+              {#if item?.sold_out}<small class="s-err">{t('menu.soldOut')}</small>{/if}
             </div>
-          {/if}
-          <div class="tiles">
-            {#each visible as item (item.id)}
-              {@const n = qtyOf(item.id)}
+            <div class="tline__step" role="group" aria-label="{t('opt.qty')}: {item?.name}">
               <button
                 type="button"
-                class="tile"
-                class:is-out={item.sold_out}
-                disabled={item.sold_out}
-                aria-label={item.sold_out
-                  ? `${item.name}: ${t('menu.soldOut')}`
-                  : t('cash.addItem', { name: item.name })}
-                data-testid="cash-item"
-                data-item-id={item.id}
-                onclick={() => tap(item)}
+                aria-label={l.qty === 1
+                  ? t('cash.remove', { name: item?.name ?? '' })
+                  : t('cash.less', { name: item?.name ?? '' })}
+                onclick={() => (lines = changeQty(lines, i, -1))}
+                ><Icon name={l.qty === 1 ? 'close' : 'minus'} size={16} stroke={1.8} /></button
               >
-                <span class="tile__name">{item.name}</span>
-                <span class="tile__row">
-                  <span class="price">{formatSen(item.price_sen)}</span>
-                  {#if item.sold_out}<span class="soldtag">{t('menu.soldOut')}</span>
-                  {:else if hasChoices(item)}<span class="tile__opt">{t('cash.options')}</span>{/if}
-                </span>
-                {#if n}<span class="tile__n" aria-hidden="true">{n}</span>{/if}
-              </button>
-            {:else}
-              <p class="note">{t('cash.noResults', { q: query.trim() })}</p>
-            {/each}
-          </div>
+              <button
+                type="button"
+                aria-label={t('cash.more', { name: item?.name ?? '' })}
+                disabled={l.qty >= LIMITS.maxQty}
+                onclick={() => (lines = changeQty(lines, i, 1))}
+                ><Icon name="plus" size={16} stroke={1.8} /></button
+              >
+            </div>
+          </li>
+        {:else}
+          <li class="tempty">{t('cash.empty')}</li>
+        {/each}
+      </ul>
+
+      <label class="tfield"
+        ><span class="s-eyebrow">{t('cash.name')}</span><input
+          class="s-input"
+          type="text"
+          maxlength={LIMITS.maxPickupName}
+          autocomplete="off"
+          placeholder={t('cash.walkIn')}
+          bind:value={name}
+          data-testid="cash-name"
+        /></label
+      >
+      <label class="tfield tfield--note"
+        ><span class="s-eyebrow">{t('cash.note')}</span><input
+          class="s-input"
+          type="text"
+          maxlength={LIMITS.maxNote}
+          autocomplete="off"
+          placeholder={t('cash.optional')}
+          bind:value={note}
+          data-testid="cash-note"
+        /></label
+      >
+      <label class="check">
+        <input type="checkbox" bind:checked={cashReceived} data-testid="cash-received" />
+        <span><b>{t('cash.received')}</b><span>{t('cash.receivedHint')}</span></span>
+      </label>
+
+      <div class="tfoot">
+        <div class="ttotal">
+          <span>{t('cash.total')}</span>
+          <b data-testid="cash-total">{formatSen(quote?.totalSen ?? 0)}</b>
+        </div>
+        {#if quote?.error}
+          <p class="s-err tmsg" role="alert">
+            {errorMessage(new StaffError(quote.error.code, quote.error.detail), staff.menu)}
+          </p>
         {/if}
-      </section>
-
-      <section class="ticket" aria-labelledby="ticket-title">
-        <h3 class="label" id="ticket-title">{t('cash.ticket')} · {itemCount(lines)}</h3>
-        <ul class="tlines" data-testid="ticket-lines">
-          {#each lines as l, i (i)}
-            {@const item = byId.get(l.item_id)}
-            {@const sub = optionSummary(l.options, { icedOnly: item?.iced_only })}
-            <li class="tline" class:is-out={item?.sold_out}>
-              <div class="tline__t">
-                <b>{item?.name ?? l.item_id}</b>
-                {#if sub}<small>{sub}</small>{/if}
-                {#if l.note}<small><i>“{l.note}”</i></small>{/if}
-                {#if item?.sold_out}<small class="err">{t('menu.soldOut')}</small>{/if}
-              </div>
-              <div class="tline__r">
-                <span class="price">{formatSen(quote?.lineTotals[i] ?? 0)}</span>
-                <div class="stepper" role="group" aria-label="{t('opt.qty')}: {item?.name}">
-                  <button
-                    type="button"
-                    aria-label={l.qty === 1
-                      ? t('cash.remove', { name: item?.name ?? '' })
-                      : t('cash.less', { name: item?.name ?? '' })}
-                    onclick={() => (lines = changeQty(lines, i, -1))}
-                    ><Icon name={l.qty === 1 ? 'close' : 'minus'} size={18} /></button
-                  >
-                  <output>{l.qty}</output>
-                  <button
-                    type="button"
-                    aria-label={t('cash.more', { name: item?.name ?? '' })}
-                    disabled={l.qty >= LIMITS.maxQty}
-                    onclick={() => (lines = changeQty(lines, i, 1))}
-                    ><Icon name="plus" size={18} /></button
-                  >
-                </div>
-              </div>
-            </li>
-          {:else}
-            <li class="note tempty">{t('cash.empty')}</li>
-          {/each}
-        </ul>
-
-        <div class="tform">
-          <label class="field"
-            ><span>{t('cash.name')}</span><input
-              type="text"
-              maxlength={LIMITS.maxPickupName}
-              autocomplete="off"
-              placeholder={t('cash.walkIn')}
-              bind:value={name}
-              data-testid="cash-name"
-            /></label
-          >
-          <label class="field"
-            ><span>{t('cash.note')}</span><input
-              type="text"
-              maxlength={LIMITS.maxNote}
-              autocomplete="off"
-              bind:value={note}
-              data-testid="cash-note"
-            /></label
-          >
-          <label class="check">
-            <input type="checkbox" bind:checked={cashReceived} data-testid="cash-received" />
-            <span>{t('cash.received')}</span>
-          </label>
-          {#if !cashReceived}<p class="note hint">{t('cash.receivedHint')}</p>{/if}
-        </div>
-
-        <div class="tfoot">
-          <div class="ttotal">
-            <span>{t('cash.total')}</span>
-            <b data-testid="cash-total">{formatSen(quote?.totalSen ?? 0)}</b>
-          </div>
-          {#if quote?.error}
-            <p class="err" role="alert">
-              {errorMessage(new StaffError(quote.error.code, quote.error.detail), staff.menu)}
-            </p>
-          {/if}
-          {#if error}<p class="err" role="alert" data-testid="cash-error">{error}</p>{/if}
-          <button
-            type="button"
-            class="btn btn--primary tcreate"
-            disabled={!canCreate}
-            data-testid="cash-create"
-            onclick={(e) => create(e)}
-            >{busy
-              ? t('cash.creating')
-              : t('cash.create', { price: formatSen(quote?.totalSen ?? 0) })}</button
-          >
-          <p class="note tprice">{t('cash.priceNote')}</p>
-        </div>
-      </section>
-    </div>
+        {#if error}<p class="s-err tmsg" role="alert" data-testid="cash-error">{error}</p>{/if}
+        <button
+          type="button"
+          class="s-btn s-btn--block"
+          disabled={!canCreate}
+          data-testid="cash-create"
+          onclick={(e) => create(e)}>{busy ? t('cash.creating') : t('cash.create')}</button
+        >
+      </div>
+    </aside>
   {/if}
 </dialog>
 
 <style>
+  /* Covers the board; on wide screens the nav rail stays visible (inert) at the left. */
   .cash {
-    margin: auto;
-    width: calc(100% - 32px);
-    max-width: 1200px;
-    height: calc(100% - 32px);
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    max-width: none;
+    height: 100%;
     max-height: none;
-    border: 1px solid var(--line);
-    border-radius: var(--r);
+    margin: 0;
     padding: 0;
+    border: 0;
     background: var(--bg);
     color: var(--ink);
     overflow: hidden;
   }
   .cash[open] {
-    display: flex;
-    flex-direction: column;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 380px;
   }
   .cash::backdrop {
-    background: rgba(60, 60, 60, 0.38);
+    background: transparent;
   }
-  .cash__head {
-    display: flex;
-    align-items: center;
-    gap: 16px;
-    padding: 12px 16px 12px 20px;
-    background: var(--surface);
-    border-bottom: 1px solid var(--line);
-  }
-  .cash__head h2 {
-    font-size: 20px;
-    font-weight: 500;
-    flex: 1;
-  }
-  .cash__paused {
-    font-size: 14px;
-    color: var(--accent);
-    font-weight: 500;
-  }
-  .cash__body {
-    flex: 1;
-    min-height: 0;
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(300px, 360px);
+  @media (min-width: 1000px) {
+    .cash {
+      left: var(--rail);
+      width: calc(100% - var(--rail));
+    }
   }
   .pick {
     min-height: 0;
+    min-width: 0;
     display: flex;
     flex-direction: column;
-    padding: 16px;
+    padding: 28px 32px 24px;
     overflow: hidden;
   }
+  .pick__head {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 56px;
+    flex: none;
+  }
+  .pick__back {
+    margin-left: -10px;
+  }
+  .pick__paused {
+    margin-top: 12px;
+    align-self: flex-start;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 18px;
+    border-radius: var(--pill);
+    background: var(--caramel);
+    color: var(--ink);
+    font-size: 14px;
+    font-weight: 500;
+  }
   .search {
-    position: relative;
-    display: block;
+    margin-top: 22px;
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 52px;
+    padding: 0 20px;
+    border-radius: var(--pill);
+    background: var(--surface);
+    box-shadow: var(--shadow-soft);
     color: var(--ink2);
   }
-  .search :global(svg) {
-    position: absolute;
-    left: 14px;
-    top: 50%;
-    transform: translateY(-50%);
-    pointer-events: none;
+  .search:focus-within {
+    box-shadow:
+      0 0 0 1.5px var(--ink),
+      var(--shadow-soft);
   }
   .search input {
-    width: 100%;
-    min-height: 52px;
-    padding: 10px 14px 10px 44px;
-    border: 1px solid var(--line);
-    border-radius: var(--r);
-    background: var(--surface);
+    flex: 1;
+    min-width: 0;
+    min-height: 50px;
+    border: 0;
+    background: transparent;
     font-size: 16px;
     color: var(--ink);
-  }
-  .search input:focus {
     outline: none;
-    border-color: var(--ink);
+  }
+  .search input::placeholder {
+    color: var(--ink2);
   }
   .chips {
-    display: flex;
-    gap: 8px;
-    overflow-x: auto;
-    scrollbar-width: none;
-    padding: 12px 0 4px;
+    margin-top: 20px;
     flex: none;
+    align-self: flex-start;
   }
-  .chips button {
-    flex: none;
-    min-height: 48px;
-    padding: 0 16px;
-    border: 1px solid var(--line);
-    border-radius: var(--r);
-    background: var(--surface);
-    color: var(--ink2);
-    white-space: nowrap;
-  }
-  .chips button[aria-pressed='true'] {
-    background: var(--ink);
-    border-color: var(--ink);
-    color: #fff;
-    font-weight: 500;
+  .chips > button {
+    padding: 0 22px;
   }
   .tiles {
     flex: 1;
+    min-height: 120px;
+    margin: 8px -12px 0;
+    padding: 14px 12px 20px;
     overflow-y: auto;
     overscroll-behavior: contain;
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
     align-content: start;
-    gap: 8px;
-    padding: 12px 0 24px;
+    gap: 14px;
   }
   .tile {
     position: relative;
     display: flex;
     flex-direction: column;
-    justify-content: space-between;
-    gap: 6px;
-    min-height: 84px;
-    padding: 12px;
-    border: 1px solid var(--line);
-    border-radius: var(--r);
+    align-items: flex-start;
+    justify-content: center;
+    gap: 4px;
+    min-height: 88px;
+    padding: 12px 20px;
+    border-radius: var(--radius);
     background: var(--surface);
+    box-shadow: var(--shadow-soft);
     text-align: left;
+    transition:
+      transform 0.12s ease,
+      box-shadow 0.18s ease;
   }
   .tile:active:not(:disabled) {
-    background: var(--beige);
+    transform: scale(0.98);
+  }
+  .tile.is-picking {
+    box-shadow:
+      0 0 0 2px var(--ink),
+      0 8px 28px rgba(58, 46, 38, 0.08);
+    animation: pop 0.4s cubic-bezier(0.3, 1.6, 0.5, 1) both;
+  }
+  .tile.is-picking .tile__name {
+    font-weight: 600;
   }
   .tile__name {
+    font-size: 16px;
     font-weight: 500;
-    padding-right: 26px; /* room for the quantity badge */
     line-height: 1.3;
+    padding-right: 22px; /* room for the quantity badge */
   }
-  .tile__row {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 4px 8px;
+  .tile__price {
     font-size: 14px;
-  }
-  .tile__opt {
-    font-size: 13px;
     color: var(--ink2);
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
   }
   .tile.is-out {
-    background: var(--bg);
-    color: var(--muted);
+    background: transparent;
+    box-shadow: none;
+    border: 1px dashed var(--control);
+    color: var(--ink2);
     cursor: not-allowed;
   }
   .soldtag {
+    margin-top: 2px;
+    padding: 2px 10px;
+    border-radius: var(--pill);
+    background: var(--line);
+    color: var(--ink3);
     font-size: 13px;
-    letter-spacing: 0.06em;
+    font-weight: 600;
+    letter-spacing: 0.08em;
     text-transform: uppercase;
-    color: var(--ink);
-    border: 1px solid var(--line);
-    padding: 1px 6px;
-    border-radius: 2px;
-    background: var(--surface);
   }
   .tile__n {
     position: absolute;
-    top: 6px;
-    right: 6px;
+    top: 10px;
+    right: 10px;
     min-width: 24px;
     height: 24px;
-    padding: 0 6px;
-    border-radius: 12px;
-    background: var(--accent);
-    color: #fff;
+    padding: 0 7px;
+    border-radius: var(--pill);
+    background: var(--ink);
+    color: var(--surface);
     font-size: 13px;
     font-weight: 600;
     display: grid;
     place-items: center;
   }
+  .tiles__none {
+    grid-column: 1 / -1;
+    padding: 24px 0;
+    color: var(--ink2);
+  }
+  .pick :global(.optp) {
+    flex: none;
+    max-height: 62%;
+    margin-top: 4px;
+  }
+
   .ticket {
     min-height: 0;
     display: flex;
     flex-direction: column;
+    padding: 32px 28px 28px;
     background: var(--surface);
     border-left: 1px solid var(--line);
-    padding: 16px 16px 0;
     overflow-y: auto;
     overscroll-behavior: contain;
   }
+  .ticket__head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .ticket__head h3 {
+    font-family: var(--font-head);
+    font-size: 24px;
+    font-weight: 500;
+  }
+  .ticket__head span {
+    font-size: 13px;
+  }
   .tlines {
-    margin-top: 8px;
-    border-top: 1px solid var(--line);
+    margin-top: 14px;
   }
   .tline {
     display: flex;
-    justify-content: space-between;
-    gap: 8px;
-    padding: 10px 0;
-    border-bottom: 1px solid var(--line);
+    align-items: center;
+    gap: 12px;
+    padding: 8px 0;
+    border-bottom: 1px solid var(--line-soft);
+  }
+  .tline__q {
+    min-width: 26px;
+    font-size: 15px;
+    font-weight: 600;
   }
   .tline__t {
+    flex: 1;
     min-width: 0;
     line-height: 1.35;
   }
   .tline__t b {
-    font-weight: 500;
     display: block;
+    font-size: 15px;
+    font-weight: 500;
   }
   .tline__t small {
     display: block;
-    font-size: 14px;
+    margin-top: 2px;
+    font-size: 13px;
     color: var(--ink2);
   }
-  .tline__r {
+  .tline__t small.s-err {
+    color: var(--accent);
+  }
+  .tline__step {
     display: flex;
-    flex-direction: column;
-    align-items: flex-end;
-    gap: 6px;
+    margin-right: -12px;
+    flex: none;
+  }
+  .tline__step button {
+    width: 48px;
+    height: 48px;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    color: var(--ink2);
+  }
+  .tline__step button:active {
+    background: var(--oat);
+  }
+  .tline__step button:disabled {
+    color: var(--disabled);
+    cursor: not-allowed;
   }
   .tempty {
     padding: 16px 0;
+    color: var(--ink2);
+    font-size: 15px;
+    border-bottom: 1px solid var(--line-soft);
   }
-  .tform .field {
-    margin-top: 12px;
+  .tfield {
+    display: block;
+    margin-top: 24px;
+  }
+  .tfield--note {
+    margin-top: 18px;
+  }
+  .tfield .s-input {
+    margin-top: 8px;
   }
   .check {
+    margin-top: 20px;
     display: flex;
-    align-items: center;
-    gap: 12px;
-    min-height: 56px;
-    margin-top: 12px;
-    padding: 0 14px;
-    border: 1px solid var(--ink);
-    border-radius: var(--r);
-    font-weight: 500;
+    align-items: flex-start;
+    gap: 14px;
+    padding: 14px 16px;
+    border-radius: 18px;
+    background: var(--bg);
+    font-size: 15px;
+    line-height: 1.45;
     cursor: pointer;
   }
   .check input {
     width: 24px;
     height: 24px;
+    margin: 0;
+    flex: none;
     accent-color: var(--ink);
   }
-  .hint {
-    margin-top: 6px;
+  .check b {
+    display: block;
+    font-weight: 600;
+  }
+  .check b + span {
+    display: block;
+    font-size: 13px;
+    color: var(--ink2);
   }
   .tfoot {
-    position: sticky;
-    bottom: 0;
     margin-top: auto;
-    padding: 12px 0 16px;
-    background: var(--surface);
+    padding-top: 20px;
   }
   .ttotal {
     display: flex;
     justify-content: space-between;
     align-items: baseline;
-    font-size: 18px;
-    padding: 8px 0;
-    border-top: 1px solid var(--line);
+    padding-bottom: 14px;
+  }
+  .ttotal span {
+    font-size: 15px;
+    color: var(--ink2);
   }
   .ttotal b {
-    font-size: 24px;
+    font-family: var(--font-head);
+    font-size: 28px;
     font-weight: 500;
   }
-  .tcreate {
-    width: 100%;
-    min-height: 60px;
-    font-size: 18px;
-    margin-top: 8px;
+  .tmsg {
+    margin-bottom: 12px;
+    font-size: 14px;
   }
-  .tprice {
-    font-size: 13px;
-    margin-top: 6px;
+  @keyframes pop {
+    0% {
+      transform: scale(0.96);
+    }
+    60% {
+      transform: scale(1.02);
+    }
+    100% {
+      transform: scale(1);
+    }
   }
-  .err {
-    margin-top: 8px;
+  @media (max-width: 1099px) {
+    .cash[open] {
+      grid-template-columns: minmax(0, 1fr) 340px;
+    }
+    .ticket {
+      padding: 28px 22px 22px;
+    }
+  }
+  @media (max-width: 999px) {
+    .cash[open] {
+      grid-template-columns: minmax(0, 1fr) 340px;
+    }
+    .pick {
+      padding: 24px 24px 20px;
+    }
+    .ticket {
+      padding: 28px 22px 22px;
+    }
   }
   @media (max-width: 700px) {
-    .cash__body {
-      grid-template-columns: 1fr;
+    .cash[open] {
+      display: block;
       overflow-y: auto;
     }
     .pick {
       overflow: visible;
     }
+    .tiles {
+      flex: none;
+      overflow: visible;
+    }
+    .pick :global(.optp) {
+      max-height: none;
+    }
     .ticket {
       border-left: 0;
       border-top: 1px solid var(--line);
+      overflow: visible;
     }
   }
 </style>

@@ -1,5 +1,5 @@
 <script lang="ts" module>
-  // Line icons from the prototype (24px grid, 1.5 stroke).
+  // Line icons from the prototype and the warm staff redesign (24px grid).
   type El = readonly ['path' | 'rect' | 'circle', Record<string, string>];
   const ICONS = {
     plus: [['path', { d: 'M12 5v14M5 12h14' }]],
@@ -36,13 +36,62 @@
       ['path', { d: 'M4 12h10a6 6 0 0 1 0 12h-2' }]
     ],
     pause: [['path', { d: 'M9 6v12M15 6v12' }]],
-    logout: [['path', { d: 'M14 5h5v14h-5M10 8l-4 4 4 4M6 12h10' }]]
+    logout: [
+      ['path', { d: 'M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3' }],
+      ['path', { d: 'M10 8l-4 4 4 4M6 12h10' }]
+    ],
+    receipt: [
+      ['path', { d: 'M6 3h12v18l-3-2-3 2-3-2-3 2z' }],
+      ['path', { d: 'M9 8h6M9 12h6' }]
+    ],
+    cup: [
+      ['path', { d: 'M5 8h12v5a6 6 0 0 1-12 0z' }],
+      ['path', { d: 'M17 9h1.5a2.5 2.5 0 0 1 0 5H17' }]
+    ],
+    back: [['path', { d: 'M15 5l-7 7 7 7' }]],
+    speaker: [
+      ['path', { d: 'M4 9.5h3.5L12 5.5v13l-4.5-4H4z' }],
+      ['path', { d: 'M15.5 9a4 4 0 0 1 0 6' }],
+      ['path', { d: 'M18 6.5a7.5 7.5 0 0 1 0 11' }]
+    ],
+    sun: [
+      ['circle', { cx: '12', cy: '12', r: '4' }],
+      [
+        'path',
+        {
+          d: 'M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4'
+        }
+      ]
+    ],
+    qr: [
+      ['rect', { x: '4', y: '4', width: '6', height: '6', rx: '1' }],
+      ['rect', { x: '14', y: '4', width: '6', height: '6', rx: '1' }],
+      ['rect', { x: '4', y: '14', width: '6', height: '6', rx: '1' }],
+      ['path', { d: 'M14 14h2v2h-2zM18 18h2v2h-2zM14 18v2M18 14h2' }]
+    ],
+    calendar: [
+      ['rect', { x: '4', y: '5.5', width: '16', height: '14', rx: '2' }],
+      ['path', { d: 'M4 10h16M8 3.5v4M16 3.5v4' }]
+    ],
+    eye: [
+      ['path', { d: 'M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z' }],
+      ['circle', { cx: '12', cy: '12', r: '3' }]
+    ],
+    eyeOff: [
+      ['path', { d: 'M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z' }],
+      ['circle', { cx: '12', cy: '12', r: '3' }],
+      ['path', { d: 'M4 4l16 16' }]
+    ]
   } satisfies Record<string, readonly El[]>;
   export type IconName = keyof typeof ICONS;
 </script>
 
 <script lang="ts">
-  let { name, size = 22 }: { name: IconName; size?: number } = $props();
+  let {
+    name,
+    size = 22,
+    stroke = 1.5
+  }: { name: IconName; size?: number; stroke?: number } = $props();
 </script>
 
 <svg
@@ -51,7 +100,7 @@
   viewBox="0 0 24 24"
   fill="none"
   stroke="currentColor"
-  stroke-width="1.5"
+  stroke-width={stroke}
   stroke-linecap="round"
   stroke-linejoin="round"
   aria-hidden="true"
