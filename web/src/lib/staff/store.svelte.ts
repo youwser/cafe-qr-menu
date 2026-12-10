@@ -114,6 +114,8 @@ class StaffStore {
   shiftStarted = $state(false);
   soundOk = $state(false);
   wake = $state<WakeState>('off');
+  /** "Not now" on the start-shift prompt: not shown again until the next sign-in / reload. */
+  shiftPromptDismissed = $state(false);
 
   tab = $state<BoardTab>('new');
   busy = $state<Record<string, boolean>>({});
@@ -527,6 +529,7 @@ class StaffStore {
     this.toast = null;
     this.lastSync = null;
     this.arrived = {};
+    this.shiftPromptDismissed = false;
     for (const id of [...this.#recentTimers.keys()]) this.#remember(id, null);
   }
 

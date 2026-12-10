@@ -15,8 +15,6 @@
   let cashOpen = $state(false);
   let cancelling = $state<BoardOrder | null>(null);
   let cancelBusy = $state(false);
-  /** "Not now" on the start-shift prompt (until the next visit). */
-  let shiftLater = $state(false);
 
   const list = $derived(ordersForTab(staff.orders, staff.tab, staff.today));
   const label: Record<
@@ -121,8 +119,8 @@
 <CashOrderSheet open={cashOpen} onclose={() => (cashOpen = false)} />
 
 <ShiftPrompt
-  open={!staff.shiftStarted && !shiftLater && !cashOpen && !cancelling}
-  ondismiss={() => (shiftLater = true)}
+  open={!staff.shiftStarted && !staff.shiftPromptDismissed && !cashOpen && !cancelling}
+  ondismiss={() => (staff.shiftPromptDismissed = true)}
 />
 
 <ConfirmDialog

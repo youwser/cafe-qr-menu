@@ -1,7 +1,7 @@
 <script lang="ts">
   // "Start your shift": shown over the board while the shift is off (after sign-in or a
-  // reload, when sound and wake lock need a fresh tap). "Not now" hides it for this
-  // visit; the top bar's "Shift off" pill still starts the shift in one tap.
+  // reload, when sound and wake lock need a fresh tap). "Not now" hides it until the
+  // next sign-in or reload; the top bar's "Shift off" pill still starts the shift in one tap.
   import { t } from '#lib/i18n/index.svelte.ts';
   import { staff } from '../store.svelte.ts';
   import Icon from './Icon.svelte';
