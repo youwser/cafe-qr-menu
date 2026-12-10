@@ -29,8 +29,9 @@
 <style>
   .steps {
     display: flex;
+    flex-wrap: wrap; /* 200 % text on a small phone: wrap instead of scrolling sideways */
     align-items: center;
-    gap: 8px;
+    gap: 6px 8px;
     margin: 14px var(--gutter) 0;
     font-size: 13px;
     line-height: 1.3;

@@ -146,6 +146,12 @@
   .tile :global(.picon) {
     padding: 7px;
   }
+  /* 200 % text on a small phone (≤ 240 CSS px): the name and price need the room. */
+  @media (max-width: 240px) {
+    .tile {
+      display: none;
+    }
+  }
   .top {
     display: flex;
     flex-wrap: wrap;

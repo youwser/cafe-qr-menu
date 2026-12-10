@@ -476,13 +476,14 @@
   }
   .art {
     position: relative;
-    width: 168px;
-    height: 168px;
+    /* shrinks on a very narrow screen (200 % text) instead of scrolling sideways */
+    width: min(168px, 100%);
+    height: auto;
+    aspect-ratio: 1;
     margin-top: 56px;
   }
   .art--sm {
-    width: 152px;
-    height: 152px;
+    width: min(152px, 100%);
     margin-top: 64px;
   }
   .art.is-oat {
