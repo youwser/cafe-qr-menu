@@ -1,80 +1,65 @@
 <script lang="ts">
+  // Top row of the menu: the business name as a small spaced-caps wordmark (from
+  // settings, so it stays data-driven) and a quiet open / paused state.
   import { t } from '#lib/i18n/index.svelte.ts';
-  import Icon from './Icon.svelte';
 
-  let { name, paused = null }: { name: string; paused?: boolean | null } = $props();
-  // "Kopi Kinari (placeholder)" -> main name + small suffix
-  const parts = $derived(/^(.*?)\s*(\(.*\))\s*$/.exec(name));
+  let {
+    name,
+    paused = null,
+    offline = false
+  }: { name: string; paused?: boolean | null; offline?: boolean } = $props();
+  // "Kopi Kinari (placeholder)" -> "Kopi Kinari": the wordmark shows the name only
+  const short = $derived(/^(.*?)\s*\(.*\)\s*$/.exec(name)?.[1] || name);
 </script>
 
-<header class="hdr">
-  <span class="logo"><Icon name="bag" size={22} /></span>
-  <div class="txt">
-    <h1 class="brand">{parts ? parts[1] : name}</h1>
-    <p class="sub">{parts ? `${parts[2]} · ` : ''}{t('app.takeaway')}</p>
-  </div>
-  {#if paused !== null}
-    <span class="state" class:is-paused={paused} data-testid="open-pill"
-      >{paused ? t('menu.pausedPill') : t('menu.open')}</span
-    >
-  {/if}
+<header class="crow hdr">
+  <h1 class="wordmark">{short}</h1>
+  <p class="crow__aside">
+    {#if offline}
+      <span class="dot is-off" aria-hidden="true"></span>
+      <span>{t('offline.badge')}</span>
+      <span aria-hidden="true">·</span>
+    {:else if paused !== null}
+      <span class="dot dot--live" class:is-paused={paused} aria-hidden="true"></span>
+      <span data-testid="open-pill">{paused ? t('menu.pausedPill') : t('menu.open')}</span>
+      <span aria-hidden="true">·</span>
+    {/if}
+    <span>{t('app.takeaway')}</span>
+  </p>
 </header>
 
 <style>
   .hdr {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    padding: 20px 20px 16px;
+    flex-wrap: wrap;
+    padding-top: 24px;
   }
-  .logo {
-    flex: none;
-    width: 44px;
-    height: 44px;
-    display: grid;
-    place-items: center;
-    border-radius: var(--r);
-    background: var(--beige);
-    color: var(--ink2);
-  }
-  .txt {
-    flex: 1;
+  h1 {
     min-width: 0;
+    overflow-wrap: anywhere;
   }
-  .brand {
-    font-size: 22px;
-    font-weight: 500;
-    letter-spacing: 0.04em;
-    line-height: 1.2;
+  .crow__aside {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 4px 8px;
   }
-  .sub {
-    font-size: 13px;
-    color: var(--muted);
+  .dot.is-paused {
+    background: var(--label);
+    animation: fade 2.8s ease-in-out infinite;
   }
-  .state {
-    flex: none;
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    padding: 3px 10px;
-    border: 1px solid var(--line);
-    border-radius: 999px;
-    background: var(--surface);
-    font-size: 13px;
-    font-weight: 500;
+  .dot.is-off {
+    border: 1.5px solid var(--label);
+    background: none;
   }
-  .state::before {
-    content: '';
-    width: 7px;
-    height: 7px;
-    border-radius: 50%;
-    background: var(--ink);
+  .dot.is-paused::after {
+    display: none;
   }
-  .state.is-paused {
-    border-color: var(--accent);
-    color: var(--accent);
-  }
-  .state.is-paused::before {
-    background: var(--accent);
+  @keyframes fade {
+    0%,
+    100% {
+      opacity: 1;
+    }
+    50% {
+      opacity: 0.45;
+    }
   }
 </style>

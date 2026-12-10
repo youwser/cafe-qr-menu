@@ -1,26 +1,52 @@
 <script lang="ts">
+  // One menu line: name, "description · price", and a round "+" on the right. Once the
+  // item is in the order the "+" becomes a dark − n + pill. Sold out: muted name (still
+  // AA), a badge, and a dashed, disabled "+".
   import type { MenuItem } from '#lib/customer/types.ts';
   import { t } from '#lib/i18n/index.svelte.ts';
   import { formatSen } from '#lib/shared.ts';
   import Icon from './Icon.svelte';
-  import ProductIcon from './ProductIcon.svelte';
 
   let {
     item,
     inCart,
     quickAdd,
+    q = '',
     onopen,
-    onadd
+    onadd,
+    onless
   }: {
     item: MenuItem;
     inCart: number;
     /** No options: "+" adds straight to the cart. */
     quickAdd: boolean;
+    /** Search text to highlight in the name. */
+    q?: string;
     onopen: (item: MenuItem) => void;
     onadd: (item: MenuItem) => void;
+    /** "−" on the in-order pill: one less of this item. */
+    onless: (item: MenuItem) => void;
   } = $props();
 
   const out = $derived(item.sold_out);
+  const addLabel = $derived(
+    out
+      ? t('menu.isSoldOut', { name: item.name })
+      : quickAdd
+        ? inCart > 0
+          ? t('cart.more', { name: item.name })
+          : t('menu.add', { name: item.name })
+        : t('menu.choose', { name: item.name })
+  );
+
+  // split the name around the first case-insensitive match of the query
+  const hit = $derived.by(() => {
+    const needle = q.trim().toLowerCase();
+    const at = needle ? item.name.toLowerCase().indexOf(needle) : -1;
+    if (at < 0) return null;
+    const n = item.name;
+    return [n.slice(0, at), n.slice(at, at + needle.length), n.slice(at + needle.length)];
+  });
 </script>
 
 <li class="item" class:is-out={out} data-item-id={item.id} data-testid="menu-item">
@@ -31,97 +57,106 @@
     aria-describedby={out ? `so-${item.id}` : undefined}
     onclick={() => onopen(item)}
   >
-    <span class="ph"><ProductIcon name={item.icon} /></span>
-    <span class="txt">
-      <span class="name">{item.name}</span>
-      {#if item.description}<span class="desc">{item.description}</span>{/if}
-      <span class="row">
-        <span class="price">{formatSen(item.price_sen)}</span>
-        {#if out}<span class="soldtag" id={`so-${item.id}`}>{t('menu.soldOut')}</span>{/if}
-        {#if inCart > 0}<span class="incart" data-testid="in-cart"
-            >{t('menu.inOrder', { n: inCart })}</span
-          >{/if}
-      </span>
+    <span class="top">
+      <span class="name"
+        >{#if hit}{hit[0]}<mark>{hit[1]}</mark>{hit[2]}{:else}{item.name}{/if}</span
+      >
+      {#if out}<span class="soldtag" id={`so-${item.id}`}>{t('menu.soldOut')}</span>{/if}
+    </span>
+    <span class="sub">
+      {#if item.description}<span class="desc">{item.description}</span><span
+          class="sep"
+          aria-hidden="true">·</span
+        >{/if}<span class="price">{formatSen(item.price_sen)}</span>
     </span>
   </button>
-  <button
-    type="button"
-    class="add"
-    disabled={out}
-    aria-label={out
-      ? t('menu.isSoldOut', { name: item.name })
-      : quickAdd
-        ? t('menu.add', { name: item.name })
-        : t('menu.choose', { name: item.name })}
-    onclick={() => (quickAdd ? onadd(item) : onopen(item))}
-    data-testid="quick-add"><Icon name="plus" /></button
-  >
+
+  {#if inCart > 0 && !out}
+    <div
+      class="qty pop"
+      role="group"
+      aria-label={t('menu.inOrder', { n: inCart })}
+      data-testid="in-cart"
+    >
+      <button
+        type="button"
+        aria-label={t('cart.less', { name: item.name })}
+        onclick={() => onless(item)}
+        data-testid="menu-less"><Icon name="minus" size={14} stroke={2} /></button
+      >
+      <span class="qty__n" aria-hidden="true">{inCart}</span>
+      <button
+        type="button"
+        aria-label={addLabel}
+        onclick={() => (quickAdd ? onadd(item) : onopen(item))}
+        data-testid="quick-add"><Icon name="plus" size={14} stroke={2} /></button
+      >
+    </div>
+  {:else}
+    <button
+      type="button"
+      class="add"
+      disabled={out}
+      aria-label={addLabel}
+      onclick={() => (quickAdd ? onadd(item) : onopen(item))}
+      data-testid="quick-add"><Icon name="plus" size={16} stroke={1.8} /></button
+    >
+  {/if}
 </li>
 
 <style>
   .item {
     display: flex;
     align-items: center;
-    gap: 12px;
+    gap: 16px;
     border-bottom: 1px solid var(--line);
+  }
+  .item:last-child {
+    border-bottom: 0;
   }
   .item__main {
     flex: 1;
     min-width: 0;
-    display: flex;
-    gap: 14px;
-    align-items: flex-start;
-    padding: 16px 0;
+    padding: 14px 0;
     text-align: left;
   }
-  .ph {
-    flex: none;
-    width: 72px;
-    height: 72px;
-    padding: 16px;
-    border-radius: var(--r);
-    background: var(--beige);
-    color: var(--kraft);
-  }
-  .txt {
-    flex: 1;
-    min-width: 0;
-  }
-  .name {
-    display: block;
-    font-size: 16px;
-    font-weight: 500;
-    line-height: 1.35;
-  }
-  .desc {
-    display: block;
-    margin-top: 4px;
-    font-size: 15px;
-    line-height: 1.45;
-    color: var(--ink2);
-  }
-  .row {
+  .top {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: 4px 10px;
-    margin-top: 6px;
   }
-  .incart {
-    font-size: 14px;
+  .name {
+    font-size: 16px;
     font-weight: 500;
-    color: var(--accent);
+    line-height: 1.4;
+  }
+  mark {
+    padding: 0 2px;
+    border-radius: 4px;
+    background: var(--caramel);
+    color: inherit;
+  }
+  .sub {
+    display: block;
+    margin-top: 3px;
+    font-size: 13px;
+    line-height: 1.45;
+    color: var(--ink2);
+  }
+  .sep {
+    padding: 0 0.3em;
   }
   .soldtag {
-    padding: 1px 6px;
-    border: 1px solid var(--ink);
-    border-radius: 2px;
-    background: var(--surface);
+    padding: 2px 10px;
+    border-radius: var(--pill);
+    background: var(--line);
     font-size: 13px;
     font-weight: 600;
     letter-spacing: 0.08em;
+    line-height: 1.4;
     text-transform: uppercase;
-    color: var(--ink);
+    color: #5b4e44;
   }
   .add {
     flex: none;
@@ -129,25 +164,44 @@
     height: 44px;
     display: grid;
     place-items: center;
-    border: 1px solid var(--ink);
-    border-radius: var(--r);
-    background: var(--surface);
+    border: 1px solid var(--control);
+    border-radius: 50%;
+    color: var(--ink);
   }
-  /* Sold out: badge + muted text that still meets AA (--ink2 on --bg is about 6.4:1).
-     Only the decorative picture is faded. */
-  .is-out .ph {
-    opacity: 0.45;
+  .qty {
+    flex: none;
+    display: flex;
+    align-items: center;
+    height: 44px;
+    border-radius: var(--pill);
+    background: var(--ink);
+    color: var(--surface);
   }
-  .is-out .name,
-  .is-out .price {
+  .qty button {
+    width: 44px;
+    height: 44px;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    color: inherit;
+  }
+  .qty__n {
+    min-width: 12px;
+    text-align: center;
+    font-size: 15px;
+    font-weight: 600;
+  }
+  .qty button:focus-visible {
+    outline-color: var(--surface);
+    outline-offset: -4px;
+  }
+  /* Sold out: muted text that still meets AA (--ink2 on --bg is 5.5:1); no opacity. */
+  .is-out .name {
     color: var(--ink2);
   }
-  .is-out .price {
-    text-decoration: line-through;
-  }
   .is-out .add {
-    border-color: var(--line);
-    color: var(--muted);
+    border-style: dashed;
+    color: var(--muted-icon);
     cursor: not-allowed;
   }
 </style>

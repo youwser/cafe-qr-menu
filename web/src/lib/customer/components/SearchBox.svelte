@@ -1,78 +1,119 @@
 <script lang="ts">
+  // Search pill. While a query is typed it gets a back button (clears the search and
+  // returns to the full menu) and a clear button inside the pill.
   import { t } from '#lib/i18n/index.svelte.ts';
   import Icon from './Icon.svelte';
 
   let { value = $bindable('') }: { value?: string } = $props();
   let input = $state<HTMLInputElement>();
+  const active = $derived(value.length > 0);
 </script>
 
-<div class="search" role="search">
-  <label for="menu-search" class="sr-only">{t('menu.search')}</label>
-  <span class="search__ic"><Icon name="search" size={20} /></span>
-  <input
-    bind:this={input}
-    id="menu-search"
-    type="search"
-    bind:value
-    placeholder={t('menu.search')}
-    autocomplete="off"
-    autocapitalize="off"
-    spellcheck="false"
-    enterkeyhint="search"
-    data-testid="menu-search"
-  />
-  {#if value}
+<div class="srow" class:is-active={active}>
+  {#if active}
     <button
       type="button"
-      class="search__clr"
-      aria-label={t('menu.clearSearch')}
-      onclick={() => {
-        value = '';
-        input?.focus();
-      }}><Icon name="close" size={18} /></button
+      class="cbtn"
+      aria-label={t('menu.backToMenu')}
+      onclick={() => (value = '')}
+      data-testid="search-back"><Icon name="back" size={18} stroke={1.8} /></button
     >
   {/if}
+  <div class="search" role="search">
+    <label for="menu-search" class="sr-only">{t('menu.search')}</label>
+    <span class="search__ic"><Icon name="search" size={18} stroke={1.7} /></span>
+    <input
+      bind:this={input}
+      id="menu-search"
+      type="search"
+      bind:value
+      placeholder={t('menu.search')}
+      autocomplete="off"
+      autocapitalize="off"
+      spellcheck="false"
+      enterkeyhint="search"
+      data-testid="menu-search"
+    />
+    {#if active}
+      <button
+        type="button"
+        class="search__clr"
+        aria-label={t('menu.clearSearch')}
+        onclick={() => {
+          value = '';
+          input?.focus();
+        }}><span><Icon name="close" size={12} stroke={2.4} /></span></button
+      >
+    {/if}
+  </div>
 </div>
 
 <style>
+  .srow {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 24px var(--gutter) 0;
+  }
+  .srow.is-active {
+    margin-left: 14px;
+  }
   .search {
-    position: relative;
-    margin: 4px 20px 16px;
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    height: 52px;
+    padding: 0 4px 0 20px;
+    border-radius: var(--pill);
+    background: var(--surface);
+    box-shadow: var(--shadow-soft);
+  }
+  .search:focus-within,
+  .is-active .search {
+    outline: 1.5px solid var(--control);
   }
   .search__ic {
-    position: absolute;
-    left: 14px;
-    top: 50%;
-    transform: translateY(-50%);
+    color: var(--muted-icon);
+  }
+  .is-active .search__ic {
     color: var(--ink2);
-    pointer-events: none;
   }
   input {
-    width: 100%;
-    min-height: 48px;
-    padding: 10px 48px 10px 44px;
-    border: 1px solid var(--line);
-    border-radius: var(--r);
-    background: var(--surface);
+    flex: 1;
+    min-width: 0;
+    height: 100%;
+    border: 0;
+    background: transparent;
     font-size: 16px; /* no iOS zoom on focus */
     -webkit-appearance: none;
     appearance: none;
   }
+  input::placeholder {
+    color: var(--ink2);
+    opacity: 1;
+  }
   input:focus {
     outline: none;
-    border-color: var(--ink);
   }
   input::-webkit-search-cancel-button {
     display: none;
   }
   .search__clr {
-    position: absolute;
-    right: 2px;
-    top: 2px;
+    flex: none;
     width: 44px;
     height: 44px;
     display: grid;
     place-items: center;
-    color: var(--ink2);
+    border-radius: 50%;
+  }
+  .search__clr span {
+    width: 24px;
+    height: 24px;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    background: var(--oat);
   }
 </style>

@@ -1,6 +1,6 @@
 <script lang="ts">
-  // Sticky category tabs. The page tells us which section is in view (scroll-spy);
-  // tapping a tab scrolls to its section.
+  // Sticky text tabs with a small dot under the active one. The page tells us which
+  // section is in view (scroll-spy); tapping a tab scrolls to its section.
   import { t } from '#lib/i18n/index.svelte.ts';
 
   let {
@@ -37,7 +37,7 @@
         onclick={(e) => {
           e.preventDefault();
           onpick(c.id);
-        }}>{c.label}</a
+        }}><span class="lbl" data-label={c.label}>{c.label}</span></a
       >
     {/each}
   </nav>
@@ -49,12 +49,12 @@
     top: 0;
     z-index: 5;
     display: flex;
+    gap: 28px;
+    margin-top: 12px;
+    padding: 12px var(--gutter) 4px;
     overflow-x: auto;
     scrollbar-width: none;
-    padding: 0 8px;
     background: var(--bg);
-    border-top: 1px solid var(--line);
-    border-bottom: 1px solid var(--line);
   }
   .cats::-webkit-scrollbar {
     display: none;
@@ -62,19 +62,37 @@
   a {
     flex: none;
     display: flex;
+    flex-direction: column;
     align-items: center;
-    min-height: 52px;
-    padding: 0 12px;
-    margin-bottom: -1px;
+    gap: 6px;
+    min-height: 44px;
+    padding-top: 4px;
     font-size: 15px;
+    line-height: 1.4;
     white-space: nowrap;
     color: var(--ink2);
     text-decoration: none;
-    border-bottom: 2px solid transparent;
+  }
+  /* reserve the bold width so the strip does not shift when the active tab changes */
+  .lbl::before {
+    content: attr(data-label);
+    display: block;
+    height: 0;
+    overflow: hidden;
+    visibility: hidden;
+    font-weight: 600;
+  }
+  a::after {
+    content: '';
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
   }
   a[aria-current='true'] {
     color: var(--ink);
-    font-weight: 500;
-    border-bottom-color: var(--ink);
+    font-weight: 600;
+  }
+  a[aria-current='true']::after {
+    background: var(--accent);
   }
 </style>

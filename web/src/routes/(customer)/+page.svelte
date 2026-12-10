@@ -1,6 +1,9 @@
 <script lang="ts">
-  // Customer menu: header, search, "your order" pill, sticky category tabs with
-  // scroll-spy, item rows (quick add / options sheet) and the cart bar.
+  // Customer menu: wordmark row, search pill, "your order" pill, sticky category tabs
+  // with scroll-spy, the "This week" card, hairline item lists (quick add / options
+  // page) and the floating cart bar. While searching, results are grouped by category
+  // and the tabs and featured card step aside. A failed load shows the offline screen,
+  // which retries by itself when the connection comes back.
   import { onMount, tick } from 'svelte';
   import { resolve } from '$app/paths';
   import { BRAND_FALLBACK } from '#lib/config.ts';
@@ -21,6 +24,8 @@
   import Banner from '#lib/customer/components/Banner.svelte';
   import BrandHeader from '#lib/customer/components/BrandHeader.svelte';
   import CartBar from '#lib/customer/components/CartBar.svelte';
+  import FeaturedCard from '#lib/customer/components/FeaturedCard.svelte';
+  import OfflineState from '#lib/customer/components/OfflineState.svelte';
   import CategoryTabs from '#lib/customer/components/CategoryTabs.svelte';
   import Icon from '#lib/customer/components/Icon.svelte';
   import ItemRow from '#lib/customer/components/ItemRow.svelte';
@@ -30,6 +35,10 @@
   let q = $state('');
   let sheetItem = $state<MenuItem | null>(null);
   let activeCat = $state<string | null>(null);
+  let online = $state(true);
+
+  /** The owner features a drink by putting it in this category ("This week" card). */
+  const FEATURED_CATEGORY = 'special';
 
   const menu = $derived(menuStore.menu);
   const brand = $derived(menu?.settings?.business_name ?? BRAND_FALLBACK);
@@ -45,6 +54,13 @@
         )
       }))
       .filter((s) => s.items.length > 0)
+  );
+
+  const searching = $derived(q.trim().length > 0);
+  const featured = $derived(
+    searching
+      ? undefined
+      : menu?.items.find((i) => i.category_id === FEATURED_CATEGORY && !i.sold_out)
   );
 
   const resultCount = $derived(sections.reduce((n, s) => n + s.items.length, 0));
@@ -121,6 +137,24 @@
     addLine({ item_id: item.id, qty: 1, options: defaultOptions(item), note: null }, item.name);
   }
 
+  /** "−" on a menu row: one less of the most recently added line of that item. */
+  function less(item: MenuItem) {
+    if (blocked()) return;
+    let i = -1;
+    cart.lines.forEach((l, n) => {
+      if (l.item_id === item.id) i = n;
+    });
+    if (i < 0) return;
+    const removing = cart.lines[i]!.qty === 1;
+    cart.change(i, -1);
+    if (removing) settle(); // the pill turns back into "+" under the finger
+    const msg = t('menu.removedOne', { name: item.name });
+    live.showToast(msg);
+    live.announce(
+      cart.count ? `${msg}. ${tn('cart.items', cart.count)}, ${formatSen(total)}` : msg
+    );
+  }
+
   async function submitSheet(line: CartLine) {
     const item = sheetItem;
     if (!item) return;
@@ -150,6 +184,14 @@
       raf = requestAnimationFrame(spy);
     };
     window.addEventListener('scroll', onScroll, { passive: true });
+    online = navigator.onLine;
+    const onOnline = () => {
+      online = true;
+      if (menuStore.failed) void menuStore.load(); // "we'll reconnect automatically"
+    };
+    const onOffline = () => (online = false);
+    window.addEventListener('online', onOnline);
+    window.addEventListener('offline', onOffline);
     const stopResume = onResume(() => {
       void menuStore.load();
       void refreshPill();
@@ -158,6 +200,8 @@
     });
     return () => {
       window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('online', onOnline);
+      window.removeEventListener('offline', onOffline);
       cancelAnimationFrame(raf);
       stopResume();
     };
@@ -167,21 +211,27 @@
 <svelte:head><title>{brand}</title></svelte:head>
 
 <main class="cust">
-  <BrandHeader name={brand} paused={menu ? menuStore.paused : null} />
+  <BrandHeader
+    name={brand}
+    paused={menu && !menuStore.failed ? menuStore.paused : null}
+    offline={menuStore.failed && !online}
+  />
 
   {#if menuStore.notConfigured}
     <p class="placeholder" data-testid="not-configured">{t('app.notConfigured')}</p>
   {:else if menuStore.failed}
-    <div class="state">
-      <p>{t('menu.loadError')}</p>
-      <button class="btn" onclick={() => menuStore.load()}>{t('app.retry')}</button>
-    </div>
+    <OfflineState
+      {online}
+      count={cart.count}
+      totalSen={menuStore.catalog ? total : null}
+      onretry={() => menuStore.load()}
+    />
   {:else if !menu}
     <p class="state" aria-busy="true">{t('app.loading')}</p>
   {:else}
     {#if menuStore.paused}
       <div class="pad">
-        <Banner icon="pause" title={t('menu.pausedTitle')} testid="paused-banner">
+        <Banner icon="clock" tone="info" title={t('menu.pausedTitle')} testid="paused-banner">
           {t('menu.paused')}
         </Banner>
       </div>
@@ -189,54 +239,90 @@
 
     <SearchBox bind:value={q} />
 
-    {#if pill}
+    {#if pill && !searching}
       <a
         class="pill"
         href={resolve('/(customer)/order/[token]', { token: pill.token })}
         data-testid="order-pill"
       >
-        <span>{t('menu.pill', { no: `#${pill.orderNo}`, status: t(`status.${pill.status}`) })}</span
+        <span class="dot dot--live" aria-hidden="true"></span>
+        <span class="pill__t"
+          >{t('menu.pill', { no: `#${pill.orderNo}`, status: t(`status.${pill.status}`) })}</span
         >
-        <Icon name="next" size={20} />
+        <Icon name="next" size={16} stroke={2} />
       </a>
     {/if}
 
-    {#if q.trim() && resultCount > 0}
+    {#if searching && resultCount > 0}
       <p class="results" aria-live="polite" data-testid="result-count">
         {t(pluralKey('menu.results', resultCount), { n: resultCount, q: q.trim() })}
       </p>
     {/if}
 
-    <CategoryTabs cats={sections} active={activeCat} onpick={pickCat} />
+    {#if !searching}
+      <CategoryTabs cats={sections} active={activeCat} onpick={pickCat} />
+    {/if}
+
+    {#if featured}
+      <FeaturedCard
+        item={featured}
+        quickAdd={!needsOptions(featured)}
+        onopen={open}
+        onadd={quickAdd}
+      />
+    {/if}
 
     {#each sections as sec (sec.id)}
-      <section class="msec" id={`sec-${sec.id}`} aria-labelledby={`h-${sec.id}`}>
+      <section
+        class="msec"
+        class:is-search={searching}
+        id={`sec-${sec.id}`}
+        aria-labelledby={`h-${sec.id}`}
+      >
         <div class="msec__h">
-          <h2 class="label" id={`h-${sec.id}`}>{sec.label}</h2>
-          <span class="msec__n">{sec.items.length}</span>
+          <h2 class={searching ? 'eyebrow' : 'head msec__t'} id={`h-${sec.id}`}>{sec.label}</h2>
+          {#if !searching}<span class="msec__n">{sec.items.length}</span>{/if}
         </div>
         <ul>
           {#each sec.items as item (item.id)}
             <ItemRow
               {item}
+              {q}
               inCart={cart.qtyOf(item.id)}
               quickAdd={!needsOptions(item)}
               onopen={open}
               onadd={quickAdd}
+              onless={less}
             />
           {/each}
         </ul>
       </section>
     {:else}
-      <div class="noresults" data-testid="no-results" aria-live="polite">
-        <span class="noresults__ic"><Icon name="search" size={24} /></span>
-        <b>{t('menu.noResults', { q: q.trim() })}</b>
+      <div class="noresults up" data-testid="no-results" aria-live="polite">
+        <span class="disc noresults__disc">
+          <svg
+            class="sway"
+            width="92"
+            height="92"
+            viewBox="0 0 48 48"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.1"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+            ><path d="M14 16h20l-3 24H17z" /><path d="M12.5 16h23" /><path d="M26 16l4-10" /><path
+              d="M21 27c0-2.2 1.8-3.5 3.2-3.5s3 1.1 3 2.8c0 2.4-3.2 2.4-3.2 4.7"
+            /><path d="M24 34.5v.2" /></svg
+          >
+        </span>
+        <h2 class="head">{t('menu.noResults', { q: q.trim() })}</h2>
         <p>{t('menu.noResultsSub')}</p>
-        <button type="button" class="btn" onclick={() => (q = '')}
-          ><Icon name="close" size={18} />{t('menu.clearSearch')}</button
+        <button type="button" class="pbtn pbtn--dark" onclick={() => (q = '')}
+          >{t('menu.clearSearch')}</button
         >
         {#if popular.length}
-          <h2 class="label popular">{t('menu.popular')}</h2>
+          <h2 class="eyebrow popular">{t('menu.popular')}</h2>
           <ul class="chips">
             {#each popular as p (p.id)}
               <li>
@@ -255,11 +341,11 @@
       </div>
     {/each}
 
-    <p class="foot">{t('menu.footer')}</p>
+    {#if !searching}<p class="foot">{t('menu.footer')}</p>{/if}
   {/if}
 </main>
 
-<CartBar count={cart.count} totalSen={total} />
+<CartBar count={cart.count} totalSen={total} paused={!!menu && menuStore.paused} />
 
 {#if menuStore.catalog && menu}
   <ItemSheet
@@ -273,95 +359,121 @@
 
 <style>
   .pad {
-    padding: 0 20px 16px;
+    padding: 24px var(--gutter) 0;
   }
   .state {
-    margin: 24px 20px;
-    display: grid;
-    gap: 12px;
-    justify-items: start;
+    margin: 24px var(--gutter);
     color: var(--ink2);
   }
   .pill {
-    margin: 0 20px 16px;
+    margin: 16px var(--gutter) 0;
     display: flex;
     align-items: center;
-    justify-content: space-between;
     gap: 12px;
     min-height: 52px;
-    padding: 8px 14px;
-    border: 1px solid var(--ink);
-    border-radius: var(--r);
+    padding: 8px 20px;
+    border-radius: var(--pill);
     background: var(--surface);
-    text-decoration: none;
+    box-shadow: var(--shadow-soft);
+    font-size: 15px;
     font-weight: 500;
+    text-decoration: none;
+  }
+  .pill__t {
+    flex: 1;
+  }
+  .results {
+    margin: 30px var(--gutter) 0;
+    font-size: 14px;
+    color: var(--ink2);
   }
   .msec {
-    padding: 28px 20px 4px;
-    scroll-margin-top: -7px; /* + html scroll-padding-top 60px = under the 53px tabs */
+    padding: 40px var(--gutter) 0;
+    scroll-margin-top: 36px; /* + html scroll-padding-top: clear of the sticky tabs */
+  }
+  .msec.is-search {
+    padding-top: 30px;
+    animation: k-up 0.45s ease-out both;
   }
   .msec__h {
     display: flex;
     align-items: baseline;
     justify-content: space-between;
     gap: 10px;
-    padding-bottom: 12px;
-    border-bottom: 1px solid var(--line);
+    padding-bottom: 8px;
+  }
+  .msec__t {
+    font-size: 19px;
+    line-height: 1.3;
   }
   .msec__n {
     font-size: 13px;
     color: var(--ink2);
   }
   .noresults {
-    padding: 56px 24px;
+    padding: 0 32px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
     text-align: center;
-    color: var(--ink2);
-    display: grid;
-    gap: 8px;
-    justify-items: center;
   }
-  .noresults__ic {
-    width: 64px;
-    height: 64px;
-    display: grid;
-    place-items: center;
-    border-radius: 50%;
-    background: var(--beige);
+  .noresults__disc {
+    width: 152px;
+    height: 152px;
+    margin-top: 56px;
+  }
+  .sway {
+    transform-origin: 50% 90%;
+    animation: sway 4s ease-in-out infinite;
+  }
+  @keyframes sway {
+    0%,
+    100% {
+      transform: rotate(-4deg);
+    }
+    50% {
+      transform: rotate(4deg);
+    }
+  }
+  .noresults h2.head {
+    margin-top: 36px;
+    font-size: 24px;
+    line-height: 1.3;
+    overflow-wrap: anywhere;
+  }
+  .noresults p {
+    max-width: 290px;
+    margin-top: 10px;
+    font-size: 15px;
+    line-height: 1.6;
     color: var(--ink2);
+  }
+  .noresults .pbtn {
+    margin-top: 28px;
+    min-width: 200px;
   }
   .popular {
-    justify-self: stretch;
-    margin-top: 24px;
+    align-self: stretch;
+    margin: 52px -8px 0;
     text-align: left;
   }
   .chips {
-    justify-self: stretch;
+    align-self: stretch;
     display: flex;
     flex-wrap: wrap;
-    gap: 8px;
+    gap: 10px;
+    margin: 14px -8px 0;
   }
   .chip {
     min-height: 44px;
-    padding: 0 16px;
-    border: 1px solid var(--line);
-    border-radius: 22px;
+    padding: 0 18px;
+    border: 1px solid var(--control);
+    border-radius: var(--pill);
     background: var(--surface);
-    font-size: 15px;
-  }
-  .results {
-    margin: -4px 20px 12px;
     font-size: 14px;
-    color: var(--muted);
-  }
-  .noresults b {
-    color: var(--ink);
-    font-weight: 500;
-  }
-  .noresults .btn {
-    margin-top: 8px;
   }
   .foot {
-    padding: 24px 20px 0;
+    padding: 28px var(--gutter) 0;
     font-size: 14px;
     color: var(--ink2);
   }

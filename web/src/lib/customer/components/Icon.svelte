@@ -17,13 +17,18 @@
     bell: '<path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20a2 2 0 0 0 4 0"/>',
     pause: '<circle cx="12" cy="12" r="8.5"/><path d="M10 9v6M14 9v6"/>',
     edit: '<path d="M5 19l1-4L15.5 5.5a2 2 0 0 1 3 3L9 18z"/><path d="M13.5 7.5l3 3"/>',
-    clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>'
+    clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
+    hold: '<path d="M9 6v12M15 6v12"/>'
   } as const;
   export type IconName = keyof typeof ICONS;
 </script>
 
 <script lang="ts">
-  let { name, size = 22 }: { name: IconName; size?: number } = $props();
+  let {
+    name,
+    size = 22,
+    stroke = 1.5
+  }: { name: IconName; size?: number; stroke?: number } = $props();
 </script>
 
 <svg
@@ -33,7 +38,7 @@
   viewBox="0 0 24 24"
   fill="none"
   stroke="currentColor"
-  stroke-width="1.5"
+  stroke-width={stroke}
   stroke-linecap="round"
   stroke-linejoin="round"
   aria-hidden="true"
