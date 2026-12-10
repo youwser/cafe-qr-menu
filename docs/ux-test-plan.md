@@ -110,6 +110,12 @@ All 15 staff checks (ST-1 … ST-14, ST-3b) pass in both orientations after the 
 Customer (placeholder screens, fixture API) passing now:
 - CU-1: Fast 4G LCP 1.1–1.3 s, menu 1.6–1.8 s; Slow 4G LCP 3.3 s, menu 4.5 s.
 - CU-2: JS 47.6 KB gz, CSS 1.5 KB, **25 requests, at the limit**.
+- After the warm redesign (feat/redesign-customer): CU-1 Fast 4G LCP 1.3–2.0 s; Slow 4G LCP
+  3.4–3.5 s, menu 3.3–3.5 s (the menu fetch now starts when the app boots, not in the page's
+  onMount). CU-2: JS 67.5 KB gz, CSS 7.5 KB gz, 24–25 requests including the 3 self-hosted
+  font files (Zen Kaku Gothic New 500/700 + Noto Sans variable, Latin subsets, ~55 KB, swap);
+  the favicon is inlined to stay inside the budget. CU-3, CU-5, CU-18 and CU-19 pass now
+  (the status page has one polite live region).
 - CU-3: 3.8 s. Also CU-5, CU-6, CU-7, CU-16, CU-17 (status, mock pay), CU-18 to CU-20.
 
 Waiting for the customer app (`fixme`): CU-4, CU-7b, CU-8 to CU-15, and CU-17 menu.
