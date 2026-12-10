@@ -82,7 +82,7 @@ export function createDemoCustomerApi(
     fetchMenu: () =>
       call<Menu>((s) => ({
         categories: DEMO_CATEGORIES.map((c) => ({ ...c, name_i18n: {} })),
-        items: s.items.map((i) => ({ ...i, i18n: {} })),
+        items: s.items.map((i) => ({ ...i, i18n: {}, image_url: null })),
         options: DEMO_OPTIONS.map(({ code, kind, price_sen, sort, active }) => ({
           code,
           kind,

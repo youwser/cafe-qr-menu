@@ -6,6 +6,7 @@
   import { t } from '#lib/i18n/index.svelte.ts';
   import { formatSen } from '#lib/shared.ts';
   import Icon from './Icon.svelte';
+  import ItemPic from './ItemPic.svelte';
 
   let {
     item,
@@ -57,17 +58,22 @@
     aria-describedby={out ? `so-${item.id}` : undefined}
     onclick={() => onopen(item)}
   >
-    <span class="top">
-      <span class="name"
-        >{#if hit}{hit[0]}<mark>{hit[1]}</mark>{hit[2]}{:else}{item.name}{/if}</span
-      >
-      {#if out}<span class="soldtag" id={`so-${item.id}`}>{t('menu.soldOut')}</span>{/if}
-    </span>
-    <span class="sub">
-      {#if item.description}<span class="desc">{item.description}</span><span
-          class="sep"
-          aria-hidden="true">·</span
-        >{/if}<span class="price">{formatSen(item.price_sen)}</span>
+    <span class="tile" aria-hidden="true" data-testid="item-pic"
+      ><ItemPic src={item.image_url} icon={item.icon} /></span
+    >
+    <span class="txt">
+      <span class="top">
+        <span class="name"
+          >{#if hit}{hit[0]}<mark>{hit[1]}</mark>{hit[2]}{:else}{item.name}{/if}</span
+        >
+        {#if out}<span class="soldtag" id={`so-${item.id}`}>{t('menu.soldOut')}</span>{/if}
+      </span>
+      <span class="sub">
+        {#if item.description}<span class="desc">{item.description}</span><span
+            class="sep"
+            aria-hidden="true">·</span
+          >{/if}<span class="price">{formatSen(item.price_sen)}</span>
+      </span>
     </span>
   </button>
 
@@ -117,8 +123,28 @@
   .item__main {
     flex: 1;
     min-width: 0;
-    padding: 14px 0;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 0;
     text-align: left;
+  }
+  .txt {
+    flex: 1;
+    min-width: 0;
+  }
+  /* fixed 46px tile: a picture or the line drawing on caramel, never a broken image */
+  .tile {
+    flex: none;
+    width: 46px;
+    height: 46px;
+    border-radius: var(--radius-sm);
+    background: var(--caramel);
+    color: var(--stroke);
+    overflow: hidden;
+  }
+  .tile :global(.picon) {
+    padding: 7px;
   }
   .top {
     display: flex;
@@ -146,6 +172,9 @@
   }
   .sep {
     padding: 0 0.3em;
+  }
+  .sub .price {
+    white-space: nowrap;
   }
   .soldtag {
     padding: 2px 10px;
@@ -198,6 +227,10 @@
   /* Sold out: muted text that still meets AA (--ink2 on --bg is 5.5:1); no opacity. */
   .is-out .name {
     color: var(--ink2);
+  }
+  .is-out .tile {
+    background: var(--oat);
+    color: var(--muted-icon);
   }
   .is-out .add {
     border-style: dashed;

@@ -55,6 +55,8 @@ export interface MenuItem extends PricingItem {
   description: string;
   i18n: Record<string, { name?: string; description?: string }>;
   icon: string;
+  /** Optional https picture; null (or a failed load) shows the icon instead. */
+  image_url: string | null;
   sort: number;
 }
 
@@ -72,7 +74,7 @@ export interface Menu {
 }
 
 const ITEM_COLUMNS =
-  'id,category_id,name,description,i18n,price_sen,has_temp,iced_only,has_size,has_sugar,has_extras,icon,sold_out,sort,active';
+  'id,category_id,name,description,i18n,price_sen,has_temp,iced_only,has_size,has_sugar,has_extras,icon,image_url,sold_out,sort,active';
 
 export async function fetchMenu(): Promise<Menu> {
   const [categories, items, options, settings] = await Promise.all([
