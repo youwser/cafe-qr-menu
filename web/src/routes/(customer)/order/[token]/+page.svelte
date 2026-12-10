@@ -470,6 +470,8 @@
   .conf {
     padding: 0 var(--gutter);
     text-align: center;
+    /* the pulsing ring grows to 1.25×: never let it widen a narrow (200 % text) page */
+    overflow-x: clip;
   }
   .conf .placeholder {
     margin: 24px 0 16px;
