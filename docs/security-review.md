@@ -1,0 +1,148 @@
+# Security review (red team), 2026-12-10
+
+Scope: this repository (branch `sec/pentest`), a local Postgres 16 with the repo's shim +
+migrations + seed (`TEST_PG_DB=sec_test`), the Edge Function handlers run through the
+existing Node harness, and the production/demo static builds served locally. The live
+project `fucwdxfvvpcghiqqhbiz` was inspected **read-only** (advisors, catalog queries in
+`begin read only … rollback`). No live writes, no logins, no gateway calls, no load.
+
+## Threat model (summary)
+
+| Asset | Attacker | Entry points |
+| --- | --- | --- |
+| Money: an order must be paid before it reaches the board, for the right amount | Anyone on the internet with the QR URL (has the anon key + project URL, both public) | `create-order`, `payment-webhook`, `mock-gateway` Edge Functions; PostgREST `/rest/v1` + `/rpc`; Realtime |
+| Owner board integrity (iPad), CSV export opened in Excel | A customer typing a pickup name / notes | Free text stored in `orders` / `order_items` |
+| Customer order status (pickup name, items) | Someone guessing or harvesting status tokens | `get_order_status(token)`, status URL, Referer |
+| Owner account (`app_metadata.role = 'owner'`) | Anyone who can sign up / edit own metadata | Supabase Auth |
+| Free-tier quota (RM0/month budget) | Bot / script kiddie | Order flooding, Realtime, Edge invocations |
+
+Trust boundaries: browser → Supabase (anon key, RLS) · gateway → `payment-webhook`
+(signature only) · Edge Functions → DB (service role, RPC only) · owner iPad → DB (owner
+JWT, SECURITY DEFINER RPCs that re-check the role).
+
+## Findings
+
+Severity = impact × likelihood. "Fixed" means PoC test written first (seen failing),
+minimal fix, test now passing.
+
+| ID | Sev | Finding | Where | PoC | Status |
+| --- | --- | --- | --- | --- | --- |
+| SEC-01 | **Medium** | Unbounded unpaid-order creation → denial of wallet / service. The only brake is 30 orders / 10 min **per IP**; failed attempts are not counted (the hit rolls back with the order); expired `awaiting_payment` orders (up to 30 lines × 80-char notes each) are **never deleted**. A botnet / rotating proxies fills the 500 MB free DB, burns Edge invocations and egress, and Supabase pauses or blocks the project (the truck cannot take orders). | `create_online_order`, `private.hit_rate_limit`, `expire_unpaid_orders` | Reasoned + `orders.test.ts` rate-limit test shows per-key buckets only | **Open** (owner decision, see below) |
+| SEC-02 | Low | Rate-limit key could be chosen by the client: `clientIp()` used a client-sent `x-real-ip` or the left-most `x-forwarded-for` whenever `cf-connecting-ip` was absent, so rotating a header gave each request a new bucket. | `_shared/http.ts` | `_shared/security.test.ts` "SEC-02" | **Fixed** a0971c9 |
+| SEC-03 | Low | `undo_advance_order` can be chained: each undo refreshes `status_updated_at`, re-opening the 60 s window, so an owner (or a stolen owner session) can walk `collected → ready → preparing → received`. CLAUDE.md says undo "steps back once", but `staff.test.ts` expects chaining and the demo adapter does it too. | `20261208000700_staff_cash_undo.sql` | `supabase/tests/security.test.ts` "SEC-03" (`it.skip`) | **Open** (needs rule decision) |
+| SEC-04 | Low | Invisible / bidi-control characters accepted in pickup name and notes. `U+202E` (RLO) reverses the rest of the line on the owner board (spoofed names/notes); a name of only `U+200B` renders blank yet passes "1–30 chars". | `private.clean_text`, `cleanText` | `security.test.ts` "SEC-04" (3 tests incl. SQL/TS parity) | **Fixed** 608cac1 (migration `20261210000200`) |
+| SEC-05 | Low | `loadConfig` accepted the committed `.env.example` placeholders for `MOCK_WEBHOOK_SECRET` (≥ 32 chars) and `RATE_LIMIT_SALT` (≥ 16 chars). A dev/staging deploy copied from the example has public secrets: anyone can sign mock "paid" webhooks. | `_shared/config.ts` | `_shared/security.test.ts` "SEC-05" | **Fixed** a0971c9 |
+| SEC-06 | Low | `readTextLimited` buffered a chunked body without `content-length` completely before checking the size (memory DoS on the function). | `_shared/http.ts` | `_shared/security.test.ts` "SEC-06" (10 MB stream) | **Fixed** a0971c9 |
+| SEC-07 | Low | Status token goes to the gateway: `returnUrl = SITE_URL/order/<token>` is passed to `provider.createPayment` (a third party; CLAUDE.md §7). Low impact (token shows name + items only) and the redirect needs to land somewhere. | `handlers/create-order.ts` | Code review | **Open** (decide when implementing CHIP/HitPay, checklist below) |
+| SEC-08 | Info | `U+0000` inside a line note reached Postgres (jsonb rejects it) → generic 500 instead of a 4xx. No data impact. | `validation.ts` | `security.test.ts` "SEC-08" | **Fixed** 608cac1 |
+| SEC-09 | Info | CSV guard missed a leading LF and the full-width `＝ ＋ － ＠` forms (some spreadsheet locales normalise them). Hardening; pickup text is already cleaned of control chars. | `web/src/lib/util/csv.ts` | `csv.test.ts` | **Fixed** 53c931b |
+| SEC-10 | Info | No `Strict-Transport-Security` header. | `web/static/_headers` | `security-headers.prod.spec.ts` SEC-H1 | **Fixed** 53c931b |
+| SEC-11 | Info | Live migration history drift: `staff_cash_undo` objects exist live (`cash_pending`, `mark_cash_paid`, `undo_advance_order`) but the migration is **not** in `supabase_migrations` history; live versions are timestamps from 2026-12-09, not the repo's. The next `supabase db push` may try to re-apply it and fail (`drop function` / `add column`). | live project | read-only `list_migrations` + catalog | **Open** (`supabase migration repair` by the owner) |
+| SEC-12 | Info | Realtime: anyone with the anon key can open public Broadcast/Presence channels (quota use, not data). `orders` change events are protected (anon has no SELECT; non-owners fail `orders_owner_read`). | Realtime settings | read-only catalog | **Open**: consider "private channels only" + a `realtime.messages` policy for the board channel |
+| SEC-13 | Info | `APP_ENV` defaults to `development` when unset. Production is still safe (mock needs `PAYMENT_PROVIDER=mock` + `ALLOW_MOCK_PAYMENTS=true`), but the marker fails open. | `_shared/config.ts` | Code review | **Open**: set `APP_ENV=production`; consider requiring it in deployed functions |
+| SEC-14 | Info | Auth settings of the live project (sign-ups, anonymous sign-ins, leaked-password protection, email rate limits) are not readable read-only via SQL. | Dashboard | n/a | **Open**: verify sign-ups + anonymous sign-ins are OFF in Auth settings |
+
+### Fixes needing a decision
+
+**SEC-01 (Medium).** Options, cheapest first; pick one or more:
+1. Retention: a daily pg_cron job deleting `expired` orders older than e.g. 7 days
+   (payment_events keep their audit row; `order_id` is `on delete set null`). A real
+   payment arriving after deletion becomes `unknown_order` and must be handled by hand.
+2. A global ceiling next to the per-IP one, e.g. at most N `awaiting_payment` orders
+   created per 10 min overall (bucket `create_order:global`). Bounds the damage, but an
+   attacker can then block online ordering for everyone until the window rolls (cash
+   orders still work).
+3. Cloudflare Turnstile (free) on checkout, verified in `create-order`.
+4. Count failed attempts too (needs the hit committed outside the order transaction,
+   e.g. a separate RPC call before `create_online_order`).
+
+**SEC-03 (Low).** If "once" is the rule: add `orders.advanced_at timestamptz`, set it in
+`advance_order`, require `advanced_at > now() - 60 s` in `undo_advance_order` and clear
+it there; update `staff.test.ts` (it currently asserts two undos in a row), the demo
+adapter (`staff-demo.ts`), and un-skip the PoC.
+
+## Tried and held up
+
+All kept as regression tests in `supabase/tests/security.test.ts` unless noted.
+
+- **Price tampering**: any `price`/`total`/unknown field rejected (envelope + per line);
+  server prices from `menu_items`/`option_prices` (existing tests).
+- **Quantities**: `"1"`, `1.5`, `-1`, `0`, `21`, `2^31`, `1e300`, `true`, `null`, arrays,
+  objects → `invalid_qty`. Max legal cart (30 × 20 × max prices) stays < 2^31 sen.
+- **Options**: options not allowed for the item, duplicate extras, non-extra codes as
+  extras, string sugar, unknown option keys → rejected. Sold-out / inactive / paused
+  checks happen in SQL (existing tests).
+- **Payments**: event for order A with B's amount → `amount_mismatch`; non-MYR →
+  `currency_mismatch`; other provider name → `unknown_order`; replay / duplicate event ids
+  (incl. concurrent) are no-ops; 20 concurrent payments → 20 distinct numbers, no gaps.
+- **Webhook forgery**: missing/empty header, wrong secret, ±301 s timestamps, uppercase
+  hex, truncated signature, signature for another timestamp, missing `t`/`v1`, fractional
+  `t`, body changed after signing → all 401 and nothing stored. Comparison is constant
+  time over fixed-length hex.
+- **Cancel/advance race**: row-level `update … where status = …` serialises; never corrupt.
+- **Data access**: anon/non-owner cannot read `orders`, `order_items`, `payment_events`,
+  `private.*`; owner check reads `app_metadata` only (spoofed `user_metadata.role=owner`
+  → `owner_only`); every function in `public`/`private` pins `search_path=""`; anon and
+  authenticated cannot CREATE in `public`/`private`; `private` is not exposed
+  (`config.toml` `schemas = ["public"]`). `rls-matrix.test.ts` already pins every grant.
+- **Status tokens**: 192-bit `gen_random_bytes`, strict `^[0-9a-f]{48}$` check, SQL-ish
+  and all-zero guesses → null. `Referrer-Policy: no-referrer` (header + meta).
+- **Realtime**: publication contains only `public.orders`; RLS limits events to the owner
+  and PAID orders. Live project matches.
+- **XSS**: no `{@html}` with user data (only static icon SVGs); Svelte escapes names and
+  notes; CSP `script-src 'self' 'sha256-…'`, `object-src 'none'`, `base-uri 'none'`,
+  `frame-ancestors 'none'` + `X-Frame-Options: DENY` (clickjacking).
+- **Open redirects**: staff `?next=` only accepts `/staff…` (not `//`); mock page only
+  returns to `^/order/[0-9a-f]{48}$`; gateway redirects only `http(s):`.
+- **Bundles**: production build has no source maps, no service-role / gateway secret
+  strings, no demo code (`assert-no-demo`), no `/staff` links from customer pages.
+- **Mock gateway in production**: refused by `loadConfig`, `createProvider`, the
+  `MockProvider` constructor and the handler when `APP_ENV=production` (existing tests).
+  No Edge Functions are deployed on the live project yet.
+- **Live project (read-only)**: RLS on all 10 tables, grants match the repo, anon can
+  execute only `get_order_status`, `pg_graphql` not installed, cron jobs active. Advisor
+  WARNs (SECURITY DEFINER callable by anon/authenticated) are the intended RPC surface.
+
+## Checklist for the real gateway (CHIP / HitPay)
+
+- [ ] `verifyWebhook`: verify over the **raw** body with the gateway's documented scheme
+      (CHIP: RSA public key `X-Signature`; HitPay: HMAC with the salt), constant-time,
+      return `false` on any parse doubt. Fixture tests for: valid, wrong key, tampered
+      body, missing header, replayed event id, stale timestamp if the gateway signs one.
+- [ ] `parseEvent`: amount → integer sen **without floats** (parse the decimal string);
+      reject events whose status is not a final "paid"; map the gateway's unique event /
+      transaction id to `eventId` (not the purchase id, or later events are dropped as
+      duplicates).
+- [ ] Never trust the browser return (`success_redirect`) as payment proof; only the
+      webhook marks paid. Consider a server-side "fetch purchase status" fallback for
+      missed webhooks, still through `apply_payment_event`.
+- [ ] Refunds stay manual; `cancel_order` reports `refund_required`.
+- [ ] SEC-07: prefer a return URL without the status token (e.g. `/order/return?ref=…`
+      looked up server-side) or accept and document the gateway as a processor.
+- [ ] Secrets only via `supabase secrets set`; add the new names to `.env.example` as
+      placeholders (the SEC-05 check rejects `replace-with…` values).
+- [ ] CSP: extend `form-action` / `connect-src` only for the gateway origin, if needed.
+- [ ] `APP_ENV=production`, `ALLOW_MOCK_PAYMENTS` unset, do not deploy `mock-gateway`.
+- [ ] After deploy: confirm the function sees `cf-connecting-ip` (SEC-02; log only that
+      the header exists, never its value) and that `payment-webhook` rejects an unsigned POST.
+- [ ] Gateway dashboard: restrict webhook URL to `…/functions/v1/payment-webhook`,
+      enable only Touch 'n Go + FPX, set the payment expiry ≤ the 15 min order window.
+
+## Re-run
+
+```bash
+pg_ctlcluster 16 main start
+export TEST_PG_DB=sec_test
+npm run lint && npm run typecheck && npm run check:deno && npm test
+npm run build && npm run build:demo
+npx vitest run --project db supabase/tests/security.test.ts      # findings + held-up
+npx vitest run --project unit supabase/functions/_shared/security.test.ts
+cd web && PW_DEMO_PORT=4510 PW_FORCE_CHROMIUM=1 PW_CHROMIUM_EXECUTABLE=/usr/bin/google-chrome \
+  npx playwright test -c playwright.demo.config.ts
+T2_DEMO_PORT=4511 T2_PROD_PORT=4512 PW_FORCE_CHROMIUM=1 PW_CHROMIUM_EXECUTABLE=/usr/bin/google-chrome \
+  npx playwright test -c tests/owner/playwright.owner.config.ts security-headers
+```
+
+The new migration `20261210000200_clean_text_invisible_chars.sql` is **not** applied to the
+live project (out of scope: read-only). Apply it with the normal `supabase db push` after
+fixing SEC-11.
