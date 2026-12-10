@@ -42,43 +42,43 @@
   data-item-id={line.item_id}
   data-issue={issue ?? undefined}
 >
-  <div class="line__txt">
-    <div class="line__name">{name}</div>
-    {#if opts}<div class="line__opts">{opts}</div>{/if}
-    {#if line.note}<div class="line__note">“{line.note}”</div>{/if}
-    {#if issue}
-      <p class="line__issue" data-testid="line-issue">
-        <Icon name="alert" size={18} />{t(`cart.issue.${issue}`)}
-      </p>
-    {/if}
+  <div class="line__top">
+    <div class="line__txt">
+      <div class="line__name">{name}</div>
+      {#if opts}<div class="line__opts">{opts}</div>{/if}
+      {#if line.note}<div class="line__opts line__note">“{line.note}”</div>{/if}
+      {#if issue}
+        <p class="line__issue" data-testid="line-issue">
+          <Icon name="alert" size={18} />{t(`cart.issue.${issue}`)}
+        </p>
+      {/if}
+    </div>
+    <div class="line__tot">{unitSen === null ? '—' : formatSen(unitSen * line.qty)}</div>
   </div>
-  <div class="line__tot">{unitSen === null ? '—' : formatSen(unitSen * line.qty)}</div>
 
   <div class="line__ctl">
     {#if issue}
-      <button type="button" class="btn" onclick={onremove} data-testid="line-remove"
+      <button type="button" class="pbtn pbtn--ghost rm" onclick={onremove} data-testid="line-remove"
         >{t('cart.removeItem', { name })}</button
       >
       {#if issue === 'invalid' && canEdit}
-        <button type="button" class="linkbtn" onclick={onedit}>{t('cart.edit')}</button>
+        <button type="button" class="tlink" onclick={onedit}>{t('cart.edit')}</button>
       {/if}
     {:else}
-      <span class="line__unit">
-        {#if unitSen !== null}{t('cart.each', { price: formatSen(unitSen) })}{/if}
-        {#if canEdit}
-          <button
-            type="button"
-            class="linkbtn"
-            aria-label={t('cart.editItem', { name })}
-            onclick={onedit}
-            data-testid="line-edit"><Icon name="edit" size={16} />{t('cart.edit')}</button
-          >
-        {/if}
-      </span>
+      {#if canEdit}
+        <button
+          type="button"
+          class="tlink"
+          aria-label={t('cart.editItem', { name })}
+          onclick={onedit}
+          data-testid="line-edit">{t('cart.edit')}</button
+        >
+      {:else}<span></span>{/if}
       <Stepper
         value={line.qty}
         min={0}
         max={LIMITS.maxQty}
+        size="sm"
         label={t('cart.qtyOf', { name })}
         lessLabel={line.qty === 1 ? t('cart.removeItem', { name }) : t('cart.less', { name })}
         moreLabel={t('cart.more', { name })}
@@ -91,28 +91,29 @@
 
 <style>
   .line {
-    display: grid;
-    grid-template-columns: 1fr auto;
-    gap: 10px 12px;
-    padding: 16px;
+    padding: 16px 0 10px;
     border-bottom: 1px solid var(--line);
-  }
-  .line:last-child {
-    border-bottom: 0;
   }
   .line.has-issue,
   .line.flagged {
     box-shadow: inset 3px 0 0 var(--accent);
+    padding-left: 14px;
+  }
+  .line__top {
+    display: flex;
+    gap: 14px;
   }
   .line__txt {
+    flex: 1;
     min-width: 0;
   }
   .line__name {
+    font-size: 16px;
     font-weight: 500;
   }
-  .line__opts,
-  .line__note {
-    font-size: 15px;
+  .line__opts {
+    margin-top: 3px;
+    font-size: 13px;
     color: var(--ink2);
   }
   .line__note {
@@ -124,36 +125,33 @@
     gap: 6px;
     align-items: flex-start;
     margin-top: 6px;
-    font-size: 15px;
-    font-weight: 500;
+    font-size: 14px;
+    font-weight: 600;
     color: var(--accent);
   }
   .has-issue .line__name,
   .has-issue .line__tot {
     text-decoration: line-through;
-    text-decoration-color: var(--muted);
+    text-decoration-color: var(--ink2);
   }
   .line__tot {
-    text-align: right;
-    font-weight: 500;
+    flex: none;
+    font-size: 15px;
   }
   .line__ctl {
-    grid-column: 1 / -1;
     display: flex;
     align-items: center;
     justify-content: space-between;
     flex-wrap: wrap;
     gap: 8px;
+    margin-top: 4px;
   }
-  .line__unit {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 2px 12px;
+  .tlink {
+    font-size: 13px;
+  }
+  .rm {
+    min-height: 44px;
+    padding: 0 18px;
     font-size: 14px;
-    color: var(--ink2);
-  }
-  .line__unit .linkbtn {
-    font-size: 15px;
   }
 </style>

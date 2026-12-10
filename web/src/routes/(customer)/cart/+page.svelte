@@ -9,12 +9,19 @@
   import { cart } from '#lib/customer/cart.svelte.ts';
   import { describeCheckoutError, type CheckoutProblem } from '#lib/customer/errors.ts';
   import { live } from '#lib/customer/live.svelte.ts';
-  import { cartTotal, reconcileCart, unitPrice } from '#lib/customer/menu.ts';
+  import {
+    cartTotal,
+    defaultOptions,
+    needsOptions,
+    reconcileCart,
+    unitPrice
+  } from '#lib/customer/menu.ts';
   import { menuStore } from '#lib/customer/menu.svelte.ts';
   import { checkoutSignature, reusableOrder } from '#lib/customer/persist.ts';
   import { recentOrders } from '#lib/customer/recent.svelte.ts';
   import { onResume } from '#lib/customer/resume.ts';
   import { blocked, settle } from '#lib/customer/tapguard.ts';
+  import type { MenuItem } from '#lib/customer/types.ts';
   import type { CartLine } from '#lib/cart/cart.ts';
   import { t, tn } from '#lib/i18n/index.svelte.ts';
   import { charLength, cleanText, formatSen, LIMITS } from '#lib/shared.ts';
@@ -49,6 +56,24 @@
   );
   const editLine = $derived(editIndex === null ? null : (cart.lines[editIndex] ?? null));
   const editItem = $derived(editLine ? (menuStore.byId.get(editLine.item_id) ?? null) : null);
+  // "Quick picks" on the empty order: items that need no choices, favourites first.
+  const PICKS = ['kopipeng', 'croissant', 'tehtarik', 'curry'];
+  const quickPicks = $derived.by(() => {
+    const ok = (i: MenuItem | undefined): i is MenuItem => !!i && !i.sold_out && !needsOptions(i);
+    const fav = PICKS.map((id) => menuStore.byId.get(id)).filter(ok);
+    const rest = (menu?.items ?? []).filter((i) => ok(i) && !fav.includes(i));
+    return [...fav, ...rest].slice(0, 2);
+  });
+
+  function pick(item: MenuItem) {
+    if (blocked()) return;
+    const r = cart.add({ item_id: item.id, qty: 1, options: defaultOptions(item), note: null });
+    if (!r.ok) return;
+    const msg = t('menu.added', { n: 1, name: item.name });
+    live.showToast(msg);
+    live.announce(msg);
+  }
+
   const itemName = (id: string) => menuStore.byId.get(id)?.name ?? t('checkout.thisItem');
 
   // Clear a stale server complaint once the cart no longer has that problem.
@@ -226,20 +251,71 @@
 
 <svelte:head><title>{t('cart.title')}</title></svelte:head>
 
-<main class="cust">
-  <TopBar title={t('cart.title')} backHref={resolve('/(customer)')} backLabel={t('cart.menu')} />
+<main class="cust" class:has-pay={cart.lines.length > 0}>
+  <TopBar
+    backHref={resolve('/(customer)')}
+    backLabel={t('menu.backToMenu')}
+    aside={t('app.takeaway')}
+  />
+  <h1 class="head title">{t('cart.title')}</h1>
 
   {#if cart.lines.length === 0}
     <div class="empty" data-testid="cart-empty">
-      <span class="empty__ic"><Icon name="bag" size={28} /></span>
-      <h2>{t('cart.empty')}</h2>
+      <div class="empty__art" aria-hidden="true">
+        <span class="empty__shadow"></span>
+        <svg
+          class="float"
+          width="96"
+          height="96"
+          viewBox="0 0 48 48"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.1"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          ><path d="M14 13h20l-3 27H17z" /><path d="M12.5 13h23" /><path d="M15 9h18" /></svg
+        >
+        <svg
+          class="float float--2"
+          width="84"
+          height="84"
+          viewBox="0 0 48 48"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          ><path d="M6 30c2-8 9-13 18-13s16 5 18 13c-6 3-12 4-18 4S12 33 6 30z" /><path
+            d="M17 19l3 13"
+          /><path d="M24 17v16" /><path d="M31 19l-3 13" /></svg
+        >
+      </div>
+      <h2 class="head">{t('cart.emptyTitle')}</h2>
       <p>{t('cart.emptySub')}</p>
-      <a class="btn btn--dark" href={resolve('/(customer)')}>{t('cart.browse')}</a>
+      <a class="pbtn pbtn--dark" href={resolve('/(customer)')}>{t('cart.browse')}</a>
     </div>
+    {#if quickPicks.length}
+      <section class="block picks" aria-labelledby="picks-h">
+        <h2 class="eyebrow" id="picks-h">{t('cart.quickPicks')}</h2>
+        <ul>
+          {#each quickPicks as p (p.id)}
+            <li class="pick">
+              <span class="pick__t"><b>{p.name}</b><span>{formatSen(p.price_sen)}</span></span>
+              <button
+                type="button"
+                class="cbtn cbtn--line"
+                aria-label={t('menu.add', { name: p.name })}
+                onclick={() => pick(p)}><Icon name="plus" size={16} stroke={1.8} /></button
+              >
+            </li>
+          {/each}
+        </ul>
+      </section>
+    {/if}
   {:else}
     {#if paused}
       <div class="block">
-        <Banner icon="pause" title={t('menu.pausedTitle')} testid="paused-banner">
+        <Banner icon="clock" tone="info" title={t('menu.pausedTitle')} testid="paused-banner">
           {t('menu.paused')}
         </Banner>
       </div>
@@ -252,7 +328,7 @@
           {#if problemItem && cart.lines.some((l) => l.item_id === problemItem)}
             <button
               type="button"
-              class="btn rm"
+              class="pbtn pbtn--ghost rm"
               onclick={() => {
                 if (blocked()) return;
                 settle();
@@ -273,9 +349,9 @@
       </div>
     {/if}
 
-    <section class="block" aria-labelledby="items-h">
-      <h2 class="label" id="items-h">{t('cart.yourItems')}</h2>
-      <ul class="lines">
+    <section class="block lines-block" aria-labelledby="items-h">
+      <h2 class="sr-only" id="items-h">{t('cart.yourItems')}</h2>
+      <ul>
         {#each cart.lines as line, i (i + '|' + line.item_id)}
           {@const item = menuStore.byId.get(line.item_id)}
           <CartLineRow
@@ -291,16 +367,18 @@
           />
         {/each}
       </ul>
-      <a class="linkbtn more" href={resolve('/(customer)')}
-        ><Icon name="plus" size={18} />{t('cart.addMore')}</a
+      <a class="tlink more" href={resolve('/(customer)')}
+        ><Icon name="plus" size={14} stroke={2} />{t('cart.addMore')}</a
       >
     </section>
 
     <section class="block" aria-labelledby="pickup-h">
-      <h2 class="label" id="pickup-h">{t('cart.pickup')}</h2>
-      <label class="field">
-        <span class="field__l">
-          <span>{t('cart.pickupName')}</span><span class="req">{t('cart.required')}</span>
+      <h2 class="sr-only" id="pickup-h">{t('cart.pickup')}</h2>
+      <label class="fld">
+        <span class="fld__l">
+          <span class="eyebrow">{t('cart.pickupName')}</span><span class="req"
+            >{t('cart.required')}</span
+          >
         </span>
         <input
           bind:this={nameInput}
@@ -325,9 +403,9 @@
         </p>{/if}
       <p class="hint" id="name-hint">{t('cart.nameHint')}</p>
 
-      <label class="field">
-        <span class="field__l">
-          <span>{t('cart.baristaNote')}</span>
+      <label class="fld fld--note">
+        <span class="fld__l">
+          <span class="eyebrow">{t('cart.baristaNote')}</span>
           <span class="req" aria-hidden="true">{charLength(cart.note)}/{LIMITS.maxNote}</span>
         </span>
         <textarea
@@ -343,29 +421,28 @@
 
     <section class="block">
       <PaymentMethods bind:value={cart.method} />
-    </section>
-
-    <section class="block">
-      <div class="totals">
-        <span>{t('cart.total')}</span>
-        <span aria-live="polite" data-testid="cart-total">{formatSen(total)}</span>
-      </div>
-      <p class="note">{t('cart.priceNote')}</p>
+      <p class="hint">{t('cart.priceNote')}</p>
     </section>
   {/if}
 </main>
 
 {#if cart.lines.length > 0}
-  <div class="bottombar">
+  <div class="bottombar paybar">
+    <div class="totals">
+      <span>{t('cart.total')}</span>
+      <span class="head totals__n" aria-live="polite" data-testid="cart-total"
+        >{formatSen(total)}</span
+      >
+    </div>
     <button
       type="button"
-      class="btn btn--primary btn--block btn--lg"
+      class="pbtn pbtn--dark pbtn--lg pbtn--block"
       disabled={!canPay}
       aria-disabled={!canPay}
       onclick={pay}
       data-testid="pay"
     >
-      <Icon name="lock" size={18} />
+      <Icon name="lock" size={16} stroke={2} />
       {submitting ? t('cart.paying') : t('cart.pay', { price: formatSen(total) })}
     </button>
   </div>
@@ -383,22 +460,34 @@
 {/if}
 
 <style>
+  .cust.has-pay {
+    padding-bottom: calc(170px + var(--safe-b));
+  }
+  .title {
+    margin: 18px var(--gutter) 0;
+    font-size: 32px;
+    line-height: 1.25;
+  }
   .block {
-    padding: 24px 20px 0;
+    padding: 22px var(--gutter) 0;
   }
   .block:focus {
     outline: none;
   }
-  .lines {
-    margin-top: 12px;
-    background: var(--surface);
-    border: 1px solid var(--line);
-    border-radius: var(--r);
+  .lines-block {
+    padding-top: 10px;
   }
   .more {
-    margin-top: 8px;
+    min-height: 48px;
+    font-weight: 500;
   }
-  .field__l {
+  .fld {
+    display: block;
+  }
+  .fld--note {
+    margin-top: 22px;
+  }
+  .fld__l {
     display: flex;
     justify-content: space-between;
     align-items: baseline;
@@ -408,10 +497,37 @@
     font-size: 13px;
     color: var(--ink2);
   }
-  .field textarea {
+  .fld input,
+  .fld textarea {
+    display: block;
+    width: 100%;
+    margin-top: 10px;
+    border: 1px solid var(--control-2);
+    border-radius: 16px;
+    background: var(--surface);
+    font-size: 17px;
+  }
+  .fld input {
+    height: 54px;
+    padding: 0 18px;
+  }
+  .fld textarea {
+    min-height: 54px;
+    padding: 14px 18px;
+    font-size: 16px;
     resize: vertical;
   }
-  .field input[aria-invalid='true'] {
+  .fld input::placeholder,
+  .fld textarea::placeholder {
+    color: var(--ink2);
+    opacity: 1;
+  }
+  .fld input:focus,
+  .fld textarea:focus {
+    outline: none;
+    border-color: var(--ink);
+  }
+  .fld input[aria-invalid='true'] {
     border-color: var(--accent);
     box-shadow: inset 0 0 0 1px var(--accent);
   }
@@ -420,49 +536,116 @@
     font-size: 15px;
   }
   .hint {
-    margin-top: 6px;
+    margin-top: 8px;
     font-size: 14px;
     color: var(--ink2);
-  }
-  .totals {
-    display: flex;
-    justify-content: space-between;
-    padding: 12px 0;
-    border-top: 1px solid var(--line);
-    font-size: 18px;
-    font-weight: 500;
   }
   .rm {
     margin-top: 10px;
     min-height: 44px;
+    font-size: 14px;
+  }
+  .paybar {
+    padding-top: 18px;
+    background: var(--bg);
+  }
+  .totals {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    padding-bottom: 14px;
+    font-size: 15px;
+    color: var(--ink2);
+  }
+  .totals__n {
+    font-size: 26px;
+    color: var(--ink);
   }
   .empty {
-    padding: 72px 32px;
+    padding: 0 32px;
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 12px;
     text-align: center;
   }
+  .empty__art {
+    position: relative;
+    width: 200px;
+    height: 150px;
+    margin-top: 44px;
+    color: var(--stroke);
+  }
+  .empty__shadow {
+    position: absolute;
+    left: 20px;
+    right: 20px;
+    bottom: 6px;
+    height: 14px;
+    border-radius: 50%;
+    background: var(--line);
+  }
+  .float {
+    position: absolute;
+    left: 22px;
+    bottom: 16px;
+    animation: float 4.2s ease-in-out infinite;
+  }
+  .float--2 {
+    left: auto;
+    right: 18px;
+    bottom: 14px;
+    animation-delay: 1.2s;
+  }
+  @keyframes float {
+    0%,
+    100% {
+      transform: translateY(0);
+    }
+    50% {
+      transform: translateY(-5px);
+    }
+  }
   .empty h2 {
-    font-size: 18px;
-    font-weight: 500;
+    margin-top: 30px;
+    font-size: 22px;
   }
   .empty p {
+    max-width: 280px;
+    margin-top: 10px;
+    font-size: 15px;
+    line-height: 1.6;
     color: var(--ink2);
   }
-  .empty .btn {
-    margin-top: 12px;
-    min-width: 200px;
+  .empty .pbtn {
+    margin-top: 28px;
+    min-width: 220px;
   }
-  .empty__ic {
-    width: 64px;
-    height: 64px;
-    margin-bottom: 8px;
-    display: grid;
-    place-items: center;
-    border-radius: 50%;
-    background: var(--beige);
-    color: var(--kraft);
+  .picks {
+    padding-top: 48px;
+  }
+  .pick {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 14px 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .pick:last-child {
+    border-bottom: 0;
+  }
+  .pick__t {
+    flex: 1;
+    min-width: 0;
+  }
+  .pick__t b {
+    display: block;
+    font-size: 16px;
+    font-weight: 500;
+  }
+  .pick__t span {
+    display: block;
+    margin-top: 3px;
+    font-size: 13px;
+    color: var(--ink2);
   }
 </style>
