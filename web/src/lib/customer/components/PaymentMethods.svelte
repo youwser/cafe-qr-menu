@@ -1,5 +1,7 @@
 <script lang="ts">
-  // "Pay with": one soft card, a hairline between the two methods, native radios.
+  // "Pay with": a compact two-way switch that sits in the pay bar, directly above the Pay
+  // button, so "Pay RM x with Touch 'n Go" always has its choice in view (Q4). Native
+  // radios (arrow keys, screen readers); the visible pill shows the choice.
   import { t } from '#lib/i18n/index.svelte.ts';
   import type { OnlinePaymentMethod } from '#lib/shared.ts';
 
@@ -8,16 +10,13 @@
   const METHODS: OnlinePaymentMethod[] = ['tng', 'fpx'];
 </script>
 
-<fieldset class="fs">
-  <legend class="eyebrow">{t('cart.payment')}</legend>
-  <div class="card">
+<fieldset class="fs" data-testid="pay-method">
+  <legend class="sr-only">{t('cart.payment')}</legend>
+  <div class="seg">
     {#each METHODS as m (m)}
-      <label class="pay">
-        <span class="pay__t">
-          <b>{t(`cart.${m}`)}</b>
-          <small>{t(`cart.${m}Sub`)}</small>
-        </span>
+      <label class="opt">
         <input type="radio" name="method" value={m} bind:group={value} data-testid={`pay-${m}`} />
+        <span>{t(`cart.${m}`)}</span>
       </label>
     {/each}
   </div>
@@ -28,44 +27,54 @@
     border: 0;
     min-width: 0;
   }
-  legend {
-    padding-bottom: 10px;
-  }
-  .card {
-    border-radius: var(--radius);
-    background: var(--surface);
-    box-shadow: var(--shadow-soft);
-  }
-  .pay {
+  .seg {
     display: flex;
-    align-items: center;
-    gap: 14px;
-    min-height: 64px;
-    padding: 8px 18px;
+    padding: 4px;
+    border-radius: var(--pill);
+    background: var(--oat);
+  }
+  .opt {
+    position: relative;
+    flex: 1;
+    min-width: 0;
+  }
+  .opt input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    opacity: 0;
     cursor: pointer;
   }
-  .pay + .pay {
-    border-top: 1px solid var(--line-soft);
-  }
-  .pay__t {
-    flex: 1;
-    line-height: 1.4;
-  }
-  b {
-    display: block;
-    font-size: 15px;
-    font-weight: 500;
-  }
-  small {
-    display: block;
-    font-size: 13px;
+  .opt span {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    padding: 2px 8px;
+    border-radius: var(--pill);
+    font-size: 14px;
+    line-height: 1.25;
+    text-align: center;
     color: var(--ink2);
+    transition:
+      background-color 0.15s,
+      box-shadow 0.15s;
   }
-  input {
-    flex: none;
-    width: 22px;
-    height: 22px;
-    margin: 0;
-    accent-color: var(--ink);
+  .opt input:checked + span {
+    background: var(--surface);
+    box-shadow: 0 2px 8px rgba(58, 46, 38, 0.12);
+    font-weight: 600;
+    color: var(--ink);
+  }
+  .opt input:focus-visible + span {
+    outline: 2px solid var(--ink);
+    outline-offset: 1px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .opt span {
+      transition: none;
+    }
   }
 </style>

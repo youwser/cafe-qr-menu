@@ -1,6 +1,6 @@
 <script lang="ts">
-  // Item options page: served (hot/iced) and size side by side, sweetness, extras in a
-  // row that expands, a note, and quantity + "Add · RM x" in the bottom bar, with a live
+  // Item options page: served (hot/iced) and size side by side, sweetness, extras as
+  // chips you can see without scrolling (Q3: all of it fits a 390×844 phone), a note, and quantity + "Add · RM x" in the bottom bar, with a live
   // price from the shared pricing mirror. Used to add from the menu and to edit a cart
   // line.
   import type { CartLine } from '#lib/cart/cart.ts';
@@ -19,6 +19,7 @@
   import { defaultOptions, optionChoices, unitPrice } from '../menu.ts';
   import Icon from './Icon.svelte';
   import ItemPic from './ItemPic.svelte';
+  import { HAS_STEAM, iconName } from '../icons.ts';
   import Sheet from './Sheet.svelte';
   import { charLimitUnits, clampInput } from '#lib/customer/textlimit.ts';
   import Stepper from './Stepper.svelte';
@@ -74,21 +75,6 @@
   });
 
   const unit = $derived(line ? unitPrice(catalog, line) : null);
-  let extrasOpen = $state(false);
-  $effect.pre(() => {
-    if (item) extrasOpen = false;
-  });
-  const extrasSummary = $derived(
-    choices
-      ? choices.extras
-          .filter((c) => extras.includes(c.value))
-          .map(
-            (c) =>
-              `${tOr(`opt.${c.value}`, c.value)} ${t('opt.surcharge', { price: formatSen(c.price_sen) })}`
-          )
-          .join(', ')
-      : ''
-  );
   const noteLen = $derived(charLength(note));
 
   const sugarLabel = (s: Sugar) =>
@@ -99,7 +85,13 @@
   }
 </script>
 
-<Sheet open={item !== null} {onclose} labelledby="item-sheet-title" testid="item-sheet">
+<Sheet
+  open={item !== null}
+  {onclose}
+  labelledby="item-sheet-title"
+  testid="item-sheet"
+  heroHeight={item?.image_url ? 230 : 190}
+>
   {#snippet hero()}
     {#if item}
       <button
@@ -109,7 +101,7 @@
         aria-label={t('app.close')}
         onclick={onclose}><Icon name="close" size={16} stroke={1.8} /></button
       >
-      {#if !item.image_url && item.has_temp && !item.iced_only && item.icon !== 'cup'}
+      {#if !item.image_url && item.has_temp && !item.iced_only && !HAS_STEAM.has(iconName(item.icon))}
         <svg
           class="steam hero__steam"
           width="96"
@@ -193,32 +185,19 @@
     {/if}
 
     {#if choices.extras.length}
-      <button
-        type="button"
-        class="row extras"
-        aria-expanded={extrasOpen}
-        aria-controls="item-extras"
-        onclick={() => (extrasOpen = !extrasOpen)}
-      >
-        <span>{t('opt.extras')}</span>
-        <span class="row__val"
-          >{extrasSummary || t('opt.extrasNone')}<span class="chev"
-            ><Icon name="next" size={14} stroke={2} /></span
-          ></span
-        >
-      </button>
-      <fieldset class="fs extralist" id="item-extras" hidden={!extrasOpen}>
-        <legend class="sr-only">{t('opt.extras')}</legend>
-        {#each choices.extras as c (c.value)}
-          <label class="check">
-            <span class="check__t"
-              >{tOr(`opt.${c.value}`, c.value)}<small
-                >{t('opt.surcharge', { price: formatSen(c.price_sen) })}</small
-              ></span
-            >
-            <input type="checkbox" value={c.value} bind:group={extras} />
-          </label>
-        {/each}
+      <fieldset class="fs extras">
+        <legend class="eyebrow">{t('opt.extras')}</legend>
+        <div class="chips">
+          {#each choices.extras as c (c.value)}
+            <label class="chip">
+              <input type="checkbox" value={c.value} bind:group={extras} />
+              <span
+                ><Icon name="check" size={14} stroke={2.2} />{tOr(`opt.${c.value}`, c.value)}
+                <small>{t('opt.surcharge', { price: formatSen(c.price_sen) })}</small></span
+              >
+            </label>
+          {/each}
+        </div>
       </fieldset>
     {/if}
 
@@ -277,12 +256,12 @@
   }
   .hero__steam {
     position: absolute;
-    top: 34px;
+    top: 14px;
   }
   .hero__ic {
-    width: 132px;
-    height: 132px;
-    margin-top: 40px;
+    width: 112px;
+    height: 112px;
+    margin-top: 28px;
     border-radius: var(--radius-lg);
     overflow: hidden;
   }
@@ -323,13 +302,13 @@
   .pair {
     display: grid;
     gap: 14px;
-    margin-top: 32px;
+    margin-top: 26px;
   }
   .pair.is-two {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .sugar {
-    margin-top: 28px;
+    margin-top: 22px;
   }
   .seg {
     display: flex;
@@ -381,63 +360,65 @@
     outline: 2px solid var(--ink);
     outline-offset: 1px;
   }
-  .row {
-    width: 100%;
-    min-height: 56px;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    margin-top: 24px;
-    border-top: 1px solid var(--line-soft);
-    border-bottom: 1px solid var(--line-soft);
-    font-size: 15px;
-    text-align: left;
+  .extras {
+    margin-top: 22px;
   }
-  .row__val {
+  .chips {
     display: flex;
-    align-items: center;
+    flex-wrap: wrap;
     gap: 8px;
-    min-width: 0;
-    font-size: 14px;
-    color: var(--ink2);
-    text-align: right;
   }
-  .chev {
-    flex: none;
-    transition: transform 0.2s;
-  }
-  .extras[aria-expanded='true'] .chev {
-    transform: rotate(90deg);
-  }
-  .extralist {
-    border-bottom: 1px solid var(--line-soft);
-  }
-  .check {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    min-height: 52px;
+  .chip {
+    position: relative;
     cursor: pointer;
   }
-  .check + .check {
-    border-top: 1px solid var(--line-soft);
+  .chip input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    opacity: 0;
+    cursor: pointer;
   }
-  .check__t {
-    font-size: 15px;
-  }
-  .check__t small {
-    margin-left: 8px;
+  .chip span {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 44px;
+    padding: 0 14px 0 12px;
+    border: 1px solid var(--control);
+    border-radius: var(--pill);
+    background: var(--surface);
     font-size: 14px;
+    line-height: 1.25;
+    transition:
+      background-color 0.15s,
+      border-color 0.15s;
+  }
+  /* the tick only shows on a chosen extra (no layout shift: it keeps its space) */
+  .chip span :global(svg) {
+    opacity: 0;
+  }
+  .chip small {
+    font-size: 13px;
     color: var(--ink2);
   }
-  .check input {
-    flex: none;
-    width: 22px;
-    height: 22px;
-    margin: 0;
-    accent-color: var(--ink);
+  .chip input:checked + span {
+    border-color: var(--ink);
+    background: var(--ink);
+    color: var(--surface);
+    font-weight: 600;
+  }
+  .chip input:checked + span :global(svg) {
+    opacity: 1;
+  }
+  .chip input:checked + span small {
+    color: var(--surface);
+  }
+  .chip input:focus-visible + span {
+    outline: 2px solid var(--ink);
+    outline-offset: 2px;
   }
   .note {
     display: block;
@@ -468,7 +449,6 @@
     opacity: 1;
   }
   .note input:focus {
-    outline: none;
     border-color: var(--ink);
   }
   .grow {
@@ -479,7 +459,7 @@
   }
   @media (prefers-reduced-motion: reduce) {
     .seg__opt span,
-    .chev {
+    .chip span {
       transition: none;
     }
   }

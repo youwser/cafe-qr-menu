@@ -18,7 +18,8 @@
     hero,
     footer,
     testid,
-    returnFocus
+    returnFocus,
+    heroHeight = 250
   }: {
     open: boolean;
     onclose: () => void;
@@ -29,6 +30,8 @@
     testid?: string;
     /** Fallback focus target (selector) when the opener is gone after closing. */
     returnFocus?: string;
+    /** Height of the caramel hero in px. */
+    heroHeight?: number;
   } = $props();
 
   let dialog = $state<HTMLDialogElement>();
@@ -107,7 +110,7 @@
 >
   {#if open}
     <div class="sheet__scroll">
-      {#if hero}<div class="sheet__hero">{@render hero()}</div>{/if}
+      {#if hero}<div class="sheet__hero" style:height="{heroHeight}px">{@render hero()}</div>{/if}
       <div class="sheet__body">{@render children()}</div>
     </div>
     {#if footer}<div class="sheet__foot">{@render footer()}</div>{/if}
@@ -147,7 +150,6 @@
   .sheet__hero {
     position: relative;
     flex: none;
-    height: 250px;
     display: grid;
     place-items: center;
     color: var(--stroke);
