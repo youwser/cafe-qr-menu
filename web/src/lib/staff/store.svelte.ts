@@ -13,7 +13,7 @@ import { t } from '#lib/i18n/index.svelte.ts';
 import { buildCatalog, formatSen, type PricingCatalog } from '#lib/shared.ts';
 import type { OrderStatus } from '#lib/status.ts';
 import { loadStaffApi } from './api.ts';
-import { chime, requestWakeLock, unlockAudio, type WakeState } from './chime.ts';
+import { chime, releaseWakeLock, requestWakeLock, unlockAudio, type WakeState } from './chime.ts';
 import { businessDate, DEFAULT_TZ } from './format.ts';
 import {
   StaffError,
@@ -172,7 +172,9 @@ class StaffStore {
     this.api = api;
     this.session = await api.getSession().catch(() => null);
     this.#authUnsub = api.onAuthChange((s) => {
-      const had = this.session !== null;
+      // Only an OWNER session ending is "your session ended". A non-owner sign-in is
+      // signed out again by signIn() below, which must not add that message.
+      const had = !!this.session?.isOwner;
       this.session = s;
       if (!s && had) this.#ended();
     });
@@ -198,6 +200,11 @@ class StaffStore {
 
   async signOut(): Promise<void> {
     this.stopLive();
+    // Signing out ends the shift: let the iPad sleep again, and the next sign-in starts
+    // a fresh shift (prompt, sound unlock, wake lock).
+    this.shiftStarted = false;
+    this.wake = 'off';
+    void releaseWakeLock();
     const api = this.api;
     this.session = null;
     this.sessionEnded = false;

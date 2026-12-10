@@ -179,6 +179,8 @@ The role is read from the JWT, so sign out and in again after changing it.
 | `npm test` | unit + db + web |
 | `npm run test:e2e` | Playwright smoke tests, then e2e on the demo build: staff app (iPad landscape + portrait) and customer app (iPhone 13 + 360×640 Android) |
 | `npm run build:demo` | Demo build (in-memory data, labelled DEMO) to `web/build-demo` |
+| `npm run test:owner` | Owner iPad flows S1–S12, edge cases E7/E8/E17 and security headers (`web/tests/owner`; demo build + production build with mocked Supabase, ports 4450/4451) |
+| `npm run test:a11y` | axe-core scan of every customer and staff screen + keyboard-only order (`web/tests/a11y`) |
 
 DB tests connect with `TEST_PG_ADMIN_URL`
 (default `postgres://postgres:postgres@localhost:5432/postgres`) and recreate the
@@ -217,7 +219,10 @@ run the same device emulation on Chromium:
 - Build command: `npm ci && npm run build`. Output directory: `web/build`.
 - Environment variables: `NODE_VERSION=22`, `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`.
 - No `404.html` is emitted, so Pages serves `index.html` for every path (SPA mode);
-  `web/static/_headers` sets security and cache headers.
+  `web/static/_headers` sets security and cache headers, and the build adds a
+  Content-Security-Policy to `build/_headers` (`web/scripts/csp.mjs`: inline bootstrap
+  script by hash, `connect-src` = `VITE_SUPABASE_URL`). Extend it when a payment gateway
+  needs `form-action` / `connect-src`.
 - Point the truck's QR code at the Pages URL (or custom domain) and set `SITE_URL` to match.
 
 **Free-tier caveats:** Supabase pauses free projects after a period of inactivity;

@@ -24,7 +24,9 @@
     "build:demo": "npm run build:demo -w web",
     "dev:demo": "npm run dev:demo -w web",
     "test:ux": "npm run test:ux -w web",
-    "test:flows": "npm run test:flows -w web"
+    "test:flows": "npm run test:flows -w web",
+    "test:owner": "npm run test:owner -w web",
+    "test:a11y": "npm run test:a11y -w web"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
