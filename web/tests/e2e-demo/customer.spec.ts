@@ -129,7 +129,7 @@ test('happy path: search, options, cart, TNG success, live status from the staff
   await expect(page.getByTestId('cart-bar')).toHaveText(/View order \(3\) · RM 42\.00/);
   await expect(page.getByTestId('cart-bar')).toHaveAttribute(
     'aria-label',
-    'View order: 3 items, RM 42.00'
+    'View order (3) · RM 42.00, 3 items'
   );
   await expect(page.getByTestId('cart-bar-total')).toHaveText('RM 42.00');
   await expect(page.getByTestId('cart-bar')).toHaveCSS('background-color', RED);

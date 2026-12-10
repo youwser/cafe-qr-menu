@@ -51,8 +51,10 @@
       class:is-paused={paused}
       href={resolve('/(customer)/cart')}
       aria-label={t('menu.viewOrderLabel', {
+        n: count,
         items: tn('cart.items', count),
-        total: formatSen(totalSen)
+        total: formatSen(totalSen),
+        paused: paused ? ` ${t('menu.pausedPill')}` : ''
       })}
       data-testid="cart-bar"
     >

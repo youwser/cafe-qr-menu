@@ -169,13 +169,13 @@
             class:is-out={item.sold_out}
             class:is-picking={picking?.id === item.id}
             disabled={item.sold_out}
-            aria-label={item.sold_out
-              ? `${item.name}: ${t('menu.soldOut')}`
-              : t('cash.addItem', { name: item.name })}
             data-testid="cash-item"
             data-item-id={item.id}
             onclick={() => tap(item)}
           >
+            <!-- Name = what the tile shows (WCAG 2.5.3, voice control: "tap Latte"),
+                 with "Add" for screen readers. -->
+            {#if !item.sold_out}<span class="sr-only">{t('cash.addPrefix')}</span>{/if}
             <span class="tile__name">{item.name}</span>
             {#if item.sold_out}<span class="soldtag">{t('menu.soldOut')}</span>
             {:else}<span class="tile__price">{formatSen(item.price_sen)}</span>{/if}

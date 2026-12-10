@@ -21,7 +21,8 @@ export const en = {
   'menu.paused': 'Online ordering is paused right now. Please order at the truck.',
   'menu.footer': 'Tap an item to choose hot or iced, size, sugar and extras.',
   'menu.viewOrder': 'View order',
-  'menu.viewOrderLabel': 'View order: {items}, {total}',
+  // Starts with exactly what the bar shows (WCAG 2.5.3 label in name), then the count in words.
+  'menu.viewOrderLabel': 'View order ({n}) · {total}{paused}, {items}',
   'menu.clearSearch': 'Clear search',
   'menu.noResults': 'Nothing matches “{q}”',
   'menu.noResultsSub': 'Try another word, e.g. latte, teh, croissant.',
@@ -417,7 +418,7 @@ export const en = {
   'cash.remove': 'Remove {name}',
   'cash.less': 'One less {name}',
   'cash.more': 'One more {name}',
-  'cash.addItem': 'Add {name}',
+  'cash.addPrefix': 'Add',
   'cash.addWithOptions': 'Add to ticket · {price}',
   'cash.close': 'Close',
   'cash.back': 'Back to orders',
