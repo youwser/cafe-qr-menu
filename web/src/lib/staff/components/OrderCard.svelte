@@ -312,10 +312,20 @@
     color: var(--accent);
     font-weight: 600;
   }
-  .omore {
+  /* the More button sits in the card's top-right corner, clear of the number, NEW and
+     the waiting time (which wrap below it on a narrow card) */
+  .ocard {
     position: relative;
-    flex: none;
-    margin: -8px -12px -8px -4px;
+  }
+  .ocard__top {
+    flex-wrap: wrap;
+    padding-right: 40px;
+    row-gap: 6px;
+  }
+  .omore {
+    position: absolute;
+    top: 14px;
+    right: 10px;
   }
   .omore__btn {
     width: 48px;

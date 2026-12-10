@@ -192,7 +192,13 @@
             <label class="chip">
               <input type="checkbox" value={c.value} bind:group={extras} />
               <span
-                ><Icon name="check" size={14} stroke={2.2} />{tOr(`opt.${c.value}`, c.value)}
+                ><span class="chip__ic"
+                  >{#if extras.includes(c.value)}<Icon
+                      name="check"
+                      size={14}
+                      stroke={2.2}
+                    />{:else}<Icon name="plus" size={14} stroke={2} />{/if}</span
+                >{tOr(`opt.${c.value}`, c.value)}
                 <small>{t('opt.surcharge', { price: formatSen(c.price_sen) })}</small></span
               >
             </label>
@@ -381,12 +387,12 @@
     opacity: 0;
     cursor: pointer;
   }
-  .chip span {
+  .chip > span {
     display: inline-flex;
     align-items: center;
     gap: 6px;
     min-height: 44px;
-    padding: 0 14px 0 12px;
+    padding: 0 14px 0 11px;
     border: 1px solid var(--control);
     border-radius: var(--pill);
     background: var(--surface);
@@ -396,9 +402,9 @@
       background-color 0.15s,
       border-color 0.15s;
   }
-  /* the tick only shows on a chosen extra (no layout shift: it keeps its space) */
-  .chip span :global(svg) {
-    opacity: 0;
+  /* "+" to add, a tick once chosen (same 14 px slot: nothing moves) */
+  .chip__ic {
+    display: inline-grid;
   }
   .chip small {
     font-size: 13px;
@@ -409,9 +415,6 @@
     background: var(--ink);
     color: var(--surface);
     font-weight: 600;
-  }
-  .chip input:checked + span :global(svg) {
-    opacity: 1;
   }
   .chip input:checked + span small {
     color: var(--surface);
@@ -459,7 +462,7 @@
   }
   @media (prefers-reduced-motion: reduce) {
     .seg__opt span,
-    .chip span {
+    .chip > span {
       transition: none;
     }
   }

@@ -227,17 +227,18 @@
     gap: 8px;
     list-style: none;
   }
+  .tomake__list {
+    row-gap: 6px;
+  }
   .tomake__list li {
     display: inline-flex;
     align-items: baseline;
-    gap: 6px;
-    min-height: 36px;
-    padding: 6px 14px;
+    gap: 5px;
+    padding: 3px 12px;
     border-radius: var(--pill);
-    background: var(--surface);
-    box-shadow: var(--shadow-soft);
-    font-size: 16px;
-    line-height: 1.5;
+    background: var(--oat);
+    font-size: 15px;
+    line-height: 1.45;
   }
   .tomake__list b {
     font-weight: 700;
