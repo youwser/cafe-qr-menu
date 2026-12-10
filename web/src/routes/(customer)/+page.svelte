@@ -345,7 +345,10 @@
   {/if}
 </main>
 
-<CartBar count={cart.count} totalSen={total} paused={!!menu && menuStore.paused} />
+<!-- no menu to price the order with: the offline screen's "Order saved" card stands in -->
+{#if !menuStore.failed}
+  <CartBar count={cart.count} totalSen={total} paused={!!menu && menuStore.paused} />
+{/if}
 
 {#if menuStore.catalog && menu}
   <ItemSheet
