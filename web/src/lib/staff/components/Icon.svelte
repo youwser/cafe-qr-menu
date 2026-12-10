@@ -5,6 +5,7 @@
     plus: [['path', { d: 'M12 5v14M5 12h14' }]],
     minus: [['path', { d: 'M5 12h14' }]],
     close: [['path', { d: 'M6 6l12 12M18 6L6 18' }]],
+    more: [['path', { d: 'M6 12h.01M12 12h.01M18 12h.01' }]],
     next: [['path', { d: 'M9 5l7 7-7 7' }]],
     check: [['path', { d: 'M5 12.5l4.5 4.5L19 7' }]],
     list: [['path', { d: 'M8 6h12M8 12h12M8 18h12M4 6v.01M4 12v.01M4 18v.01' }]],

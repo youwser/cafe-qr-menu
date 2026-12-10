@@ -46,6 +46,7 @@ test('review screenshots', async ({ page }, info) => {
   await page.getByTestId('reconnecting').waitFor({ state: 'detached' });
 
   await page.getByTestId('tab-new').click();
+  await page.locator('[data-order-no="A012"]').getByTestId('card-more').click(); // Q14
   await page
     .locator('[data-order-no="A012"]')
     .getByRole('button', { name: 'Cancel order' })

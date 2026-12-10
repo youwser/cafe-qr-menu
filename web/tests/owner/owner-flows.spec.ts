@@ -289,6 +289,7 @@ test('S7 cancel a paid order → confirm → Cancelled in Done; the customer see
   await expect(customer.getByTestId('status-line')).toContainText('Received');
 
   await page.bringToFront();
+  await card(page, 'A012').getByTestId('card-more').click(); // Cancel lives in More (Q14)
   await card(page, 'A012').getByRole('button', { name: 'Cancel order' }).click();
   const dialog = page.getByRole('dialog', { name: 'Cancel A012?' });
   await expect(dialog.getByTestId('cancel-text')).toContainText('Refund the RM 43.00');
@@ -489,6 +490,7 @@ test('S10 sales match the orders exactly; another date; CSV sums are correct', a
   await expect(page.getByTestId('toast')).toContainText('#A014 created · RM 7.00 · Unpaid');
   await page.getByRole('button', { name: 'Simulate online order' }).click();
   await expect(card(page, 'A015')).toBeVisible();
+  await card(page, 'A012').getByTestId('card-more').click(); // Cancel lives in More (Q14)
   await card(page, 'A012').getByRole('button', { name: 'Cancel order' }).click();
   await page
     .getByRole('dialog', { name: 'Cancel A012?' })

@@ -59,6 +59,27 @@ export function minutesSince(since: string | number | Date, now: number): number
   return Math.max(0, Math.floor((now - new Date(since).getTime()) / 60_000));
 }
 
+/** Waiting time since paid (Q12): amber from AGE_WARN_MIN, red from AGE_LATE_MIN. */
+export const AGE_WARN_MIN = 5;
+export const AGE_LATE_MIN = 10;
+
+export type AgeLevel = 'ok' | 'warn' | 'late';
+
+export function ageLevel(since: string, now: number): AgeLevel {
+  const m = minutesSince(since, now);
+  return m >= AGE_LATE_MIN ? 'late' : m >= AGE_WARN_MIN ? 'warn' : 'ok';
+}
+
+/** "2 min ago" · "6 min · waiting" · "12 min · late": the words carry it, not the colour. */
+export function waitLabel(since: string, now: number): string {
+  const level = ageLevel(since, now);
+  if (level === 'ok') return ageLabel(since, now);
+  const m = minutesSince(since, now);
+  const span =
+    m < 60 ? t('board.min', { n: m }) : t('board.hmin', { h: Math.floor(m / 60), m: m % 60 });
+  return t(level === 'late' ? 'board.late' : 'board.waiting', { span });
+}
+
 export function ageLabel(since: string, now: number): string {
   const m = minutesSince(since, now);
   if (m < 1) return t('board.justNow');

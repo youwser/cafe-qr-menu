@@ -50,6 +50,7 @@ test('A11Y-S3 cash order sheet, option panel, cancel dialog', async ({ page }) =
   await sheet.getByTestId('cash-create').click();
   await expect(sheet).toBeHidden();
   await scan(page, 'board with unpaid cash order');
+  await card(page, 'A012').getByTestId('card-more').click(); // Cancel lives in More (Q14)
   await card(page, 'A012').getByRole('button', { name: 'Cancel order' }).click();
   await expect(page.getByRole('dialog', { name: 'Cancel A012?' })).toBeVisible();
   await scan(page, 'cancel dialog');

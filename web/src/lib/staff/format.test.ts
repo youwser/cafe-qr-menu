@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
+  AGE_LATE_MIN,
+  AGE_WARN_MIN,
   ageLabel,
+  ageLevel,
+  waitLabel,
   businessDate,
   clock12,
   clockTime,
@@ -58,5 +62,23 @@ describe('optionSummary', () => {
       'FPX',
       'Cash'
     ]);
+  });
+});
+
+describe('waiting time on board cards (Q12)', () => {
+  const paid = '2030-01-01T10:00:00Z';
+  const at = (min: number) => Date.parse(paid) + min * 60_000;
+  it('amber from 5 min, red from 10 min (configurable constants)', () => {
+    expect([AGE_WARN_MIN, AGE_LATE_MIN]).toEqual([5, 10]);
+    expect(ageLevel(paid, at(4.9))).toBe('ok');
+    expect(ageLevel(paid, at(5))).toBe('warn');
+    expect(ageLevel(paid, at(9.9))).toBe('warn');
+    expect(ageLevel(paid, at(10))).toBe('late');
+  });
+  it('says it in words, not colour alone', () => {
+    expect(waitLabel(paid, at(2))).toBe('2 min ago');
+    expect(waitLabel(paid, at(6))).toBe('6 min · waiting');
+    expect(waitLabel(paid, at(12))).toBe('12 min · late');
+    expect(waitLabel(paid, at(75))).toBe('1 h 15 min · late');
   });
 });

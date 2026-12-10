@@ -2,7 +2,14 @@
   import { tick, untrack } from 'svelte';
   import { formatSen } from '#lib/shared.ts';
   import { t } from '#lib/i18n/index.svelte.ts';
-  import { ageLabel, clockTime, methodShort, minutesSince, optionSummary } from '../format.ts';
+  import {
+    ageLabel,
+    ageLevel,
+    clockTime,
+    methodShort,
+    optionSummary,
+    waitLabel
+  } from '../format.ts';
   import { staff } from '../store.svelte.ts';
   import type { BoardOrder } from '../types.ts';
   import Icon from './Icon.svelte';
@@ -11,8 +18,17 @@
 
   const open = $derived(['received', 'preparing', 'ready'].includes(order.status));
   const busy = $derived(!!staff.busy[order.id]);
-  const fresh = $derived(order.status === 'received' && minutesSince(order.paid_at, staff.now) < 3);
-  const late = $derived(open && minutesSince(order.paid_at, staff.now) >= 15);
+  // NEW until the owner opens or acts on it (Q15), however long it has waited
+  const fresh = $derived(staff.isNew(order));
+  // waiting time (Q12): only while the order is still to be made (New / Preparing);
+  // a Ready order waits on the customer, not on the owner
+  const making = $derived(order.status === 'received' || order.status === 'preparing');
+  const level = $derived(making ? ageLevel(order.paid_at, staff.now) : 'ok');
+  const age = $derived(
+    making ? waitLabel(order.paid_at, staff.now) : ageLabel(order.paid_at, staff.now)
+  );
+  let menuOpen = $state(false);
+  let moreBtn = $state<HTMLButtonElement | null>(null);
   const icedOnly = (itemId: string | null) =>
     !!staff.menu?.items.find((i) => i.id === itemId)?.iced_only;
   const undo = $derived(staff.undoFor(order));
@@ -53,8 +69,34 @@
   }
   function onCancel(e: MouseEvent) {
     if (!staff.acceptTap(e)) return;
+    menuOpen = false;
     oncancel(order);
   }
+  // Opening the menu is harmless and not a board action: no tap guard here, or the
+  // quick "More → Cancel order" taps (close together) would count as a double tap.
+  // The guard stays on Cancel order and on the confirm dialog.
+  function onMore() {
+    staff.markSeen(order.id);
+    menuOpen = !menuOpen;
+  }
+  // the More menu closes on Escape (focus back on More) and on a tap anywhere else
+  $effect(() => {
+    if (!menuOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      menuOpen = false;
+      moreBtn?.focus();
+    };
+    const onDown = (e: PointerEvent) => {
+      if (!el?.querySelector('.omore')?.contains(e.target as Node)) menuOpen = false;
+    };
+    document.addEventListener('keydown', onKey);
+    document.addEventListener('pointerdown', onDown, true);
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      document.removeEventListener('pointerdown', onDown, true);
+    };
+  });
   function onUndo(e: MouseEvent) {
     if (!staff.acceptTap(e) || !undo) return;
     void keepFocus(() => staff.undo(order, order.status));
@@ -69,8 +111,12 @@
   );
 </script>
 
+<!-- Tapping anywhere on a card "opens" it: the NEW tag clears (Q15). Buttons inside
+     stay the keyboard path; the tap itself needs no keyboard equivalent. -->
+<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
 <article
   bind:this={el}
+  onclick={() => staff.markSeen(order.id)}
   class="ocard"
   class:is-fresh={fresh}
   class:is-arriving={arrive}
@@ -82,7 +128,29 @@
   <div class="ocard__top">
     <h2 class="ono" id="h-{order.id}">{order.order_no}</h2>
     {#if fresh}<span class="newtag">{t('board.newTag')}</span>{/if}
-    <span class="ometa" class:is-late={late}>{ageLabel(order.paid_at, staff.now)}</span>
+    <span class="ometa" data-level={level} data-testid="card-age">{age}</span>
+    {#if open}
+      <div class="omore">
+        <button
+          type="button"
+          class="omore__btn"
+          bind:this={moreBtn}
+          aria-label={t('board.more', { no: order.order_no })}
+          aria-haspopup="true"
+          aria-expanded={menuOpen}
+          aria-controls="more-{order.id}"
+          data-testid="card-more"
+          onclick={onMore}><Icon name="more" size={22} stroke={2} /></button
+        >
+        {#if menuOpen}
+          <div class="omore__menu" id="more-{order.id}">
+            <button type="button" class="omore__item" disabled={busy} onclick={onCancel}
+              ><Icon name="close" size={18} />{t('board.cancel')}</button
+            >
+          </div>
+        {/if}
+      </div>
+    {/if}
   </div>
   <div class="ocard__who">
     <p class="oname">{order.pickup_name}</p>
@@ -134,9 +202,6 @@
       {/if}
     </div>
     <div class="ocancel">
-      <button type="button" class="s-link" disabled={busy} onclick={onCancel}
-        >{t('board.cancel')}</button
-      >
       {#if undo}
         <button
           type="button"
@@ -239,9 +304,57 @@
     color: var(--ink2);
     white-space: nowrap;
   }
-  .ometa.is-late {
+  .ometa[data-level='warn'] {
+    color: var(--amber);
+    font-weight: 600;
+  }
+  .ometa[data-level='late'] {
     color: var(--accent);
     font-weight: 600;
+  }
+  .omore {
+    position: relative;
+    flex: none;
+    margin: -8px -12px -8px -4px;
+  }
+  .omore__btn {
+    width: 48px;
+    height: 48px;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    color: var(--ink2);
+  }
+  .omore__btn[aria-expanded='true'] {
+    background: var(--oat);
+    color: var(--ink);
+  }
+  .omore__menu {
+    position: absolute;
+    z-index: 3;
+    top: calc(100% + 4px);
+    right: 0;
+    min-width: 200px;
+    padding: 6px;
+    border-radius: var(--radius-sm);
+    background: var(--surface);
+    box-shadow: 0 12px 32px rgba(58, 46, 38, 0.18);
+  }
+  .omore__item {
+    width: 100%;
+    min-height: 48px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 0 14px;
+    border-radius: 10px;
+    font-size: 16px;
+    font-weight: 500;
+    color: var(--accent);
+    text-align: left;
+  }
+  .omore__item:active {
+    background: var(--accent-bg);
   }
   .ocard__who {
     margin-top: 10px;

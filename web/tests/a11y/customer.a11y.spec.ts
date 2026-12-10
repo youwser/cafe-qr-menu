@@ -125,6 +125,7 @@ test('A11Y-C5 order status: received, preparing, ready, cancelled, unknown link'
   await paidStatusAgain(page);
   const s2 = await context.newPage();
   await signIn(s2);
+  await card(s2, 'A014').getByTestId('card-more').click(); // Cancel lives in More (Q14)
   await card(s2, 'A014').getByRole('button', { name: 'Cancel order' }).click();
   await s2.getByRole('dialog').getByRole('button', { name: 'Cancel order' }).click();
   await s2.close();

@@ -50,6 +50,20 @@ export const UNDO_WINDOW_MS = 50_000;
 export const TAP_GUARD_MS = 600;
 export const TAP_GUARD_PX = 80;
 const SAFETY_REFRESH_MS = 60_000;
+/** New orders the owner has opened or acted on, on this iPad (Q15). */
+const SEEN_KEY = 'kopi-staff-seen-v1';
+
+function loadSeen(): Record<string, true> {
+  try {
+    const raw = typeof localStorage === 'undefined' ? null : localStorage.getItem(SEEN_KEY);
+    const ids = raw ? (JSON.parse(raw) as unknown) : [];
+    return Array.isArray(ids)
+      ? Object.fromEntries(ids.filter((x) => typeof x === 'string').map((x) => [x, true]))
+      : {};
+  } catch {
+    return {};
+  }
+}
 const CLOCK_MS = 15_000;
 
 export interface RecentAdvance {
@@ -122,6 +136,8 @@ class StaffStore {
   /** Orders advanced from this iPad recently: each card offers its own undo. */
   recent = $state<Record<string, RecentAdvance>>({});
   toast = $state<Toast | null>(null);
+  /** Order ids the owner has seen (opened, advanced, cancelled, created). */
+  seen = $state<Record<string, true>>(loadSeen());
 
   tz = $derived(this.menu?.timezone ?? DEFAULT_TZ);
   today = $derived(businessDate(this.now, this.tz));
@@ -305,6 +321,13 @@ class StaffStore {
       }
       this.#firstLoad = false;
       this.orders = orders;
+      // forget seen ids of orders that left the board (keeps the stored list small)
+      const ids = new Set(orders.map((o) => o.id));
+      const kept = Object.keys(this.seen).filter((id) => ids.has(id));
+      if (kept.length !== Object.keys(this.seen).length) {
+        this.seen = Object.fromEntries(kept.map((id) => [id, true]));
+        this.#saveSeen();
+      }
       this.loaded = true;
       this.loadError = false;
       this.lastSync = Date.now();
@@ -343,6 +366,26 @@ class StaffStore {
     );
   }
 
+  // ---- NEW tag (Q15) ------------------------------------------------------------------
+  /** A paid order in New that the owner has not opened or acted on yet. */
+  isNew(o: BoardOrder): boolean {
+    return o.status === 'received' && !this.seen[o.id];
+  }
+
+  markSeen(id: string): void {
+    if (this.seen[id]) return;
+    this.seen = { ...this.seen, [id]: true };
+    this.#saveSeen();
+  }
+
+  #saveSeen(): void {
+    try {
+      localStorage.setItem(SEEN_KEY, JSON.stringify(Object.keys(this.seen)));
+    } catch {
+      /* private mode / full: the tags just come back after a reload */
+    }
+  }
+
   // ---- actions --------------------------------------------------------------------
   #patch(id: string, patch: Partial<BoardOrder>) {
     this.#seq++;
@@ -360,6 +403,7 @@ class StaffStore {
     const next = NEXT[o.status];
     if (!next || this.busy[o.id] || !this.api) return;
     const from = o.status;
+    this.markSeen(o.id);
     this.#setBusy(o.id, true);
     this.#patch(o.id, { status: next, status_updated_at: new Date().toISOString() });
     try {
@@ -415,6 +459,7 @@ class StaffStore {
 
   async cancel(o: BoardOrder): Promise<boolean> {
     if (!this.api) return false;
+    this.markSeen(o.id);
     this.#setBusy(o.id, true);
     try {
       await this.api.cancel(o.id);
@@ -432,6 +477,7 @@ class StaffStore {
 
   async markPaid(o: BoardOrder): Promise<void> {
     if (!this.api || this.busy[o.id]) return;
+    this.markSeen(o.id);
     this.#setBusy(o.id, true);
     try {
       await this.api.markCashPaid(o.id);
@@ -451,6 +497,7 @@ class StaffStore {
     try {
       const r = await this.api.createCashOrder(input);
       this.#known.add(r.order_id);
+      this.markSeen(r.order_id); // she keyed it in herself: not "new" to her
       this.tab = 'new';
       const price = formatSen(r.total_sen);
       this.showToast(

@@ -93,6 +93,7 @@ test('S12 iPad + phone signed in at once stay in sync', async ({ page, context, 
   await expect(card(page, 'A013')).toBeVisible({ timeout: 3000 });
 
   // iPad cancels A012 -> gone from the phone's New, in its Done
+  await card(page, 'A012').getByTestId('card-more').click(); // Cancel lives in More (Q14)
   await card(page, 'A012').getByRole('button', { name: 'Cancel order' }).click();
   await page
     .getByRole('dialog', { name: 'Cancel A012?' })

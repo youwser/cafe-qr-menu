@@ -124,6 +124,7 @@ test('advance through every status with undo', async ({ page }) => {
 test('cancel a paid online order with a confirm step', async ({ page }) => {
   await signIn(page);
   const siti = card(page, 'A012');
+  await siti.getByTestId('card-more').click(); // Cancel lives in More (Q14)
   await siti.getByRole('button', { name: 'Cancel order' }).click();
   const dialog = page.getByRole('dialog', { name: 'Cancel A012?' });
   await expect(dialog).toBeVisible();
@@ -134,6 +135,7 @@ test('cancel a paid online order with a confirm step', async ({ page }) => {
   await expect(dialog).toBeHidden();
   await expect(page.getByTestId('count-new')).toHaveText('3');
 
+  await siti.getByTestId('card-more').click(); // Cancel lives in More (Q14)
   await siti.getByRole('button', { name: 'Cancel order' }).click();
   await dialog.getByRole('button', { name: 'Cancel order' }).click();
   await expect(page.getByTestId('toast')).toContainText('#A012 cancelled');

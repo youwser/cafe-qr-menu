@@ -9,6 +9,7 @@
   import ShiftPrompt from '#lib/staff/components/ShiftPrompt.svelte';
   import StaffHeader from '#lib/staff/components/StaffHeader.svelte';
   import OrderCard from '#lib/staff/components/OrderCard.svelte';
+  import { batchSummary } from '#lib/staff/batch.ts';
   import { BOARD_TABS, ordersForTab, staff, type BoardTab } from '#lib/staff/store.svelte.ts';
   import type { BoardOrder } from '#lib/staff/types.ts';
 
@@ -17,6 +18,8 @@
   let cancelBusy = $state(false);
 
   const list = $derived(ordersForTab(staff.orders, staff.tab, staff.today));
+  // what is still to be made across New + Preparing (Q13)
+  const toMake = $derived(batchSummary(staff.orders));
   const label: Record<
     BoardTab,
     'staff.col.new' | 'staff.col.preparing' | 'staff.col.ready' | 'staff.col.done'
@@ -101,6 +104,17 @@
     </button>
   {/each}
 </div>
+
+{#if staff.loaded && toMake.length}
+  <section class="tomake" aria-labelledby="tomake-h" data-testid="to-make">
+    <h2 class="tomake__h" id="tomake-h">{t('board.toMake')}</h2>
+    <ul class="tomake__list">
+      {#each toMake as l (l.key)}
+        <li data-testid="to-make-item"><b>{l.qty}</b> {l.label}</li>
+      {/each}
+    </ul>
+  </section>
+{/if}
 
 <div class="ogrid" role="tabpanel" id="board-panel" aria-labelledby="tab-{staff.tab}">
   {#if !staff.loaded}
@@ -193,8 +207,43 @@
     color: var(--surface);
     font-size: 13px;
   }
+  .tomake {
+    margin-top: 20px;
+    display: flex;
+    align-items: baseline;
+    gap: 16px;
+  }
+  .tomake__h {
+    flex: none;
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--label);
+  }
+  .tomake__list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    list-style: none;
+  }
+  .tomake__list li {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 6px;
+    min-height: 36px;
+    padding: 6px 14px;
+    border-radius: var(--pill);
+    background: var(--surface);
+    box-shadow: var(--shadow-soft);
+    font-size: 16px;
+    line-height: 1.5;
+  }
+  .tomake__list b {
+    font-weight: 700;
+  }
   .ogrid {
-    margin-top: 28px;
+    margin-top: 24px;
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
     align-items: start;
