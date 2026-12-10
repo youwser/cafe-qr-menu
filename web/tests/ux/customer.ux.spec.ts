@@ -97,7 +97,7 @@ test('CU-3 status changes appear ≤ 6 s after the server changes; polling stops
 }, info) => {
   const b = await fakeBackend(page, { status: 'received' });
   await page.goto(STATUS_PAGE);
-  await expect(page.getByText('#A007')).toBeVisible();
+  await expect(page.getByText('A007', { exact: true })).toBeVisible();
   const status = page.locator('main [aria-live]');
   await expect(status).toContainText('Received');
   const delays: number[] = [];

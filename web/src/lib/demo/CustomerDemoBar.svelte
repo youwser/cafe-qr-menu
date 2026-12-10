@@ -56,6 +56,7 @@
   }
   .demobar .btn {
     min-height: 44px;
+    border-radius: var(--pill);
     padding: 0 12px;
     font-size: 14px;
   }

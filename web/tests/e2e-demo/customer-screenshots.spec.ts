@@ -27,6 +27,7 @@ test('customer review screenshots', async ({ page, context }, info) => {
   const sheet = page.getByTestId('item-sheet');
   await sheet.getByRole('radio', { name: /^Iced/ }).check();
   await sheet.getByRole('radio', { name: /^Large/ }).check();
+  await sheet.getByRole('button', { name: /^Extras/ }).click();
   await sheet.getByRole('checkbox', { name: /^Oat milk/ }).check();
   await shot('3-item-sheet');
   await sheet.getByTestId('item-add').click();

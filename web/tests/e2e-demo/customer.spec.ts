@@ -87,18 +87,23 @@ test('happy path: search, options, cart, TNG success, live status from the staff
   await expect(sheet.getByRole('button', { name: 'Close' })).toBeFocused();
   await sheet.getByRole('radio', { name: /^Iced/ }).check();
   await sheet.getByRole('radio', { name: /^Large/ }).check();
-  await sheet.getByRole('radio', { name: /^50%/ }).check();
+  await sheet.getByRole('radio', { name: /^Less/ }).check(); // sweetness 50%
+  // extras sit in a row that expands
+  await sheet.getByRole('button', { name: /^Extras/ }).click();
   await sheet.getByRole('checkbox', { name: /^Oat milk/ }).check();
   await sheet.getByTestId('item-note').fill('less ice');
   await sheet.getByTestId('item-qty-more').click();
   await expect(sheet.getByTestId('item-add')).toHaveText('Add · RM 34.00');
   await sheet.getByTestId('item-add').click();
   await expect(sheet).toBeHidden();
-  await expect(item(page, 'latte').getByTestId('in-cart')).toHaveText('2 in your order');
+  // the row's "+" became a − 2 + pill, labelled for screen readers
+  const inCart = item(page, 'latte').getByTestId('in-cart');
+  await expect(inCart).toHaveAttribute('aria-label', '2 in your order');
+  await expect(inCart).toHaveText('2');
 
   await search.fill('');
   await addCroissant(page);
-  await expect(page.getByTestId('cart-bar-count')).toHaveText('3');
+  await expect(page.getByTestId('cart-bar-count')).toHaveText('3 items');
   await expect(page.getByTestId('cart-bar-total')).toHaveText('RM 42.00');
   await expect(page.getByTestId('cart-bar')).toContainText('View order');
 
@@ -124,7 +129,7 @@ test('happy path: search, options, cart, TNG success, live status from the staff
 
   // status page
   await expect(page).toHaveURL(/\/order\/[0-9a-f]{48}$/);
-  await expect(page.getByTestId('order-no')).toHaveText('#A013');
+  await expect(page.getByTestId('order-no')).toHaveText('A013');
   await expect(page.getByTestId('status-line')).toContainText('Received');
   await expect(page.getByTestId('order-total')).toHaveText('RM 42.00');
   await expect(page.locator('[data-step="received"]')).toHaveAttribute('aria-current', 'step');
@@ -165,7 +170,7 @@ test('FPX: choose a bank, redirect, success', async ({ page }) => {
   await expect(page.getByTestId('mock-progress')).toHaveText('Redirecting to CIMB Clicks…');
   await expect(page.getByTestId('mock-app')).toContainText('CIMB Clicks');
   await page.getByTestId('mock-pay').click();
-  await expect(page.getByTestId('order-no')).toHaveText('#A013');
+  await expect(page.getByTestId('order-no')).toHaveText('A013');
   await expect(page.getByText('Paid · FPX')).toBeVisible();
 });
 
@@ -175,9 +180,9 @@ test('payment failure, then retry succeeds on the same order', async ({ page }) 
   await toCartWithName(page);
   await page.getByTestId('pay').click();
   await page.getByTestId('mock-fail').click();
-  await expect(page.getByTestId('mock-failed')).toHaveText(
-    'Payment didn’t go through. You have not been charged.'
-  );
+  const failed = page.getByTestId('mock-failed');
+  await expect(failed).toContainText('Payment didn’t go through');
+  await expect(failed).toContainText('You have not been charged.');
 
   // cancel back to the cart: still intact, and paying again reuses the unpaid order
   await page.getByTestId('mock-cancel').click();
@@ -188,7 +193,7 @@ test('payment failure, then retry succeeds on the same order', async ({ page }) 
   await page.getByTestId('mock-fail').click();
   await page.getByTestId('mock-retry').click();
   await page.getByTestId('mock-pay').click();
-  await expect(page.getByTestId('order-no')).toHaveText('#A013');
+  await expect(page.getByTestId('order-no')).toHaveText('A013');
 
   const db = await readDb(page);
   expect(db.orders.filter((o) => o.pickup_name === 'Aiman')).toHaveLength(1);
