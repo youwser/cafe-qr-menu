@@ -9,7 +9,8 @@
   import { BRAND_FALLBACK } from '#lib/config.ts';
   import { loadCustomerApi } from '#lib/customer/api.ts';
   import { cart } from '#lib/customer/cart.svelte.ts';
-  import { live } from '#lib/customer/live.svelte.ts';
+  import { addedMessage } from '#lib/customer/labels.ts';
+  import { buzz, live } from '#lib/customer/live.svelte.ts';
   import { cartTotal, defaultOptions, matchesQuery, needsOptions } from '#lib/customer/menu.ts';
   import { menuStore } from '#lib/customer/menu.svelte.ts';
   import { recentOrders } from '#lib/customer/recent.svelte.ts';
@@ -25,6 +26,8 @@
   import BrandHeader from '#lib/customer/components/BrandHeader.svelte';
   import CartBar from '#lib/customer/components/CartBar.svelte';
   import FeaturedCard from '#lib/customer/components/FeaturedCard.svelte';
+  import Hint from '#lib/customer/components/Hint.svelte';
+  import { firstVisit } from '#lib/customer/hints.ts';
   import OfflineState from '#lib/customer/components/OfflineState.svelte';
   import CategoryTabs from '#lib/customer/components/CategoryTabs.svelte';
   import Icon from '#lib/customer/components/Icon.svelte';
@@ -36,6 +39,8 @@
   let sheetItem = $state<MenuItem | null>(null);
   let activeCat = $state<string | null>(null);
   let online = $state(true);
+  /** First visit on this phone: one-line tip above the menu (shown once). */
+  let menuTip = $state(firstVisit('menu'));
 
   /** The owner features a drink by putting it in this category ("This week" card). */
   const FEATURED_CATEGORY = 'special';
@@ -117,8 +122,9 @@
       live.announce(t('checkout.limit'));
       return false;
     }
-    const msg = t('menu.added', { n: line.qty, name });
+    const msg = addedMessage(name, line.qty, line.options);
     live.showToast(msg);
+    buzz();
     live.announce(`${msg}. ${tn('cart.items', cart.count)}, ${formatSen(total)}`);
     return true;
   }
@@ -239,6 +245,12 @@
 
     <SearchBox bind:value={q} />
 
+    {#if menuTip && !searching}
+      <div class="tip">
+        <Hint text={t('hint.menu')} testid="hint-menu" ondismiss={() => (menuTip = false)} />
+      </div>
+    {/if}
+
     {#if pill && !searching}
       <a
         class="pill"
@@ -318,7 +330,7 @@
         </span>
         <h2 class="head">{t('menu.noResults', { q: q.trim() })}</h2>
         <p>{t('menu.noResultsSub')}</p>
-        <button type="button" class="pbtn pbtn--dark" onclick={() => (q = '')}
+        <button type="button" class="pbtn pbtn--go" onclick={() => (q = '')}
           >{t('menu.clearSearch')}</button
         >
         {#if popular.length}
@@ -363,6 +375,9 @@
 <style>
   .pad {
     padding: 24px var(--gutter) 0;
+  }
+  .tip {
+    padding: 14px var(--gutter) 0;
   }
   .state {
     margin: 24px var(--gutter);

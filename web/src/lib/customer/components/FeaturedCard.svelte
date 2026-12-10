@@ -5,7 +5,7 @@
   import type { MenuItem } from '#lib/customer/types.ts';
   import { t } from '#lib/i18n/index.svelte.ts';
   import { formatSen } from '#lib/shared.ts';
-  import ProductIcon from './ProductIcon.svelte';
+  import ItemPic from './ItemPic.svelte';
 
   let {
     item,
@@ -28,14 +28,13 @@
   </div>
   <button
     type="button"
-    class="pbtn pbtn--dark add"
-    aria-label={quickAdd
-      ? t('menu.add', { name: item.name })
-      : t('menu.choose', { name: item.name })}
-    onclick={() => (quickAdd ? onadd(item) : onopen(item))}>{t('menu.addShort')}</button
+    class="pbtn pbtn--go add"
+    aria-describedby="feat-h"
+    onclick={() => (quickAdd ? onadd(item) : onopen(item))}
+    >{quickAdd ? t('menu.addToOrder') : t('menu.chooseOptions')}</button
   >
   <div class="art" aria-hidden="true">
-    {#if item.has_temp && !item.iced_only && item.icon !== 'cup'}
+    {#if !item.image_url && item.has_temp && !item.iced_only && item.icon !== 'cup'}
       <svg
         class="steam"
         width="80"
@@ -48,7 +47,9 @@
         ><path d="M21 20c-2-2.5 2-4 0-7" /><path d="M28 20c-2-2.5 2-4 0-7" /></svg
       >
     {/if}
-    <span class="pic"><ProductIcon name={item.icon} /></span>
+    <span class="pic" data-testid="item-pic"
+      ><ItemPic src={item.image_url} icon={item.icon} eager /></span
+    >
   </div>
 </section>
 
@@ -101,6 +102,8 @@
     width: 104px;
     height: 104px;
     margin-top: 26px;
+    border-radius: var(--radius);
+    overflow: hidden;
   }
   @media (max-width: 340px) {
     .feat {

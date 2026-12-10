@@ -18,7 +18,7 @@
   } from '#lib/shared.ts';
   import { defaultOptions, optionChoices, unitPrice } from '../menu.ts';
   import Icon from './Icon.svelte';
-  import ProductIcon from './ProductIcon.svelte';
+  import ItemPic from './ItemPic.svelte';
   import Sheet from './Sheet.svelte';
   import Stepper from './Stepper.svelte';
 
@@ -108,7 +108,7 @@
         aria-label={t('app.close')}
         onclick={onclose}><Icon name="close" size={16} stroke={1.8} /></button
       >
-      {#if item.has_temp && !item.iced_only && item.icon !== 'cup'}
+      {#if !item.image_url && item.has_temp && !item.iced_only && item.icon !== 'cup'}
         <svg
           class="steam hero__steam"
           width="96"
@@ -124,7 +124,9 @@
           /></svg
         >
       {/if}
-      <span class="hero__ic"><ProductIcon name={item.icon} /></span>
+      <span class="hero__ic" class:has-src={!!item.image_url}
+        >{#key item.id}<ItemPic src={item.image_url} icon={item.icon} eager />{/key}</span
+      >
     {/if}
   {/snippet}
 
@@ -248,7 +250,7 @@
     />
     <button
       type="button"
-      class="pbtn pbtn--dark pbtn--lg grow"
+      class="pbtn pbtn--go pbtn--lg grow"
       disabled={unit === null}
       onclick={submit}
       data-testid="item-add"
@@ -279,6 +281,14 @@
     width: 132px;
     height: 132px;
     margin-top: 40px;
+    border-radius: var(--radius-lg);
+    overflow: hidden;
+  }
+  /* a photo gets a bigger square than the drawing; same box loaded or failed */
+  .hero__ic.has-src {
+    width: 160px;
+    height: 160px;
+    margin-top: 20px;
   }
   .titlerow {
     display: flex;
@@ -462,6 +472,8 @@
   .grow {
     flex: 1;
     min-width: 0;
+    padding: 0 16px;
+    text-wrap: balance;
   }
   @media (prefers-reduced-motion: reduce) {
     .seg__opt span,

@@ -8,7 +8,8 @@
   import { loadCustomerApi } from '#lib/customer/api.ts';
   import { cart } from '#lib/customer/cart.svelte.ts';
   import { describeCheckoutError, type CheckoutProblem } from '#lib/customer/errors.ts';
-  import { live } from '#lib/customer/live.svelte.ts';
+  import { addedMessage } from '#lib/customer/labels.ts';
+  import { buzz, live } from '#lib/customer/live.svelte.ts';
   import {
     cartTotal,
     defaultOptions,
@@ -27,9 +28,12 @@
   import { charLength, cleanText, formatSen, LIMITS } from '#lib/shared.ts';
   import Banner from '#lib/customer/components/Banner.svelte';
   import CartLineRow from '#lib/customer/components/CartLineRow.svelte';
+  import Hint from '#lib/customer/components/Hint.svelte';
   import Icon from '#lib/customer/components/Icon.svelte';
+  import { firstVisit } from '#lib/customer/hints.ts';
   import ItemSheet from '#lib/customer/components/ItemSheet.svelte';
   import PaymentMethods from '#lib/customer/components/PaymentMethods.svelte';
+  import Steps from '#lib/customer/components/Steps.svelte';
   import TopBar from '#lib/customer/components/TopBar.svelte';
 
   let nameError = $state(false);
@@ -40,6 +44,8 @@
   let nameInput = $state<HTMLInputElement>();
   let noteInput = $state<HTMLTextAreaElement>();
   let problemBox = $state<HTMLElement>();
+  /** First checkout on this phone: the name hint is a highlighted, dismissible tip. */
+  let nameTip = $state(cart.lines.length > 0 && firstVisit('cart'));
 
   const menu = $derived(menuStore.menu);
   const catalog = $derived(menuStore.catalog);
@@ -69,8 +75,9 @@
     if (blocked()) return;
     const r = cart.add({ item_id: item.id, qty: 1, options: defaultOptions(item), note: null });
     if (!r.ok) return;
-    const msg = t('menu.added', { n: 1, name: item.name });
+    const msg = addedMessage(item.name, 1, {});
     live.showToast(msg);
+    buzz();
     live.announce(msg);
   }
 
@@ -257,6 +264,7 @@
     backLabel={t('menu.backToMenu')}
     aside={t('app.takeaway')}
   />
+  {#if cart.lines.length}<Steps current={1} />{/if}
   <h1 class="head title">{t('cart.title')}</h1>
 
   {#if cart.lines.length === 0}
@@ -292,7 +300,9 @@
       </div>
       <h2 class="head">{t('cart.emptyTitle')}</h2>
       <p>{t('cart.emptySub')}</p>
-      <a class="pbtn pbtn--dark" href={resolve('/(customer)')}>{t('cart.browse')}</a>
+      <a class="pbtn pbtn--go" href={resolve('/(customer)')} data-testid="empty-back"
+        >{t('cart.browse')}</a
+      >
     </div>
     {#if quickPicks.length}
       <section class="block picks" aria-labelledby="picks-h">
@@ -401,7 +411,18 @@
       {#if nameError}<p class="err" id="name-err" data-testid="name-error">
           {t('cart.nameError')}
         </p>{/if}
-      <p class="hint" id="name-hint">{t('cart.nameHint')}</p>
+      {#if nameTip}
+        <div class="nametip">
+          <Hint
+            id="name-hint"
+            text={t('hint.cart')}
+            testid="hint-cart"
+            ondismiss={() => (nameTip = false)}
+          />
+        </div>
+      {:else}
+        <p class="hint" id="name-hint">{t('cart.nameHint')}</p>
+      {/if}
 
       <label class="fld fld--note">
         <span class="fld__l">
@@ -436,14 +457,19 @@
     </div>
     <button
       type="button"
-      class="pbtn pbtn--dark pbtn--lg pbtn--block"
+      class="pbtn pbtn--go pbtn--lg pbtn--block"
       disabled={!canPay}
       aria-disabled={!canPay}
+      aria-busy={submitting}
       onclick={pay}
       data-testid="pay"
     >
-      <Icon name="lock" size={16} stroke={2} />
-      {submitting ? t('cart.paying') : t('cart.pay', { price: formatSen(total) })}
+      {#if submitting}
+        <span class="busy-spin" aria-hidden="true"></span>{t('app.working')}
+      {:else}
+        <Icon name="lock" size={16} stroke={2} />
+        {t('cart.pay', { price: formatSen(total), method: t(`cart.payWith.${cart.method}`) })}
+      {/if}
     </button>
   </div>
 {/if}
@@ -539,6 +565,9 @@
     margin-top: 8px;
     font-size: 14px;
     color: var(--ink2);
+  }
+  .nametip {
+    margin-top: 10px;
   }
   .rm {
     margin-top: 10px;

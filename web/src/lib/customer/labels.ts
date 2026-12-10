@@ -13,3 +13,14 @@ export function optionLabel(kind: 'temp' | 'size' | 'sugar' | 'extra', value: st
 export function optionSummary(o: NormalizedOptions | LineOptions): string {
   return optionParts(o, optionLabel).join(' · ');
 }
+
+/** Toast after adding: "Added Latte · Iced, Large" (or "Added 2 × Latte …"). */
+export function addedMessage(
+  name: string,
+  qty: number,
+  o: NormalizedOptions | LineOptions
+): string {
+  const what = qty > 1 ? t('menu.addedN', { n: qty, name }) : t('menu.added', { name });
+  const opts = optionParts(o, optionLabel).join(', ');
+  return opts ? `${what} · ${opts}` : what;
+}

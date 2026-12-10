@@ -1,9 +1,18 @@
 <script lang="ts">
   // Shell for the customer pages (menu, cart, status, mock gateway): one polite live
   // region + toast, and the DEMO bar in demo builds only.
+  import { onMount } from 'svelte';
   import { live } from '#lib/customer/live.svelte.ts';
 
   let { children } = $props();
+
+  // iOS Safari only applies :active (the press feedback in app.css) when the page has a
+  // touch listener. Passive and empty: it never delays scrolling.
+  onMount(() => {
+    const noop = () => {};
+    document.addEventListener('touchstart', noop, { passive: true });
+    return () => document.removeEventListener('touchstart', noop);
+  });
 
   // Inline MODE check so production builds drop the demo bar and its import entirely.
   const demoBar =
@@ -34,6 +43,7 @@
     left: 50%;
     bottom: calc(104px + var(--safe-b));
     transform: translateX(-50%);
+    width: max-content;
     max-width: calc(100% - 32px);
     min-height: 48px;
     display: flex;

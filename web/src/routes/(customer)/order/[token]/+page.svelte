@@ -20,6 +20,7 @@
   import { isTerminal, type OrderStatus } from '#lib/status.ts';
   import { poll } from '#lib/util/poll.ts';
   import Icon from '#lib/customer/components/Icon.svelte';
+  import Steps from '#lib/customer/components/Steps.svelte';
   import StatusTracker from '#lib/customer/components/StatusTracker.svelte';
 
   const PAID: readonly OrderStatus[] = ['received', 'preparing', 'ready', 'collected'];
@@ -45,6 +46,13 @@
   const paid = $derived(order ? PAID.includes(order.status) : false);
   const canContinue = $derived(
     order?.status === 'awaiting_payment' && !!rec && Date.parse(rec.expiresAt) > Date.now()
+  );
+  /** The one plain sentence saying what to do now. */
+  const doNow = $derived(
+    order ? t(`now.${order.status}`, { no: order.order_no ?? '', name: order.pickup_name }) : ''
+  );
+  const step = $derived<1 | 2 | 3 | null>(
+    !order || order.status === 'cancelled' ? null : paid ? 3 : 2
   );
   const title = $derived(
     !order
@@ -179,12 +187,14 @@
     {/if}
   </div>
 
+  {#if step}<Steps current={step} />{/if}
+
   {#if notConfigured}
     <p class="placeholder" data-testid="not-configured">{t('app.notConfigured')}</p>
   {:else if notFound}
     <div class="conf">
       <p class="placeholder" data-testid="order-not-found">{t('order.notFound')}</p>
-      <a class="pbtn pbtn--dark" href={resolve('/(customer)')}>{t('order.startOver')}</a>
+      <a class="pbtn pbtn--go" href={resolve('/(customer)')}>{t('order.startOver')}</a>
     </div>
   {:else if !order}
     <p class="state" aria-busy="true">{t('app.loading')}</p>
@@ -205,8 +215,8 @@
         <h1 class="head no no--big up2" tabindex="-1" bind:this={heading} data-testid="order-no">
           {order.order_no}
         </h1>
-        <p class="lead up2">{t('order.readyCome', { name: order.pickup_name })}</p>
-        <p class="sub up2">{t('order.readyShow')}</p>
+        <p class="now up2" data-testid="do-now">{doNow}</p>
+        <p class="sub up2">{t('order.readyEnjoy', { name: order.pickup_name })}</p>
       </div>
     {:else if paid}
       <div class="conf">
@@ -249,20 +259,14 @@
         >
           {order.order_no ?? '—'}
         </h1>
-        <p class="lead">
-          {order.status === 'received'
-            ? t('order.gotIt', { name: order.pickup_name })
-            : order.status === 'preparing'
-              ? t('order.making', { name: order.pickup_name })
-              : t('order.collectedTitle', { name: order.pickup_name })}
-        </p>
-        <p class="sub">
-          {order.status === 'received'
-            ? t('order.gotItSub')
-            : order.status === 'preparing'
-              ? t('order.makingSub')
-              : t('statusMsg.collected')}
-        </p>
+        <p class="now" data-testid="do-now">{doNow}</p>
+        {#if order.status !== 'collected'}
+          <p class="sub">
+            {order.status === 'received'
+              ? `${t('order.gotIt', { name: order.pickup_name })} ${t('order.gotItSub')}`
+              : `${t('order.making', { name: order.pickup_name })} ${t('order.makingSub')}`}
+          </p>
+        {/if}
         {#if order.status !== 'collected'}<StatusTracker status={order.status} />{/if}
       </div>
     {:else if order.status === 'cancelled'}
@@ -287,6 +291,7 @@
         <h1 class="head title up" tabindex="-1" bind:this={heading}>
           {t('order.cancelledTitle')}
         </h1>
+        <p class="now now--sm up" data-testid="do-now">{doNow}</p>
         <p class="sub sub--wide up">{t('order.cancelledSub', { name: order.pickup_name })}</p>
         <div class="card">
           <span class="card__ic"
@@ -341,6 +346,7 @@
         <h1 class="head title up" tabindex="-1" bind:this={heading}>
           {order.status === 'expired' ? t('order.expiredTitle') : t('order.awaitingTitle')}
         </h1>
+        <p class="now now--sm up" data-testid="do-now">{doNow}</p>
         <p class="sub sub--wide up">
           {order.status === 'expired' ? t('order.expiredSub') : t('order.awaitingHint')}
         </p>
@@ -407,7 +413,7 @@
         >
       {:else if order.status === 'cancelled'}
         <a
-          class="pbtn pbtn--ghost pbtn--block"
+          class="pbtn pbtn--go pbtn--lg pbtn--block"
           href={resolve('/(customer)')}
           data-testid="order-more">{t('order.startOver')}</a
         >
@@ -415,7 +421,7 @@
         {#if order.status === 'awaiting_payment' && canContinue && rec}
           <button
             type="button"
-            class="pbtn pbtn--dark pbtn--lg pbtn--block"
+            class="pbtn pbtn--go pbtn--lg pbtn--block"
             onclick={() => continuePay(rec.redirectUrl)}
             data-testid="continue-pay">{t('order.continuePay')}</button
           >
@@ -423,7 +429,7 @@
         {#if cart.lines.length}
           <a
             class="pbtn pbtn--block"
-            class:pbtn--dark={order.status === 'expired' || !canContinue}
+            class:pbtn--go={order.status === 'expired' || !canContinue}
             class:pbtn--lg={order.status === 'expired' || !canContinue}
             class:pbtn--ghost={order.status === 'awaiting_payment' && canContinue}
             href={resolve('/(customer)/cart')}
@@ -432,7 +438,10 @@
           >
         {/if}
         <a
-          class="pbtn pbtn--text pbtn--block back"
+          class="pbtn pbtn--block back"
+          class:pbtn--text={canContinue || cart.lines.length > 0}
+          class:pbtn--go={!canContinue && !cart.lines.length}
+          class:pbtn--lg={!canContinue && !cart.lines.length}
           href={resolve('/(customer)')}
           data-testid="order-more">{t('order.startOver')}</a
         >
@@ -572,9 +581,19 @@
   .title:focus {
     outline: none;
   }
-  .lead {
-    margin-top: 22px;
-    font-size: 18px;
+  /* what to do now: the biggest sentence on the page after the order number */
+  .now {
+    max-width: 320px;
+    margin: 20px auto 0;
+    font-family: var(--font-head);
+    font-size: 22px;
+    font-weight: 700;
+    line-height: 1.3;
+    text-wrap: balance;
+  }
+  .now--sm {
+    margin-top: 14px;
+    font-size: 19px;
   }
   .sub {
     max-width: 280px;
@@ -768,9 +787,9 @@
     margin-top: 8px;
     font-size: 88px;
   }
-  .is-ready .lead {
-    margin-top: 26px;
-    font-size: 20px;
+  .is-ready .now {
+    margin-top: 22px;
+    font-size: 24px;
   }
   .is-ready .sub {
     max-width: 270px;

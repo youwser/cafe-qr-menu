@@ -15,6 +15,7 @@
   import { t } from '#lib/i18n/index.svelte.ts';
   import { formatSen } from '#lib/shared.ts';
   import Icon from '#lib/customer/components/Icon.svelte';
+  import Steps from '#lib/customer/components/Steps.svelte';
 
   const REF = /^mock_[0-9a-f]{32}$/;
   const RETURN_PATH = /^\/order\/([0-9a-f]{48})$/; // never redirect anywhere else
@@ -133,6 +134,7 @@
       >
     </div>
   {/if}
+  {#if !bad}<Steps current={2} />{/if}
 
   {#if bad}
     <p class="placeholder">{t('mock.badLink')}</p>
@@ -150,7 +152,7 @@
     <div class="foot">
       <button
         type="button"
-        class="pbtn pbtn--dark pbtn--lg pbtn--block"
+        class="pbtn pbtn--go pbtn--lg pbtn--block"
         bind:this={focusEl}
         onclick={() => backToOrder(info!.returnPath)}>{t('mock.viewOrder')}</button
       >
@@ -170,7 +172,7 @@
     <div class="foot foot--sticky">
       <button
         type="button"
-        class="pbtn pbtn--dark pbtn--lg pbtn--block"
+        class="pbtn pbtn--go pbtn--lg pbtn--block"
         disabled={!bank}
         onclick={toBank}
         data-testid="mock-to-bank"
@@ -206,7 +208,7 @@
     <div class="foot">
       <button
         type="button"
-        class="pbtn pbtn--dark pbtn--lg pbtn--block"
+        class="pbtn pbtn--go pbtn--lg pbtn--block"
         bind:this={focusEl}
         onclick={() => !blocked() && startFlow()}
         data-testid="mock-retry">{t('mock.tryAgain')}</button
@@ -273,7 +275,7 @@
         <p class="fine">{t('mock.note')}</p>
         <button
           type="button"
-          class="pbtn pbtn--dark pbtn--lg pbtn--block"
+          class="pbtn pbtn--go pbtn--lg pbtn--block"
           bind:this={focusEl}
           onclick={() => submit('paid')}
           data-testid="mock-pay">{t('mock.pay')}</button

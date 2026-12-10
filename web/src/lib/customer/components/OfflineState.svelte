@@ -17,8 +17,19 @@
     count: number;
     /** null when there is no menu to price the saved cart with */
     totalSen: number | null;
-    onretry: () => void;
+    onretry: () => Promise<void> | void;
   } = $props();
+
+  let busy = $state(false);
+  async function retry() {
+    if (busy) return;
+    busy = true;
+    try {
+      await onretry();
+    } finally {
+      busy = false;
+    }
+  }
 </script>
 
 <section class="off" data-testid="menu-error">
@@ -49,7 +60,11 @@
     </p>
   {/if}
 
-  <button type="button" class="pbtn pbtn--ghost retry" onclick={onretry}>{t('app.retry')}</button>
+  <button type="button" class="pbtn pbtn--go retry" aria-busy={busy} onclick={retry}
+    >{#if busy}<span class="busy-spin" aria-hidden="true"></span>{t('app.working')}{:else}{t(
+        'app.retry'
+      )}{/if}</button
+  >
 
   {#if count > 0}
     <div class="saved">

@@ -28,6 +28,9 @@ async function readDb(page: Page): Promise<DemoDbShape> {
   return page.evaluate((key) => JSON.parse(localStorage.getItem(key)!), DB_KEY);
 }
 
+/** --accent (MUJI red), used only for the next-step action. */
+const RED = 'rgb(127, 0, 25)';
+
 const item = (page: Page, id: string) => page.locator(`li[data-item-id="${id}"]`);
 
 async function openMenu(page: Page) {
@@ -38,7 +41,7 @@ async function openMenu(page: Page) {
 
 async function addCroissant(page: Page) {
   await item(page, 'croissant').getByTestId('quick-add').click();
-  await expect(page.getByTestId('toast')).toHaveText('Added 1 × Butter Croissant');
+  await expect(page.getByTestId('toast')).toHaveText('Added Butter Croissant');
 }
 
 async function toCartWithName(page: Page, name = 'Aiman') {
@@ -111,7 +114,8 @@ test('happy path: search, options, cart, TNG success, live status from the staff
   await sheet.getByRole('checkbox', { name: /^Oat milk/ }).check();
   await sheet.getByTestId('item-note').fill('less ice');
   await sheet.getByTestId('item-qty-more').click();
-  await expect(sheet.getByTestId('item-add')).toHaveText('Add · RM 34.00');
+  await expect(sheet.getByTestId('item-add')).toHaveText('Add to order · RM 34.00');
+  await expect(sheet.getByTestId('item-add')).toHaveCSS('background-color', RED);
   await sheet.getByTestId('item-add').click();
   await expect(sheet).toBeHidden();
   // the row's "+" became a − 2 + pill, labelled for screen readers
@@ -121,8 +125,14 @@ test('happy path: search, options, cart, TNG success, live status from the staff
 
   await search.fill('');
   await addCroissant(page);
-  await expect(page.getByTestId('cart-bar-count')).toHaveText('3 items');
+  await expect(page.getByTestId('cart-bar-count')).toHaveText('3');
+  await expect(page.getByTestId('cart-bar')).toHaveText(/View order \(3\) · RM 42\.00/);
+  await expect(page.getByTestId('cart-bar')).toHaveAttribute(
+    'aria-label',
+    'View order: 3 items, RM 42.00'
+  );
   await expect(page.getByTestId('cart-bar-total')).toHaveText('RM 42.00');
+  await expect(page.getByTestId('cart-bar')).toHaveCSS('background-color', RED);
   await expect(page.getByTestId('cart-bar')).toContainText('View order');
 
   // cart: name is required
@@ -136,7 +146,10 @@ test('happy path: search, options, cart, TNG success, live status from the staff
   await expect(page.getByTestId('pickup-name')).toBeFocused();
   await page.getByTestId('pickup-name').fill('Aiman');
   await expect(page.getByTestId('pay-tng')).toBeChecked();
-  await expect(page.getByTestId('pay')).toHaveText(/Pay RM 42\.00/);
+  await expect(page.getByTestId('pay')).toHaveText('Pay RM 42.00 with Touch ’n Go');
+  await expect(page.getByTestId('steps')).toHaveAttribute('data-current', '1');
+  // red means "next step": the Pay button, the bar on the menu and the item page's add
+  await expect(page.getByTestId('pay')).toHaveCSS('background-color', RED);
   await page.getByTestId('pay').click();
 
   // mock TNG: opens "the app", no QR code
@@ -150,6 +163,8 @@ test('happy path: search, options, cart, TNG success, live status from the staff
   await expect(page.getByTestId('order-no')).toHaveText('A013');
   await expect(page.getByTestId('status-line')).toContainText('Received');
   await expect(page.getByTestId('order-total')).toHaveText('RM 42.00');
+  await expect(page.getByTestId('steps')).toHaveAttribute('data-current', '3');
+  await expect(page.getByTestId('do-now')).toHaveText('Wait here — we’ll show Ready.');
   await expect(page.locator('[data-step="received"]')).toHaveAttribute('aria-current', 'step');
 
   // the owner advances it on the demo staff board (another tab, same storage)
@@ -164,7 +179,8 @@ test('happy path: search, options, cart, TNG success, live status from the staff
   await staff.getByRole('tab', { name: /Preparing/ }).click();
   await staff.locator('[data-order-no="A013"]').getByTestId('advance').click();
   await expect(page.getByTestId('ready-banner')).toBeVisible({ timeout: 12_000 });
-  await expect(page.getByTestId('ready-banner')).toContainText('Come to the truck, Aiman.');
+  await expect(page.getByTestId('do-now')).toHaveText('Go to the truck and show A013.');
+  await expect(page.getByTestId('ready-banner')).toContainText('It’s ready, Aiman.');
   await expect(page).toHaveTitle('Ready · #A013');
 
   // cart was cleared after payment; the menu shows the order pill

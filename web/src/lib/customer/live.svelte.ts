@@ -27,3 +27,12 @@ class Live {
 }
 
 export const live = new Live();
+
+/** A 10 ms tick when something is added (Android; iOS Safari has no vibrate). */
+export function buzz(): void {
+  try {
+    navigator.vibrate?.(10);
+  } catch {
+    /* not allowed (no user activation, or blocked) */
+  }
+}

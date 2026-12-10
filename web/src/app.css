@@ -57,7 +57,7 @@
   --moss: #4f6b4a;
   --moss-2: #3b5238;
   --moss-ink: #26361f;
-  --accent: #7f0019; /* problems and the tiny active-tab dot only */
+  --accent: #7f0019; /* MUJI red: the next step (one red button per screen), problems, the active-tab dot */
   --blush: #f3e4e1; /* background behind a problem (failed payment, checkout error) */
 
   --radius-sm: 14px;
@@ -66,6 +66,11 @@
   --pill: 999px;
   --shadow-soft: 0 8px 28px rgba(58, 46, 38, 0.05);
   --shadow-btn: 0 12px 26px rgba(58, 46, 38, 0.22);
+  --shadow-go: 0 12px 26px rgba(127, 0, 25, 0.26); /* under red next-step buttons */
+  /* press feedback: quick squeeze, springy release (transform only) */
+  --press-scale: 0.97;
+  --press-in: 60ms ease-out;
+  --press-out: 320ms cubic-bezier(0.34, 1.56, 0.64, 1);
   --font-head: 'Zen Kaku Gothic New', system-ui, sans-serif;
   --font-body: 'Noto Sans', system-ui, sans-serif;
 
@@ -425,7 +430,9 @@ html:has(.cust) {
   font-weight: 500;
 }
 
-/* pill buttons: roasted brown primary, outlined secondary, plain text tertiary */
+/* pill buttons: red "next step" (pbtn--go), roasted brown for other filled controls,
+   outlined secondary, plain text tertiary. Red always means "tap this to move on":
+   exactly one pbtn--go per screen. */
 .pbtn {
   display: inline-flex;
   align-items: center;
@@ -447,6 +454,11 @@ html:has(.cust) {
   color: var(--surface);
   box-shadow: var(--shadow-btn);
 }
+.pbtn--go {
+  background: var(--accent);
+  color: #fff; /* 11:1 on --accent */
+  box-shadow: var(--shadow-go);
+}
 .pbtn--ghost {
   border-color: var(--control);
   background: transparent;
@@ -467,6 +479,42 @@ html:has(.cust) {
   color: #5b4e44;
   box-shadow: none;
   cursor: not-allowed;
+}
+
+/* inline spinner for buttons waiting on the network ("Working…") */
+.busy-spin {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: k-spin 0.7s linear infinite;
+}
+
+/* ---- press feedback (customer pages) ----------------------------------------------
+   Every tappable thing squeezes a little and darkens the moment it is touched, then
+   springs back. :active needs a touchstart listener on iOS (the customer layout adds
+   one). touch-action: manipulation (below) removes the double-tap-zoom delay. */
+.cust :is(a[href], button, summary, [role='button']),
+.sheet :is(a[href], button, summary),
+.bottombar :is(a[href], button),
+.seg__opt,
+.check {
+  transition:
+    transform var(--press-out),
+    filter 120ms ease-out;
+}
+.cust :is(a[href], button, summary, [role='button']):not(:disabled, [aria-disabled='true']):active,
+.sheet :is(a[href], button, summary):not(:disabled, [aria-disabled='true']):active,
+.bottombar :is(a[href], button):not(:disabled, [aria-disabled='true']):active,
+.seg__opt:active,
+.check:active {
+  transform: scale(var(--press-scale));
+  filter: brightness(0.92);
+  transition:
+    transform var(--press-in),
+    filter 0s;
 }
 
 /* circular icon buttons (back, close, add) */
@@ -614,6 +662,17 @@ html:has(.cust) {
 }
 .up {
   animation: k-up 0.5s ease-out both;
+}
+
+/* Reduced motion: no squeeze or spring, but pressed things still darken. */
+@media (prefers-reduced-motion: reduce) {
+  .cust :is(a[href], button, summary, [role='button']):active,
+  .sheet :is(a[href], button, summary):active,
+  .bottombar :is(a[href], button):active,
+  .seg__opt:active,
+  .check:active {
+    transform: none !important;
+  }
 }
 
 /* Reduced motion on customer screens: no animation at all (not even a finished one). */
