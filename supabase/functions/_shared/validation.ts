@@ -52,17 +52,25 @@ export class OrderError extends Error {
 }
 
 // eslint-disable-next-line no-control-regex
-const CONTROL_CHARS = /[\u0000-\u001f\u007f-\u009f]/g;
+const CONTROL_CHARS = /[\u0000-\u001f\u007f-\u009f\u2028\u2029]/g;
+/**
+ * Invisible / direction-override characters (security review SEC-04): zero-width
+ * space, LRM/RLM, bidi embeddings/overrides/isolates, word joiner + invisible
+ * operators, BOM. ZWJ/ZWNJ (U+200C/U+200D) are kept for emoji and Indic scripts.
+ */
+const INVISIBLE_CHARS = /[\u200B\u200E\u200F\u202A-\u202E\u2060-\u2064\u2066-\u2069\uFEFF]/g;
 
 /**
- * Mirror of SQL private.clean_text(): control chars -> space, collapse runs of
- * spaces, trim spaces; empty -> null. Keep the two in sync.
+ * Mirror of SQL private.clean_text(): control chars and line/paragraph separators ->
+ * space, invisible/bidi-control chars removed, collapse runs of spaces, trim spaces;
+ * empty -> null. Keep the two in sync (parity: supabase/tests/security.test.ts).
  */
 export function cleanText(input: unknown): string | null {
   if (input === null || input === undefined) return null;
   if (typeof input !== 'string') return null;
   const out = input
     .replace(CONTROL_CHARS, ' ')
+    .replace(INVISIBLE_CHARS, '')
     .replace(/ {2,}/g, ' ')
     .replace(/^ +| +$/g, '');
   return out === '' ? null : out;
@@ -102,6 +110,15 @@ export function parseCreateOrderRequest(body: unknown): CreateOrderRequest {
   if (!Array.isArray(b.lines)) throw new OrderError('invalid_cart');
   if (b.lines.length === 0) throw new OrderError('empty_cart');
   if (b.lines.length > LIMITS.maxLines) throw new OrderError('too_many_lines');
+  // Postgres text/jsonb cannot hold U+0000: reject it here as a validation error
+  // instead of letting the database fail with a 500 (security review SEC-08).
+  for (const [i, line] of b.lines.entries()) {
+    const note = (line as { note?: unknown } | null)?.note;
+    if (typeof note === 'string' && note.includes('\u0000')) {
+      throw new OrderError('invalid_note', `line ${i + 1}`);
+    }
+  }
+  if (JSON.stringify(b.lines).includes('\\u0000')) throw new OrderError('invalid_line');
 
   const name = cleanText(b.pickup_name);
   if (
