@@ -181,7 +181,18 @@
     </div>
   {:else if step === 'fail'}
     <div class="mid">
-      <span class="disc ic ic--bad settle"><Icon name="alert" size={44} stroke={1.6} /></span>
+      <span class="disc ic ic--bad settle"
+        ><svg
+          width="44"
+          height="44"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.8"
+          stroke-linecap="round"
+          aria-hidden="true"><path d="M12 7v6" /><path d="M12 16.6v.2" /></svg
+        ></span
+      >
       <div role="alert" data-testid="mock-failed">
         <h1 class="head h up">{t('mock.failTitle')}</h1>
         <p class="strong up">{t('mock.notCharged')}</p>
