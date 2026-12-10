@@ -10,6 +10,14 @@ import type { ProviderName } from './providers/types.ts';
 export const APP_ENVS = ['development', 'test', 'staging', 'production'] as const;
 export type AppEnv = (typeof APP_ENVS)[number];
 
+/**
+ * The placeholder values in supabase/functions/.env.example are public (committed), so
+ * a deployment that still uses them has no secret at all (security review SEC-05).
+ */
+function isPlaceholder(value: string): boolean {
+  return /replace-with|changeme|placeholder|xxxxxxxx/i.test(value);
+}
+
 /** Deliberately simple: one @, no spaces, a dot in the domain. */
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -66,6 +74,11 @@ export function loadConfig(get: (key: string) => string | undefined): FunctionCo
     throw new ConfigError('PAYMENT_PROVIDER must be one of mock | chip | hitpay');
   }
   if (rateLimitSalt.length < 16) throw new ConfigError('RATE_LIMIT_SALT must be >= 16 chars');
+  if (isPlaceholder(rateLimitSalt)) {
+    throw new ConfigError(
+      'RATE_LIMIT_SALT is the .env.example placeholder: generate a random value'
+    );
+  }
 
   const allowMockPayments = get('ALLOW_MOCK_PAYMENTS') === 'true';
   const mockWebhookSecret = get('MOCK_WEBHOOK_SECRET')?.trim() || undefined;
@@ -85,6 +98,11 @@ export function loadConfig(get: (key: string) => string | undefined): FunctionCo
     }
     if (!mockWebhookSecret || mockWebhookSecret.length < 32) {
       throw new ConfigError('MOCK_WEBHOOK_SECRET must be set (>= 32 chars) for the mock provider');
+    }
+    if (isPlaceholder(mockWebhookSecret)) {
+      throw new ConfigError(
+        'MOCK_WEBHOOK_SECRET is the .env.example placeholder: generate a random value'
+      );
     }
   }
 

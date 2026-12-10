@@ -37,6 +37,8 @@ function createReq(body: unknown, ip = '203.0.113.7') {
     headers: {
       'content-type': 'application/json',
       origin: SITE,
+      // production: Cloudflare sets cf-connecting-ip (http.ts clientIp)
+      'cf-connecting-ip': ip,
       'x-forwarded-for': `${ip}, 10.0.0.1`
     },
     body: JSON.stringify(body)
