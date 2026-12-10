@@ -40,7 +40,8 @@ export function parseHeaders(text) {
       continue;
     }
     const m = /^\s+([A-Za-z0-9-]+):\s*(.*)$/.exec(raw);
-    if (m && rules.length) rules[rules.length - 1].headers.push([m[1].toLowerCase(), m[2]]);
+    const rule = rules[rules.length - 1];
+    if (m && rule) rule.headers.push([String(m[1]).toLowerCase(), String(m[2])]);
   }
   return rules;
 }
