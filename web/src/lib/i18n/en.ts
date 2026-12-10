@@ -25,6 +25,8 @@ export const en = {
   'menu.clearSearch': 'Clear search',
   'menu.noResults': 'Nothing matches “{q}”',
   'menu.noResultsSub': 'Try another word, e.g. latte, teh, croissant.',
+  'menu.emptyTitle': 'Nothing on the menu right now',
+  'menu.empty': 'Please order at the truck, or check back soon.',
   'menu.inOrder': '{n} in your order',
   'menu.add': 'Add {name}',
   'menu.choose': 'Choose options for {name}',

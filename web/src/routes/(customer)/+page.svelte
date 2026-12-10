@@ -310,50 +310,58 @@
         </ul>
       </section>
     {:else}
-      <div class="noresults up" data-testid="no-results" aria-live="polite">
-        <span class="disc noresults__disc">
-          <svg
-            class="sway"
-            width="92"
-            height="92"
-            viewBox="0 0 48 48"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="1.1"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            aria-hidden="true"
-            ><path d="M14 16h20l-3 24H17z" /><path d="M12.5 16h23" /><path d="M26 16l4-10" /><path
-              d="M21 27c0-2.2 1.8-3.5 3.2-3.5s3 1.1 3 2.8c0 2.4-3.2 2.4-3.2 4.7"
-            /><path d="M24 34.5v.2" /></svg
+      {#if !searching}
+        <!-- nothing on the menu at all (every item switched off): not a search miss -->
+        <div class="noresults up" data-testid="menu-empty" role="status">
+          <h2 class="head">{t('menu.emptyTitle')}</h2>
+          <p>{t('menu.empty')}</p>
+        </div>
+      {:else}
+        <div class="noresults up" data-testid="no-results" aria-live="polite">
+          <span class="disc noresults__disc">
+            <svg
+              class="sway"
+              width="92"
+              height="92"
+              viewBox="0 0 48 48"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.1"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+              ><path d="M14 16h20l-3 24H17z" /><path d="M12.5 16h23" /><path d="M26 16l4-10" /><path
+                d="M21 27c0-2.2 1.8-3.5 3.2-3.5s3 1.1 3 2.8c0 2.4-3.2 2.4-3.2 4.7"
+              /><path d="M24 34.5v.2" /></svg
+            >
+          </span>
+          <h2 class="head">{t('menu.noResults', { q: q.trim() })}</h2>
+          <p>{t('menu.noResultsSub')}</p>
+          <button type="button" class="pbtn pbtn--go" onclick={() => (q = '')}
+            >{t('menu.clearSearch')}</button
           >
-        </span>
-        <h2 class="head">{t('menu.noResults', { q: q.trim() })}</h2>
-        <p>{t('menu.noResultsSub')}</p>
-        <button type="button" class="pbtn pbtn--go" onclick={() => (q = '')}
-          >{t('menu.clearSearch')}</button
-        >
-        {#if popular.length}
-          <h2 class="eyebrow popular">{t('menu.popular')}</h2>
-          <ul class="chips">
-            {#each popular as p (p.id)}
-              <li>
-                <button
-                  type="button"
-                  class="chip"
-                  onclick={() => {
-                    q = '';
-                    open(p);
-                  }}>{p.name}</button
-                >
-              </li>
-            {/each}
-          </ul>
-        {/if}
-      </div>
+          {#if popular.length}
+            <h2 class="eyebrow popular">{t('menu.popular')}</h2>
+            <ul class="chips">
+              {#each popular as p (p.id)}
+                <li>
+                  <button
+                    type="button"
+                    class="chip"
+                    onclick={() => {
+                      q = '';
+                      open(p);
+                    }}>{p.name}</button
+                  >
+                </li>
+              {/each}
+            </ul>
+          {/if}
+        </div>
+      {/if}
     {/each}
 
-    {#if !searching}<p class="foot">{t('menu.footer')}</p>{/if}
+    {#if !searching && sections.length}<p class="foot">{t('menu.footer')}</p>{/if}
   {/if}
 </main>
 
