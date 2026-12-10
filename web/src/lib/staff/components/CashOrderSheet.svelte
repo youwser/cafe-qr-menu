@@ -642,6 +642,14 @@
       transform: scale(1);
     }
   }
+  @media (max-width: 1099px) {
+    .cash[open] {
+      grid-template-columns: minmax(0, 1fr) 340px;
+    }
+    .ticket {
+      padding: 28px 22px 22px;
+    }
+  }
   @media (max-width: 999px) {
     .cash[open] {
       grid-template-columns: minmax(0, 1fr) 340px;

@@ -213,8 +213,8 @@
   }
   .optp__grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
-    gap: 14px;
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+    gap: 12px;
   }
   .fs {
     border: 0;
@@ -253,7 +253,7 @@
     justify-content: center;
     gap: 4px;
     min-height: 48px;
-    padding: 0 6px;
+    padding: 0 4px;
     border-radius: var(--pill);
     font-size: 14px;
     color: var(--ink3);
