@@ -1,7 +1,8 @@
 <script lang="ts">
-  // Item options sheet: temperature / size / sugar / extras (per the item's flags), a
-  // note and quantity, with a live price from the shared pricing mirror. Used to add
-  // from the menu and to edit a cart line.
+  // Item options page: served (hot/iced) and size side by side, sweetness, extras in a
+  // row that expands, a note, and quantity + "Add · RM x" in the bottom bar, with a live
+  // price from the shared pricing mirror. Used to add from the menu and to edit a cart
+  // line.
   import type { CartLine } from '#lib/cart/cart.ts';
   import type { MenuItem } from '#lib/customer/types.ts';
   import { t, tOr } from '#lib/i18n/index.svelte.ts';
@@ -72,6 +73,21 @@
   });
 
   const unit = $derived(line ? unitPrice(catalog, line) : null);
+  let extrasOpen = $state(false);
+  $effect.pre(() => {
+    if (item) extrasOpen = false;
+  });
+  const extrasSummary = $derived(
+    choices
+      ? choices.extras
+          .filter((c) => extras.includes(c.value))
+          .map(
+            (c) =>
+              `${tOr(`opt.${c.value}`, c.value)} ${t('opt.surcharge', { price: formatSen(c.price_sen) })}`
+          )
+          .join(', ')
+      : ''
+  );
   const noteLen = $derived(charLength(note));
 
   const sugarLabel = (s: Sugar) =>
@@ -83,66 +99,90 @@
 </script>
 
 <Sheet open={item !== null} {onclose} labelledby="item-sheet-title" testid="item-sheet">
-  {#if item && choices}
-    <div class="hero">
-      <span class="hero__ic"><ProductIcon name={item.icon} /></span>
+  {#snippet hero()}
+    {#if item}
       <button
         type="button"
-        class="iconbtn hero__close"
+        class="close"
         data-autofocus
         aria-label={t('app.close')}
-        onclick={onclose}><Icon name="close" size={20} /></button
+        onclick={onclose}><Icon name="close" size={16} stroke={1.8} /></button
       >
-    </div>
-    <h2 class="title" id="item-sheet-title">{item.name}</h2>
-    {#if item.description}<p class="desc">{item.description}</p>{/if}
-    <p class="price base">{formatSen(item.price_sen)}</p>
-    {#if item.iced_only}<p class="note">{t('opt.servedIced')}</p>{/if}
-
-    {#if choices.temps.length}
-      <fieldset class="fs">
-        <legend class="label">{t('opt.temp')}</legend>
-        <div class="opts">
-          {#each choices.temps as c (c.value)}
-            <label class="opt">
-              <input type="radio" name="temp" value={c.value} bind:group={temp} />
-              <span
-                >{t(`opt.${c.value}`)}{#if c.price_sen}<small
-                    >{t('opt.surcharge', { price: formatSen(c.price_sen) })}</small
-                  >{/if}</span
-              >
-            </label>
-          {/each}
-        </div>
-      </fieldset>
+      {#if item.has_temp && !item.iced_only && item.icon !== 'cup'}
+        <svg
+          class="steam hero__steam"
+          width="96"
+          height="48"
+          viewBox="0 0 48 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.1"
+          stroke-linecap="round"
+          aria-hidden="true"
+          ><path d="M18 20c-2-2.5 2-4 0-7" /><path d="M24 21c-2-2.5 2-4 0-7" /><path
+            d="M30 20c-2-2.5 2-4 0-7"
+          /></svg
+        >
+      {/if}
+      <span class="hero__ic"><ProductIcon name={item.icon} /></span>
     {/if}
+  {/snippet}
 
-    {#if choices.sizes.length}
-      <fieldset class="fs">
-        <legend class="label">{t('opt.size')}</legend>
-        <div class="opts">
-          {#each choices.sizes as c (c.value)}
-            <label class="opt">
-              <input type="radio" name="size" value={c.value} bind:group={size} />
-              <span
-                >{t(`opt.${c.value}`)}{#if c.price_sen}<small
-                    >{t('opt.surcharge', { price: formatSen(c.price_sen) })}</small
-                  >{/if}</span
-              >
-            </label>
-          {/each}
-        </div>
-      </fieldset>
+  {#if item && choices}
+    <div class="titlerow">
+      <h2 class="head title" id="item-sheet-title">{item.name}</h2>
+      <span class="base">{formatSen(item.price_sen)}</span>
+    </div>
+    {#if item.description}<p class="desc">{item.description}</p>{/if}
+    {#if item.iced_only}<p class="desc">{t('opt.servedIced')}</p>{/if}
+
+    {#if choices.temps.length || choices.sizes.length}
+      <div class="pair" class:is-two={choices.temps.length > 0 && choices.sizes.length > 0}>
+        {#if choices.temps.length}
+          <fieldset class="fs">
+            <legend class="eyebrow">{t('opt.served')}</legend>
+            <div class="seg">
+              {#each choices.temps as c (c.value)}
+                <label class="seg__opt">
+                  <input type="radio" name="temp" value={c.value} bind:group={temp} />
+                  <span
+                    >{t(`opt.${c.value}`)}{#if c.price_sen}<small
+                        >{t('opt.surcharge', { price: formatSen(c.price_sen) })}</small
+                      >{/if}</span
+                  >
+                </label>
+              {/each}
+            </div>
+          </fieldset>
+        {/if}
+        {#if choices.sizes.length}
+          <fieldset class="fs">
+            <legend class="eyebrow">{t('opt.size')}</legend>
+            <div class="seg">
+              {#each choices.sizes as c (c.value)}
+                <label class="seg__opt">
+                  <input type="radio" name="size" value={c.value} bind:group={size} />
+                  <span
+                    >{t(`opt.${c.value}`)}{#if c.price_sen}<small
+                        >{t('opt.surcharge', { price: formatSen(c.price_sen) })}</small
+                      >{/if}</span
+                  >
+                </label>
+              {/each}
+            </div>
+          </fieldset>
+        {/if}
+      </div>
     {/if}
 
     {#if choices.sugars.length}
-      <fieldset class="fs">
-        <legend class="label">{t('opt.sugar')}</legend>
-        <div class="opts">
+      <fieldset class="fs sugar">
+        <legend class="eyebrow">{t('opt.sweetness')}</legend>
+        <div class="seg">
           {#each choices.sugars as c (c.value)}
-            <label class="opt">
+            <label class="seg__opt">
               <input type="radio" name="sugar" value={c.value} bind:group={sugar} />
-              <span>{t('opt.sugarPct', { n: c.value })}<small>{sugarLabel(c.value)}</small></span>
+              <span>{sugarLabel(c.value)}</span>
             </label>
           {/each}
         </div>
@@ -150,26 +190,38 @@
     {/if}
 
     {#if choices.extras.length}
-      <fieldset class="fs">
-        <legend class="label">{t('opt.extras')}</legend>
-        <div class="opts opts--2">
-          {#each choices.extras as c (c.value)}
-            <label class="opt">
-              <input type="checkbox" value={c.value} bind:group={extras} />
-              <span
-                >{tOr(`opt.${c.value}`, c.value)}<small
-                  >{t('opt.surcharge', { price: formatSen(c.price_sen) })}</small
-                ></span
-              >
-            </label>
-          {/each}
-        </div>
+      <button
+        type="button"
+        class="row extras"
+        aria-expanded={extrasOpen}
+        aria-controls="item-extras"
+        onclick={() => (extrasOpen = !extrasOpen)}
+      >
+        <span>{t('opt.extras')}</span>
+        <span class="row__val"
+          >{extrasSummary || t('opt.extrasNone')}<span class="chev"
+            ><Icon name="next" size={14} stroke={2} /></span
+          ></span
+        >
+      </button>
+      <fieldset class="fs extralist" id="item-extras" hidden={!extrasOpen}>
+        <legend class="sr-only">{t('opt.extras')}</legend>
+        {#each choices.extras as c (c.value)}
+          <label class="check">
+            <span class="check__t"
+              >{tOr(`opt.${c.value}`, c.value)}<small
+                >{t('opt.surcharge', { price: formatSen(c.price_sen) })}</small
+              ></span
+            >
+            <input type="checkbox" value={c.value} bind:group={extras} />
+          </label>
+        {/each}
       </fieldset>
     {/if}
 
-    <label class="field">
-      <span class="field__l">
-        <span class="label">{t('opt.notes')}</span>
+    <label class="note">
+      <span class="note__l">
+        <span class="eyebrow">{t('opt.notes')}</span>
         <span class="count" aria-hidden="true">{noteLen}/{LIMITS.maxNote}</span>
       </span>
       <input
@@ -196,7 +248,7 @@
     />
     <button
       type="button"
-      class="btn btn--primary btn--lg grow"
+      class="pbtn pbtn--dark pbtn--lg grow"
       disabled={unit === null}
       onclick={submit}
       data-testid="item-add"
@@ -207,63 +259,78 @@
 </Sheet>
 
 <style>
-  .hero {
-    position: relative;
-    height: 120px;
-    margin: 0 -20px;
+  .close {
+    position: absolute;
+    top: 20px;
+    left: 20px;
+    width: 44px;
+    height: 44px;
     display: grid;
     place-items: center;
-    background: var(--beige);
-    color: var(--kraft);
+    border-radius: 50%;
+    background: rgba(255, 253, 248, 0.7);
+    color: var(--ink);
+  }
+  .hero__steam {
+    position: absolute;
+    top: 34px;
   }
   .hero__ic {
-    width: 60px;
-    height: 60px;
+    width: 132px;
+    height: 132px;
+    margin-top: 40px;
   }
-  .hero__close {
-    position: absolute;
-    top: 12px;
-    right: 12px;
+  .titlerow {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 12px;
   }
   .title {
-    margin-top: 20px;
-    font-size: 20px;
-    font-weight: 500;
-    line-height: 1.3;
-  }
-  .desc {
-    margin-top: 6px;
-    color: var(--ink2);
+    font-size: 28px;
+    line-height: 1.25;
   }
   .base {
-    margin-top: 6px;
+    flex: none;
+    font-size: 16px;
+    color: var(--ink2);
   }
-  .note {
-    margin-top: 8px;
+  .desc {
+    margin-top: 10px;
+    font-size: 15px;
+    line-height: 1.6;
+    color: var(--ink2);
   }
   .fs {
-    margin-top: 24px;
     border: 0;
+    min-width: 0;
   }
   .fs legend {
-    width: 100%;
     padding-bottom: 10px;
   }
-  .opts {
+  .pair {
     display: grid;
-    grid-auto-flow: column;
-    grid-auto-columns: 1fr;
-    gap: 8px;
+    gap: 14px;
+    margin-top: 32px;
   }
-  .opts--2 {
-    grid-auto-flow: row;
-    grid-template-columns: 1fr 1fr;
+  .pair.is-two {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .opt {
+  .sugar {
+    margin-top: 28px;
+  }
+  .seg {
+    display: flex;
+    padding: 4px;
+    border-radius: var(--pill);
+    background: var(--bg);
+  }
+  .seg__opt {
     position: relative;
-    display: block;
+    flex: 1;
+    min-width: 0;
   }
-  .opt input {
+  .seg__opt input {
     position: absolute;
     inset: 0;
     width: 100%;
@@ -272,38 +339,99 @@
     opacity: 0;
     cursor: pointer;
   }
-  .opt span {
+  .seg__opt span {
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    min-height: 56px;
-    padding: 6px 4px;
-    border: 1px solid var(--line);
-    border-radius: var(--r);
-    background: var(--surface);
+    height: 100%;
+    min-height: 44px;
+    padding: 2px 6px;
+    border-radius: var(--pill);
+    font-size: 14px;
+    line-height: 1.25;
     text-align: center;
-    font-size: 15px;
-    line-height: 1.3;
+    color: var(--ink2);
+    transition:
+      background-color 0.15s,
+      box-shadow 0.15s;
   }
-  .opt small {
+  .seg__opt small {
     font-size: 13px;
+  }
+  .seg__opt input:checked + span {
+    background: var(--surface);
+    box-shadow: 0 2px 8px rgba(58, 46, 38, 0.1);
+    font-weight: 600;
+    color: var(--ink);
+  }
+  .seg__opt input:focus-visible + span {
+    outline: 2px solid var(--ink);
+    outline-offset: 1px;
+  }
+  .row {
+    width: 100%;
+    min-height: 56px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-top: 24px;
+    border-top: 1px solid var(--line-soft);
+    border-bottom: 1px solid var(--line-soft);
+    font-size: 15px;
+    text-align: left;
+  }
+  .row__val {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    font-size: 14px;
+    color: var(--ink2);
+    text-align: right;
+  }
+  .chev {
+    flex: none;
+    transition: transform 0.2s;
+  }
+  .extras[aria-expanded='true'] .chev {
+    transform: rotate(90deg);
+  }
+  .extralist {
+    border-bottom: 1px solid var(--line-soft);
+  }
+  .check {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    min-height: 52px;
+    cursor: pointer;
+  }
+  .check + .check {
+    border-top: 1px solid var(--line-soft);
+  }
+  .check__t {
+    font-size: 15px;
+  }
+  .check__t small {
+    margin-left: 8px;
+    font-size: 14px;
     color: var(--ink2);
   }
-  .opt input:checked + span {
-    border-color: var(--ink);
-    background: var(--bg);
-    box-shadow: inset 0 0 0 1px var(--ink);
-    font-weight: 500;
+  .check input {
+    flex: none;
+    width: 22px;
+    height: 22px;
+    margin: 0;
+    accent-color: var(--ink);
   }
-  .opt input:focus-visible + span {
-    outline: 2px solid var(--ink);
-    outline-offset: 2px;
-  }
-  .field {
+  .note {
+    display: block;
     margin-top: 24px;
   }
-  .field__l {
+  .note__l {
     display: flex;
     justify-content: space-between;
     align-items: baseline;
@@ -312,7 +440,33 @@
     font-size: 13px;
     color: var(--ink2);
   }
+  .note input {
+    display: block;
+    width: 100%;
+    height: 52px;
+    margin-top: 10px;
+    padding: 0 18px;
+    border: 1px solid var(--control-2);
+    border-radius: 16px;
+    background: var(--surface);
+    font-size: 16px;
+  }
+  .note input::placeholder {
+    color: var(--ink2);
+    opacity: 1;
+  }
+  .note input:focus {
+    outline: none;
+    border-color: var(--ink);
+  }
   .grow {
     flex: 1;
+    min-width: 0;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .seg__opt span,
+    .chev {
+      transition: none;
+    }
   }
 </style>

@@ -1,7 +1,8 @@
 <script lang="ts">
-  // Bottom sheet on a native modal <dialog>: the rest of the page is inert (focus trap),
-  // Escape closes, and focus returns to whatever opened it. Tapping the dimmed
-  // backdrop closes too.
+  // Full-screen item page on a native modal <dialog>: the rest of the page is inert
+  // (focus trap), Escape closes, and focus returns to whatever opened it. A caramel
+  // hero (the `hero` snippet) sits behind a white sheet that rises into place; the
+  // `footer` snippet is a bar pinned to the bottom.
   import type { Snippet } from 'svelte';
   import { settle } from '../tapguard.ts';
 
@@ -10,6 +11,7 @@
     onclose,
     labelledby,
     children,
+    hero,
     footer,
     testid,
     returnFocus
@@ -18,6 +20,7 @@
     onclose: () => void;
     labelledby: string;
     children: Snippet;
+    hero?: Snippet;
     footer?: Snippet;
     testid?: string;
     /** Fallback focus target (selector) when the opener is gone after closing. */
@@ -63,7 +66,8 @@
   }
 </script>
 
-<!-- Escape is handled natively by <dialog>; the click handler only catches backdrop taps. -->
+<!-- Escape is handled natively by <dialog>; the click handler only catches backdrop taps
+     (visible beside the page on wide screens). -->
 <dialog
   bind:this={dialog}
   class="sheet"
@@ -73,62 +77,72 @@
   onclick={onBackdrop}
 >
   {#if open}
-    <div class="sheet__body">
-      <div class="sheet__scroll">{@render children()}</div>
-      {#if footer}<div class="sheet__foot">{@render footer()}</div>{/if}
+    <div class="sheet__scroll">
+      {#if hero}<div class="sheet__hero">{@render hero()}</div>{/if}
+      <div class="sheet__body">{@render children()}</div>
     </div>
+    {#if footer}<div class="sheet__foot">{@render footer()}</div>{/if}
   {/if}
 </dialog>
 
 <style>
   .sheet {
     position: fixed;
-    inset: auto 0 0 0;
+    inset: 0;
     margin: 0 auto;
     width: min(100%, var(--col));
     max-width: 100%;
-    max-height: 92vh;
-    max-height: 92dvh;
+    height: 100%;
+    max-height: none;
     padding: 0;
     border: 0;
-    border-top: 1px solid var(--line);
-    border-radius: var(--r) var(--r) 0 0;
-    background: var(--surface);
+    background: var(--caramel);
     color: var(--ink);
     overflow: hidden;
   }
   .sheet[open] {
     display: flex;
-    animation: sheet-up 0.22s ease-out;
+    flex-direction: column;
   }
   .sheet::backdrop {
     background: var(--scrim);
   }
-  .sheet__body {
-    display: flex;
-    flex-direction: column;
-    width: 100%;
-    max-height: inherit;
-    min-height: 0;
-  }
   .sheet__scroll {
-    overflow-y: auto;
-    overscroll-behavior: contain;
-    padding: 0 20px 16px;
     flex: 1;
     min-height: 0;
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .sheet__hero {
+    position: relative;
+    flex: none;
+    height: 250px;
+    display: grid;
+    place-items: center;
+    color: var(--stroke);
+  }
+  .sheet__body {
+    flex: 1 0 auto;
+    margin-top: -24px;
+    padding: 30px 28px 24px;
+    border-radius: 32px 32px 0 0;
+    background: var(--surface);
+    box-shadow: 0 -10px 40px rgba(58, 46, 38, 0.08);
+    animation: rise 0.5s cubic-bezier(0.2, 1.1, 0.4, 1) both;
   }
   .sheet__foot {
+    flex: none;
     display: flex;
     gap: 12px;
     align-items: center;
-    padding: 12px 16px calc(12px + var(--safe-b));
-    border-top: 1px solid var(--line);
+    padding: 16px var(--gutter) calc(20px + var(--safe-b));
     background: var(--surface);
   }
-  @keyframes sheet-up {
+  @keyframes rise {
     from {
-      transform: translateY(24px);
+      transform: translateY(30px);
       opacity: 0.4;
     }
     to {
@@ -136,9 +150,10 @@
       opacity: 1;
     }
   }
-  @media (prefers-reduced-motion: reduce) {
-    .sheet[open] {
-      animation: none;
+  @media (min-width: 520px) {
+    .sheet {
+      border-left: 1px solid var(--line);
+      border-right: 1px solid var(--line);
     }
   }
 </style>
