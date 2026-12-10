@@ -64,6 +64,18 @@ export interface Settings {
   business_name: string;
   online_paused: boolean;
   timezone: string;
+  /** Business info for the About sheet (Q7). NULL = not shown. */
+  halal_status?: string | null;
+  opening_hours?: string | null;
+  location?: string | null;
+  location_url?: string | null;
+  contact_phone?: string | null;
+}
+
+/** What can change while a customer looks at the menu (polled, small payload). */
+export interface LiveState {
+  items: { id: string; sold_out: boolean }[];
+  online_paused: boolean;
 }
 
 export interface Menu {
@@ -85,9 +97,24 @@ export async function fetchMenu(): Promise<Menu> {
     request<PricingOption[]>(
       '/rest/v1/option_prices?select=code,kind,price_sen,sort,active&order=sort'
     ),
-    request<Settings[]>('/rest/v1/settings?select=business_name,online_paused,timezone')
+    request<Settings[]>(`/rest/v1/settings?select=${SETTINGS_COLUMNS}`)
   ]);
   return { categories, items, options, settings: settings[0] ?? null };
+}
+
+const SETTINGS_COLUMNS =
+  'business_name,online_paused,timezone,halal_status,opening_hours,location,location_url,contact_phone';
+
+/**
+ * Sold-out flags + the pause switch only (Q8): about 1 KB, polled every 30 s while the
+ * menu or cart is on screen. The full menu is fetched again only on resume.
+ */
+export async function fetchLiveState(): Promise<LiveState> {
+  const [items, settings] = await Promise.all([
+    request<{ id: string; sold_out: boolean }[]>('/rest/v1/menu_items?select=id,sold_out'),
+    request<{ online_paused: boolean }[]>('/rest/v1/settings?select=online_paused')
+  ]);
+  return { items, online_paused: settings[0]?.online_paused ?? false };
 }
 
 export interface CreateOrderBody {
@@ -95,6 +122,8 @@ export interface CreateOrderBody {
   pickup_name: string;
   note: string | null;
   method: 'tng' | 'fpx';
+  /** Random id of this checkout attempt (Q9): a retry returns the same order. */
+  request_id?: string;
 }
 
 export interface CreateOrderResult {

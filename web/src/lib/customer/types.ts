@@ -8,6 +8,7 @@
 import type {
   CreateOrderBody,
   CreateOrderResult,
+  LiveState,
   Menu,
   MockPaymentInfo,
   OrderStatusView
@@ -16,6 +17,7 @@ import type {
 export type {
   CreateOrderBody,
   CreateOrderResult,
+  LiveState,
   Menu,
   MenuItem,
   MockPaymentInfo,
@@ -34,6 +36,8 @@ export interface CustomerApi {
   /** False when the production build has no Supabase URL/key. */
   readonly configured: boolean;
   fetchMenu(): Promise<Menu>;
+  /** Sold-out flags and the pause switch only (cheap; polled while the menu is shown). */
+  fetchLiveState(): Promise<LiveState>;
   /** Sends ONLY item ids, options, qty and notes. The server prices everything. */
   createOrder(body: CreateOrderBody): Promise<CreateOrderResult>;
   /** null when the token is unknown. */

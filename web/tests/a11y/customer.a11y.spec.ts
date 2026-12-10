@@ -59,7 +59,6 @@ test('A11Y-C2 item options sheet, item in cart, menu paused', async ({ page }) =
   await menu(page);
   await item(page, 'latte').locator('.item__main').click();
   await expect(page.getByTestId('item-sheet')).toBeVisible();
-  await page.getByRole('button', { name: /^Extras/ }).click();
   await scan(page, 'item sheet');
   await page.getByTestId('item-add').click();
   await expect(page.getByTestId('cart-bar')).toBeVisible();

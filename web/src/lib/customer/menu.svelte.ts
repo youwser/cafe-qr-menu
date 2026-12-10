@@ -8,6 +8,8 @@ import { loadCustomerApi } from './api.ts';
 import type { Menu, MenuItem } from './types.ts';
 
 const STALE_MS = 15_000;
+/** While the menu or cart is on screen, sold-out / paused are re-checked this often (Q8). */
+export const LIVE_POLL_MS = 30_000;
 
 class MenuStore {
   menu = $state<Menu | null>(null);
@@ -63,6 +65,68 @@ class MenuStore {
       }
     })();
     return this.#inflight;
+  }
+
+  /**
+   * Re-check only what changes during service (sold out, paused): a small request, not
+   * the whole menu. If the set of items changed (one switched off / on), reload fully.
+   */
+  async refreshLive(): Promise<void> {
+    // a full reload in flight may have started before the change: check after it
+    if (this.#inflight) await this.#inflight.catch(() => {});
+    if (!this.menu) return;
+    try {
+      const api = await loadCustomerApi();
+      const live = await api.fetchLiveState();
+      if (this.#inflight) await this.#inflight.catch(() => {});
+      const cur = this.menu;
+      if (!cur) return;
+      const flags = new Map(live.items.map((i) => [i.id, i.sold_out]));
+      if (flags.size !== cur.items.length || cur.items.some((i) => !flags.has(i.id))) {
+        void this.load();
+        return;
+      }
+      const soldChanged = cur.items.some((i) => flags.get(i.id) !== i.sold_out);
+      const pauseChanged = (cur.settings?.online_paused ?? false) !== live.online_paused;
+      if (!soldChanged && !pauseChanged) return;
+      this.menu = {
+        ...cur,
+        items: soldChanged
+          ? cur.items.map((i) => ({ ...i, sold_out: flags.get(i.id) ?? i.sold_out }))
+          : cur.items,
+        settings: cur.settings && { ...cur.settings, online_paused: live.online_paused }
+      };
+    } catch {
+      /* keep what we have; the next tick or resume tries again */
+    }
+  }
+
+  /**
+   * Poll refreshLive() every LIVE_POLL_MS while the page is visible; stop while hidden
+   * (the resume handler reloads when it comes back); check at once when back online.
+   * Returns the cleanup for onMount.
+   */
+  liveWhileVisible(): () => void {
+    let timer: ReturnType<typeof setInterval> | undefined;
+    const stop = () => {
+      clearInterval(timer);
+      timer = undefined;
+    };
+    const start = () => {
+      stop();
+      if (document.visibilityState === 'visible') {
+        timer = setInterval(() => void this.refreshLive(), LIVE_POLL_MS);
+      }
+    };
+    const onOnline = () => void this.refreshLive();
+    document.addEventListener('visibilitychange', start);
+    window.addEventListener('online', onOnline);
+    start();
+    return () => {
+      stop();
+      document.removeEventListener('visibilitychange', start);
+      window.removeEventListener('online', onOnline);
+    };
   }
 
   /** Load once, or again if older than a few seconds. Joins a load already in flight. */

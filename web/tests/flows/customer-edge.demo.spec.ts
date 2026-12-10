@@ -105,11 +105,9 @@ test('C14 large text (200 % zoom): no sideways scroll, the whole order can still
   await fillName(page, 'Big');
   await expect(page.getByTestId('pay')).toBeInViewport();
   await page.getByTestId('pay').click();
-  // The payment page belongs to the gateway (payments are out of scope). The demo's mock
-  // page standing in for it is not built for 200 %: its fixed footer covers its Pay
-  // button, so that one tap is made directly.
+  // The demo's mock gateway page fits 200 % too now (Q11): a real tap on its Pay button.
   await expect(page).toHaveURL(/\/pay\/mock\//);
-  await page.getByTestId('mock-pay').evaluate((b) => (b as HTMLButtonElement).click());
+  await page.getByTestId('mock-pay').click();
   await expect(page).toHaveURL(/\/order\//);
   await expect(page.getByTestId('order-no')).toHaveText('A013');
   await noSideways(page);

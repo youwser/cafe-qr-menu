@@ -3,17 +3,38 @@
   // settings, so it stays data-driven) and a quiet open / paused state.
   import { t } from '#lib/i18n/index.svelte.ts';
 
+  import Icon from './Icon.svelte';
+
   let {
     name,
     paused = null,
-    offline = false
-  }: { name: string; paused?: boolean | null; offline?: boolean } = $props();
+    offline = false,
+    onabout
+  }: {
+    name: string;
+    paused?: boolean | null;
+    offline?: boolean;
+    /** Business info exists: a small (i) button opens the About sheet. */
+    onabout?: () => void;
+  } = $props();
   // "Kopi Kinari (placeholder)" -> "Kopi Kinari": the wordmark shows the name only
   const short = $derived(/^(.*?)\s*\(.*\)\s*$/.exec(name)?.[1] || name);
 </script>
 
 <header class="crow hdr">
-  <h1 class="wordmark">{short}</h1>
+  <div class="brand">
+    <h1 class="wordmark">{short}</h1>
+    {#if onabout}
+      <button
+        type="button"
+        class="cbtn about"
+        aria-label={t('about.open', { name: short })}
+        aria-haspopup="dialog"
+        onclick={onabout}
+        data-testid="about-open"><Icon name="info" size={20} stroke={1.6} /></button
+      >
+    {/if}
+  </div>
   <p class="crow__aside">
     {#if offline}
       <span class="dot is-off" aria-hidden="true"></span>
@@ -33,9 +54,19 @@
     flex-wrap: wrap;
     padding-top: 24px;
   }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    min-width: 0;
+  }
   h1 {
     min-width: 0;
     overflow-wrap: anywhere;
+  }
+  .about {
+    margin: -8px 0;
+    color: var(--label);
   }
   .crow__aside {
     flex-wrap: wrap;

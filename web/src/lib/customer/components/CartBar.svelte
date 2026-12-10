@@ -7,6 +7,7 @@
   import { resolve } from '$app/paths';
   import { t, tn } from '#lib/i18n/index.svelte.ts';
   import { formatSen } from '#lib/shared.ts';
+  import DockedToast from './DockedToast.svelte';
   import Icon from './Icon.svelte';
 
   let {
@@ -44,7 +45,8 @@
 </script>
 
 {#if count > 0}
-  <div class="bottombar">
+  <div class="bottombar" data-testid="bottom-bar">
+    <DockedToast />
     <a
       bind:this={bar}
       class="cartbar"

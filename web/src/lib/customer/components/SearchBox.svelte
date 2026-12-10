@@ -70,9 +70,13 @@
     background: var(--surface);
     box-shadow: var(--shadow-soft);
   }
-  .search:focus-within,
   .is-active .search {
     outline: 1.5px solid var(--control);
+  }
+  /* the pill carries the focus ring for the field inside it (Q10) */
+  .search:focus-within {
+    outline: 2px solid var(--ink);
+    outline-offset: 2px;
   }
   .search__ic {
     color: var(--muted-icon);

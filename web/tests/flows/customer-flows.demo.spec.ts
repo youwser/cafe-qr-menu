@@ -73,7 +73,6 @@ test('C3 mixed order: 2 drinks with different options + 2 pastries, edit a line,
   });
   // Matcha hot regular + oat milk = 14 + 2 = RM 16
   await addWithOptions(page, 'matcha', async (s) => {
-    await s.getByRole('button', { name: /^Extras/ }).click();
     await s.getByRole('checkbox', { name: /^Oat milk/ }).check();
   });
   await quickAdd(page, 'croissant', 'Butter Croissant'); // RM 8

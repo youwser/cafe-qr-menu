@@ -22,6 +22,18 @@ import { DEMO_CATEGORIES, DEMO_OPTIONS } from './menu-data.ts';
 export const CUSTOMER_DEMO_MARKER = 'kopi-demo-customer-adapter';
 
 const RATE_LIMIT = 30;
+
+/**
+ * The About sheet's business info in DEMO builds only. Clearly sample values: the real
+ * ones come from public.settings, which the seed leaves NULL (nothing is shown).
+ */
+const DEMO_BUSINESS_INFO = {
+  halal_status: 'Sample: no pork, no lard. Not halal-certified.',
+  opening_hours: 'Sample: Tue–Sun, 7:30 am – 2 pm\nClosed on Mondays',
+  location: 'Sample: Jalan Kinari, outside Block C (blue truck)',
+  location_url: 'https://www.google.com/maps/search/?api=1&query=Kuala+Lumpur',
+  contact_phone: '+60 12-345 6789'
+};
 const RATE_WINDOW_MS = 10 * 60_000;
 const NEXT: Partial<Record<OrderStatus, OrderStatus>> = {
   received: 'preparing',
@@ -41,6 +53,7 @@ export interface CustomerDemoOptions {
 
 function httpStatus(code: OrderErrorCode): number {
   if (code === 'rate_limited') return 429;
+  if (code === 'busy') return 503;
   if (['online_paused', 'item_sold_out', 'item_unavailable'].includes(code)) return 409;
   return 400;
 }
@@ -93,13 +106,35 @@ export function createDemoCustomerApi(
         settings: {
           business_name: s.settings.businessName,
           online_paused: s.settings.onlinePaused,
-          timezone: db.tz
+          timezone: db.tz,
+          ...DEMO_BUSINESS_INFO
         }
+      })),
+
+    fetchLiveState: () =>
+      call((s) => ({
+        items: s.items.filter((i) => i.active).map(({ id, sold_out }) => ({ id, sold_out })),
+        online_paused: s.settings.onlinePaused
       })),
 
     createOrder: (body) =>
       call((s) => {
         const input = parseCreateOrderRequest(body);
+        // a retried checkout gets the order it already created (like create_online_order)
+        const again = input.request_id
+          ? s.orders.find((o) => o.request_id === input.request_id)
+          : undefined;
+        if (again) {
+          if (again.pickup_name !== input.pickup_name || again.payment_method !== input.method) {
+            throw new OrderError('invalid_cart', 'request id already used');
+          }
+          return {
+            token: again.public_token,
+            redirectUrl: `/pay/mock/${again.gateway_ref}?return=${encodeURIComponent(returnPath(again))}`,
+            totalSen: again.total_sen,
+            expiresAt: again.expires_at!
+          };
+        }
         if (s.settings.onlinePaused) throw new OrderError('online_paused');
         const now = db.now();
         s.rate = s.rate.filter((t) => t > now - RATE_WINDOW_MS);
@@ -120,6 +155,7 @@ export function createDemoCustomerApi(
           gatewayRef: ref,
           expiresAt
         });
+        o.request_id = input.request_id;
         return {
           token: o.public_token,
           redirectUrl: `/pay/mock/${ref}?return=${encodeURIComponent(returnPath(o))}`,

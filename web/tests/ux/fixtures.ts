@@ -109,6 +109,12 @@ export interface Backend {
   mockPayPosts: number;
   /** menu_items.image_url per item id (others stay null) */
   images: Record<string, string>;
+  /** item ids currently sold out (mutable during a test) */
+  soldOut: string[];
+  /** business info columns of public.settings (default: all NULL, like the seed) */
+  info: Record<string, string | null>;
+  /** request URLs (path + query) of every API call, in order */
+  calls: string[];
 }
 
 /** 1×1 PNG in a coffee colour. */
@@ -137,6 +143,9 @@ export async function fakeBackend(page: Page, init: Partial<Backend> = {}): Prom
     statusCalls: [],
     mockPayPosts: 0,
     images: {},
+    soldOut: [],
+    info: {},
+    calls: [],
     ...init
   };
   await page.route(`${API}/**`, async (route) => {
@@ -153,6 +162,7 @@ export async function fakeBackend(page: Page, init: Partial<Backend> = {}): Prom
     if (b.latencyMs) await new Promise((r) => setTimeout(r, b.latencyMs));
     const url = new URL(req.url());
     const p = url.pathname;
+    b.calls.push(`${p}${url.search}`);
     // item pictures: "missing" in the file name answers 404, anything else a small PNG
     if (p.startsWith('/storage/v1/object/public/'))
       return p.includes('missing')
@@ -182,7 +192,8 @@ export async function fakeBackend(page: Page, init: Partial<Backend> = {}): Prom
           image_url: b.images[i.id] ?? null,
           sort: n * 10,
           active: true,
-          ...i
+          ...i,
+          ...(b.soldOut.includes(i.id) ? { sold_out: true } : {})
         }))
       );
     if (p === '/rest/v1/option_prices') return json(route, OPTIONS);
@@ -191,7 +202,13 @@ export async function fakeBackend(page: Page, init: Partial<Backend> = {}): Prom
         {
           business_name: 'Kopi Kinari (fixture)',
           online_paused: b.paused,
-          timezone: 'Asia/Kuala_Lumpur'
+          timezone: 'Asia/Kuala_Lumpur',
+          halal_status: null,
+          opening_hours: null,
+          location: null,
+          location_url: null,
+          contact_phone: null,
+          ...b.info
         }
       ]);
     if (p === '/rest/v1/rpc/get_order_status') {

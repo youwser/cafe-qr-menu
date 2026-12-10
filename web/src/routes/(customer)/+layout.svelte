@@ -27,7 +27,8 @@
 {@render children()}
 
 <div class="sr-only" aria-live="polite" aria-atomic="true" data-testid="live">{live.message}</div>
-{#if live.toast}
+<!-- floating only where no bottom bar shows it docked (DockedToast) -->
+{#if live.toast && live.docks === 0}
   {#key live.toast.id}
     <div class="toast" aria-hidden="true" data-testid="toast">{live.toast.text}</div>
   {/key}

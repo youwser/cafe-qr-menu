@@ -109,8 +109,7 @@ test('happy path: search, options, cart, TNG success, live status from the staff
   await sheet.getByRole('radio', { name: /^Iced/ }).check();
   await sheet.getByRole('radio', { name: /^Large/ }).check();
   await sheet.getByRole('radio', { name: /^Less/ }).check(); // sweetness 50%
-  // extras sit in a row that expands
-  await sheet.getByRole('button', { name: /^Extras/ }).click();
+  // extras are chips on the page (Q3: no extra tap to reveal them)
   await sheet.getByRole('checkbox', { name: /^Oat milk/ }).check();
   await sheet.getByTestId('item-note').fill('less ice');
   await sheet.getByTestId('item-qty-more').click();

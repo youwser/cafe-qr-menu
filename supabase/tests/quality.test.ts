@@ -229,8 +229,8 @@ describe('Q16 SEC-01 order flooding', () => {
        values ('mock', 'evt_old', 'payment.failed', $1, '{}')`,
       [old.order_id]
     );
-    const [{ n }] = await asAdmin<{ n: number }>(`select private.purge_expired_orders() as n`);
-    expect(n).toBe(1);
+    const purged = await asAdmin<{ n: number }>(`select private.purge_expired_orders() as n`);
+    expect(purged[0]!.n).toBe(1);
     const left = await asAdmin<{ id: string }>(`select id from public.orders order by created_at`);
     expect(left.map((r) => r.id).sort()).toEqual([recent.order_id, open.order_id].sort());
     expect(

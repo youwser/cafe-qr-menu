@@ -18,7 +18,8 @@
     unitPrice
   } from '#lib/customer/menu.ts';
   import { menuStore } from '#lib/customer/menu.svelte.ts';
-  import { checkoutSignature, reusableOrder } from '#lib/customer/persist.ts';
+  import { attemptId, clearAttempt } from '#lib/customer/checkout-id.ts';
+  import { browserStorage, checkoutSignature, reusableOrder } from '#lib/customer/persist.ts';
   import { recentOrders } from '#lib/customer/recent.svelte.ts';
   import { onResume } from '#lib/customer/resume.ts';
   import { blocked, settle } from '#lib/customer/tapguard.ts';
@@ -28,6 +29,7 @@
   import { charLength, cleanText, formatSen, LIMITS } from '#lib/shared.ts';
   import Banner from '#lib/customer/components/Banner.svelte';
   import CartLineRow from '#lib/customer/components/CartLineRow.svelte';
+  import DockedToast from '#lib/customer/components/DockedToast.svelte';
   import Hint from '#lib/customer/components/Hint.svelte';
   import Icon from '#lib/customer/components/Icon.svelte';
   import { firstVisit } from '#lib/customer/hints.ts';
@@ -186,7 +188,11 @@
         }
       }
 
-      const r = await api.createOrder(body);
+      // Same id for every try of this checkout until a reply arrives (Q9): if a reply is
+      // lost and Pay is tapped again, the server returns the order it already made.
+      const request_id = attemptId(browserStorage(), signature, Date.now());
+      const r = await api.createOrder({ ...body, request_id });
+      clearAttempt(browserStorage());
       recentOrders.add({
         token: r.token,
         createdAt: Date.now(),
@@ -250,7 +256,9 @@
       cart.reload();
       recentOrders.reload();
     });
+    const stopLive = menuStore.liveWhileVisible();
     return () => {
+      stopLive();
       window.removeEventListener('pageshow', reset);
       stop();
     };
@@ -443,21 +451,20 @@
       </label>
     </section>
 
-    <section class="block">
-      <PaymentMethods bind:value={cart.method} />
-      <p class="hint">{t('cart.priceNote')}</p>
-    </section>
+    <p class="block hint">{t('cart.priceNote')}</p>
   {/if}
 </main>
 
 {#if cart.lines.length > 0}
-  <div class="bottombar paybar">
+  <div class="bottombar paybar" data-testid="bottom-bar">
+    <DockedToast />
     <div class="totals">
       <span>{t('cart.total')}</span>
       <span class="head totals__n" aria-live="polite" data-testid="cart-total"
         >{formatSen(total)}</span
       >
     </div>
+    <div class="method"><PaymentMethods bind:value={cart.method} /></div>
     <button
       type="button"
       class="pbtn pbtn--go pbtn--lg pbtn--block"
@@ -490,7 +497,11 @@
 
 <style>
   .cust.has-pay {
-    padding-bottom: calc(170px + var(--safe-b));
+    padding-bottom: calc(230px + var(--safe-b));
+  }
+  /* focused fields stay clear of the taller pay bar (payment switch + Pay) */
+  :global(html:has(.cust.has-pay)) {
+    scroll-padding-bottom: calc(220px + var(--safe-b));
   }
   .title {
     margin: 18px var(--gutter) 0;
@@ -553,7 +564,6 @@
   }
   .fld input:focus,
   .fld textarea:focus {
-    outline: none;
     border-color: var(--ink);
   }
   .fld input[aria-invalid='true'] {
@@ -581,11 +591,14 @@
     padding-top: 18px;
     background: var(--bg);
   }
+  .method {
+    padding-bottom: 10px;
+  }
   .totals {
     display: flex;
     justify-content: space-between;
     align-items: baseline;
-    padding-bottom: 14px;
+    padding-bottom: 10px;
     font-size: 15px;
     color: var(--ink2);
   }

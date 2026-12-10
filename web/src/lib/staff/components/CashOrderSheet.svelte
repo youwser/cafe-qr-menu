@@ -366,9 +366,8 @@
     color: var(--ink2);
   }
   .search:focus-within {
-    box-shadow:
-      0 0 0 1.5px var(--ink),
-      var(--shadow-soft);
+    outline: 2px solid var(--ink);
+    outline-offset: 2px;
   }
   .search input {
     flex: 1;

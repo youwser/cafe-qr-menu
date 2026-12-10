@@ -306,11 +306,16 @@
     flex-direction: column;
     padding-bottom: calc(24px + var(--safe-b));
   }
+  /* wraps at 200 % text: a nowrap row here made the page wider than the screen, the
+     phone zoomed out and the footer landed over the Pay button (Q11) */
   .crow__aside {
-    gap: 6px;
-    white-space: nowrap;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 4px 6px;
+    min-width: 0;
   }
   .mocktag {
+    white-space: nowrap;
     padding: 0 6px;
     border: 1px solid var(--control);
     border-radius: var(--pill);

@@ -23,6 +23,7 @@
   import { formatSen } from '#lib/shared.ts';
   import { isTerminal } from '#lib/status.ts';
   import Banner from '#lib/customer/components/Banner.svelte';
+  import AboutSheet from '#lib/customer/components/AboutSheet.svelte';
   import BrandHeader from '#lib/customer/components/BrandHeader.svelte';
   import CartBar from '#lib/customer/components/CartBar.svelte';
   import FeaturedCard from '#lib/customer/components/FeaturedCard.svelte';
@@ -41,12 +42,25 @@
   let online = $state(true);
   /** First visit on this phone: one-line tip above the menu (shown once). */
   let menuTip = $state(firstVisit('menu'));
+  let aboutOpen = $state(false);
 
   /** The owner features a drink by putting it in this category ("This week" card). */
   const FEATURED_CATEGORY = 'special';
 
   const menu = $derived(menuStore.menu);
   const brand = $derived(menu?.settings?.business_name ?? BRAND_FALLBACK);
+  // business info for the About sheet: only fields that are set (Q7)
+  const info = $derived.by(() => {
+    const s = menu?.settings;
+    return {
+      halal_status: s?.halal_status ?? null,
+      opening_hours: s?.opening_hours ?? null,
+      location: s?.location ?? null,
+      location_url: s?.location_url ?? null,
+      contact_phone: s?.contact_phone ?? null
+    };
+  });
+  const hasInfo = $derived(Object.values(info).some((v) => !!v));
   const catLabel = (c: { id: string; name: string }) => tOr(`cat.${c.id}`, c.name);
 
   const sections = $derived(
@@ -110,6 +124,27 @@
   }
 
   // ---- add to cart ---------------------------------------------------------------
+  /**
+   * The toast docks on the cart bar and the bar grows upwards for a moment (Q6): if the
+   * row just tapped would end up under it, move the page up so the row stays in view.
+   */
+  async function keepRowClear(itemId: string) {
+    await tick();
+    const row = document.querySelector(`li[data-item-id="${CSS.escape(itemId)}"]`);
+    if (!row) return;
+    const dock = document.querySelector('[data-testid="bottom-bar"] [data-testid="toast"]');
+    const bar = document.querySelector('[data-testid="cart-bar"]');
+    const top = (dock ?? bar)?.getBoundingClientRect().top;
+    if (top === undefined) return;
+    const r = row.getBoundingClientRect();
+    const over = r.bottom - (top - 8);
+    // only a row the customer can see right now (not one far below or under the bar)
+    if (over > 0 && r.top < top && r.top - over >= 0) {
+      settle(); // the rows move under the finger
+      window.scrollBy({ top: over, behavior: 'instant' });
+    }
+  }
+
   function addLine(line: CartLine, name: string) {
     const first = cart.count === 0;
     const r = cart.add(line);
@@ -140,7 +175,8 @@
 
   function quickAdd(item: MenuItem) {
     if (item.sold_out || blocked()) return;
-    addLine({ item_id: item.id, qty: 1, options: defaultOptions(item), note: null }, item.name);
+    if (addLine({ item_id: item.id, qty: 1, options: defaultOptions(item), note: null }, item.name))
+      void keepRowClear(item.id);
   }
 
   /** "−" on a menu row: one less of the most recently added line of that item. */
@@ -156,6 +192,7 @@
     if (removing) settle(); // the pill turns back into "+" under the finger
     const msg = t('menu.removedOne', { name: item.name });
     live.showToast(msg);
+    void keepRowClear(item.id);
     live.announce(
       cart.count ? `${msg}. ${tn('cart.items', cart.count)}, ${formatSen(total)}` : msg
     );
@@ -204,7 +241,9 @@
       recentOrders.reload();
       cart.reload();
     });
+    const stopLive = menuStore.liveWhileVisible();
     return () => {
+      stopLive();
       window.removeEventListener('scroll', onScroll);
       window.removeEventListener('online', onOnline);
       window.removeEventListener('offline', onOffline);
@@ -221,6 +260,7 @@
     name={brand}
     paused={menu && !menuStore.failed ? menuStore.paused : null}
     offline={menuStore.failed && !online}
+    onabout={hasInfo && !menuStore.failed ? () => (aboutOpen = true) : undefined}
   />
 
   {#if menuStore.notConfigured}
@@ -368,6 +408,16 @@
 <!-- no menu to price the order with: the offline screen's "Order saved" card stands in -->
 {#if !menuStore.failed}
   <CartBar count={cart.count} totalSen={total} paused={!!menu && menuStore.paused} />
+{/if}
+
+{#if hasInfo}
+  <AboutSheet
+    open={aboutOpen}
+    name={brand.replace(/\s*\(.*\)\s*$/, '') || brand}
+    {info}
+    sample={menuStore.demo}
+    onclose={() => (aboutOpen = false)}
+  />
 {/if}
 
 {#if menuStore.catalog && menu}

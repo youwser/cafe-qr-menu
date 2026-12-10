@@ -29,6 +29,8 @@ export interface DemoOrder extends Omit<BoardOrder, 'order_no' | 'business_date'
   public_token: string;
   gateway_ref: string | null;
   expires_at: string | null;
+  /** Checkout request id (create-order retries return this order). */
+  request_id?: string | null;
 }
 
 export interface DemoState {

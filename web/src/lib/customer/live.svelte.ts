@@ -2,9 +2,17 @@
  * One polite aria-live region and one toast for the customer pages (rendered by the
  * (customer) layout), so screen readers hear cart and status changes.
  */
+/** How long a toast stays: short, it only confirms what the screen already shows. */
+export const TOAST_MS = 1600;
+
 class Live {
   message = $state('');
   toast = $state<{ id: number; text: string } | null>(null);
+  /**
+   * Bottom bars (cart bar, pay bar) currently on screen that show the toast docked on top
+   * of themselves (Q6). With none, the layout shows it floating at the bottom.
+   */
+  docks = $state(0);
   #timer: ReturnType<typeof setTimeout> | undefined;
   #n = 0;
 
@@ -14,7 +22,13 @@ class Live {
     setTimeout(() => (this.message = text), 40);
   }
 
-  showToast(text: string, ms = 2000): void {
+  /** A bottom bar shows the toast from now on. Returns the undo for its unmount. */
+  dock(): () => void {
+    this.docks++;
+    return () => this.docks--;
+  }
+
+  showToast(text: string, ms = TOAST_MS): void {
     clearTimeout(this.#timer);
     this.toast = { id: ++this.#n, text };
     this.#timer = setTimeout(() => (this.toast = null), ms);

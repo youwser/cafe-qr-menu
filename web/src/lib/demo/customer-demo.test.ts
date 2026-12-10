@@ -77,4 +77,45 @@ describe('demo customer api', () => {
     for (let i = 0; i < 30; i++) await api.createOrder(body);
     expect(await code(api.createOrder(body))).toBe('rate_limited');
   });
+
+  it('a retried checkout (same request id) returns the same order (Q9)', async () => {
+    const { api, db } = setup();
+    const request_id = '3f2b8c1e-6a4d-4f7e-9b0a-1c2d3e4f5a6b';
+    const a = await api.createOrder({ ...body, request_id });
+    const b = await api.createOrder({ ...body, request_id });
+    expect(b.token).toBe(a.token);
+    expect(b.redirectUrl).toBe(a.redirectUrl);
+    const c = await api.createOrder({
+      ...body,
+      request_id: 'a3f2b8c1-6a4d-4f7e-9b0a-1c2d3e4f5a6b'
+    });
+    expect(c.token).not.toBe(a.token);
+    expect(db.tx((s) => s.orders.filter((o) => o.status === 'awaiting_payment').length)).toBe(2);
+  });
+
+  it('live state: only sold-out flags and the pause switch, cheap to poll (Q8)', async () => {
+    const { api, staff } = setup();
+    await staff.signIn('o@x', 'pw');
+    await staff.setSoldOut('croissant', true);
+    await staff.setOnlinePaused(true);
+    const live = await api.fetchLiveState();
+    expect(live.online_paused).toBe(true);
+    expect(live.items.find((i) => i.id === 'croissant')).toEqual({
+      id: 'croissant',
+      sold_out: true
+    });
+    expect(Object.keys(live.items[0]!).sort()).toEqual(['id', 'sold_out']);
+  });
+
+  it('settings carry the sample business info, labelled as sample (Q7)', async () => {
+    const { api } = setup();
+    const m = await api.fetchMenu();
+    expect(m.settings).toMatchObject({
+      halal_status: expect.stringMatching(/sample/i),
+      opening_hours: expect.any(String),
+      location: expect.any(String),
+      location_url: expect.stringMatching(/^https:\/\//),
+      contact_phone: expect.stringMatching(/^\+?[0-9 -]+$/)
+    });
+  });
 });

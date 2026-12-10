@@ -36,4 +36,10 @@ describe('checkout errors', () => {
     expect(describeCheckoutError(new TypeError('x')).retryable).toBe(true);
     expect(d('something_new').key).toBe('checkout.generic');
   });
+
+  it('the whole shop is busy (SEC-01 cap): a friendly "try again in a minute" (Q16b)', async () => {
+    expect(d('busy', undefined, 503)).toMatchObject({ key: 'checkout.busy', retryable: true });
+    const { en } = await import('#lib/i18n/en.ts');
+    expect(en['checkout.busy']).toMatch(/very busy.*try again in a minute/i);
+  });
 });

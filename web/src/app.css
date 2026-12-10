@@ -141,6 +141,9 @@ a {
   text-decoration-color: var(--kraft);
 }
 
+/* One clear focus ring everywhere (Q10): 2 px roasted brown, 2 px away from the control.
+   --ink on the page / cards is 11:1, far above the 3:1 AA needs for a focus indicator.
+   Text fields show it on every focus (browsers treat typing focus as focus-visible). */
 :focus-visible {
   outline: 2px solid var(--ink);
   outline-offset: 2px;
@@ -249,7 +252,6 @@ ol {
 }
 .field input:focus,
 .field textarea:focus {
-  outline: none;
   border-color: var(--ink);
 }
 

@@ -14,6 +14,7 @@ const realApi: CustomerApi = {
   demo: false,
   configured: isConfigured,
   fetchMenu: pub.fetchMenu,
+  fetchLiveState: pub.fetchLiveState,
   createOrder: pub.createOrder,
   getOrderStatus: pub.getOrderStatus,
   getMockPayment: pub.getMockPayment,
