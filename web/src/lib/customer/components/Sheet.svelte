@@ -3,7 +3,11 @@
   // (focus trap), Escape closes, and focus returns to whatever opened it. A caramel
   // hero (the `hero` snippet) sits behind a white sheet that rises into place; the
   // `footer` snippet is a bar pinned to the bottom.
-  import type { Snippet } from 'svelte';
+  // It feels like a page, so it gets a history entry (SvelteKit shallow routing): the
+  // phone's Back button / swipe-back closes it instead of leaving the site (C12).
+  import { untrack, type Snippet } from 'svelte';
+  import { pushState } from '$app/navigation';
+  import { page } from '$app/state';
   import { settle } from '../tapguard.ts';
 
   let {
@@ -29,6 +33,11 @@
 
   let dialog = $state<HTMLDialogElement>();
   let opener: HTMLElement | null = null;
+  /** Id of the history entry this sheet pushed while open (0 = none). */
+  let entry = 0;
+  let nextEntry = Date.now();
+  /** Closing because of Back: no finger on the page, so no double-tap guard. */
+  let closingByBack = false;
 
   $effect(() => {
     const d = dialog;
@@ -42,13 +51,33 @@
       d.querySelector<HTMLElement>(
         '[data-autofocus], button:not([disabled]), input, textarea'
       )?.focus();
+      entry = ++nextEntry;
+      pushState('', { ...untrack(() => page.state), sheet: entry });
     } else if (!open && d.open) {
       d.close();
     }
   });
 
+  // Back pressed while open: our entry is gone from the top of the history.
+  $effect(() => {
+    const top = page.state.sheet;
+    if (entry && top !== entry) {
+      entry = 0;
+      closingByBack = true;
+      dialog?.close();
+    }
+  });
+
   function handleClose() {
-    settle(); // the page under the finger is revealed: swallow a double tap
+    // Closed from inside (×, Escape, Add): drop the entry we pushed, so Back does not
+    // need an extra press.
+    if (entry) {
+      const mine = page.state.sheet === entry;
+      entry = 0;
+      if (mine) history.back();
+    }
+    if (!closingByBack) settle(); // the page under the finger is revealed: swallow a double tap
+    closingByBack = false;
     document.documentElement.classList.remove('is-locked');
     const target =
       opener?.isConnected && !opener.hasAttribute('disabled')

@@ -1,6 +1,11 @@
 // See https://svelte.dev/docs/kit/types#app.d.ts
 declare global {
-  namespace App {}
+  namespace App {
+    interface PageState {
+      /** An item sheet is open in this history entry (Back closes it). */
+      sheet?: number;
+    }
+  }
 }
 
 interface ImportMetaEnv {
