@@ -31,7 +31,7 @@ export const en = {
   'menu.updated': 'Updated {name}',
   'menu.categories': 'Menu categories',
   'menu.pill': 'Your order {no} · {status}',
-  'menu.pausedTitle': 'Online ordering is paused',
+  'menu.pausedTitle': 'Taking a short pause',
   'menu.cartBar': '{items} · {total}',
   'menu.results.one': '1 result for “{q}”',
   'menu.results.other': '{n} results for “{q}”',

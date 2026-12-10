@@ -6,15 +6,16 @@
   import { resolve } from '$app/paths';
   import { page } from '$app/state';
   import { TOKEN_PATTERN } from '#lib/api/public.ts';
-  import { STATUS_POLL_MS } from '#lib/config.ts';
+  import { BRAND_FALLBACK, STATUS_POLL_MS } from '#lib/config.ts';
   import { loadCustomerApi } from '#lib/customer/api.ts';
   import { cart } from '#lib/customer/cart.svelte.ts';
   import { optionSummary } from '#lib/customer/labels.ts';
   import { live } from '#lib/customer/live.svelte.ts';
+  import { menuStore } from '#lib/customer/menu.svelte.ts';
   import { checkoutSignature } from '#lib/customer/persist.ts';
   import { recentOrders } from '#lib/customer/recent.svelte.ts';
   import type { OrderStatusView } from '#lib/customer/types.ts';
-  import { t } from '#lib/i18n/index.svelte.ts';
+  import { t, tn } from '#lib/i18n/index.svelte.ts';
   import { cleanText, formatSen } from '#lib/shared.ts';
   import { isTerminal, type OrderStatus } from '#lib/status.ts';
   import { poll } from '#lib/util/poll.ts';
@@ -29,6 +30,16 @@
   let notConfigured = $state(false);
   let offline = $state(false);
   let heading = $state<HTMLElement>();
+  let details = $state(false);
+
+  const brand = $derived.by(() => {
+    const n = menuStore.menu?.settings?.business_name ?? BRAND_FALLBACK;
+    return /^(.*?)\s*\(.*\)\s*$/.exec(n)?.[1] || n;
+  });
+  const count = $derived(order ? order.items.reduce((n, l) => n + l.qty, 0) : 0);
+  const names = $derived(
+    order ? order.items.map((l) => (l.qty > 1 ? `${l.qty} ${l.name}` : l.name)).join(', ') : ''
+  );
 
   const rec = $derived(recentOrders.list.find((r) => r.token === token) ?? null);
   const paid = $derived(order ? PAID.includes(order.status) : false);
@@ -151,259 +162,679 @@
 
 <svelte:head><title>{title}</title></svelte:head>
 
-<main class="cust">
+<main
+  class="cust st"
+  class:is-ready={order?.status === 'ready'}
+  data-testid={order ? 'order-status' : undefined}
+  data-status={order?.status}
+>
+  <div class="crow">
+    <span class="wordmark">{brand}</span>
+    {#if order}
+      <span class="crow__aside">
+        {paid || order.status === 'cancelled'
+          ? t('order.paidVia', { method: t(`method.${order.method}`) })
+          : t('order.notPaid')}
+      </span>
+    {/if}
+  </div>
+
   {#if notConfigured}
     <p class="placeholder" data-testid="not-configured">{t('app.notConfigured')}</p>
   {:else if notFound}
     <div class="conf">
       <p class="placeholder" data-testid="order-not-found">{t('order.notFound')}</p>
-      <a class="btn" href={resolve('/(customer)')}>{t('order.startOver')}</a>
+      <a class="pbtn pbtn--dark" href={resolve('/(customer)')}>{t('order.startOver')}</a>
     </div>
   {:else if !order}
     <p class="state" aria-busy="true">{t('app.loading')}</p>
   {:else}
-    <section class="conf" data-testid="order-status" data-status={order.status}>
-      {#if order.status === 'ready'}
-        <div class="readypanel" data-testid="ready-banner">
-          <span class="ready__ic"><Icon name="check" size={28} /></span>
-          <p class="label ready__label">{t('order.readyTitle')}</p>
-          <h1 class="no" tabindex="-1" bind:this={heading} data-testid="order-no">
-            #{order.order_no}
-          </h1>
-          <p class="ready__come">{t('order.readyCome', { name: order.pickup_name })}</p>
-          <p class="ready__show">{t('order.readyShow')}</p>
+    <!-- one polite live region for the status (CU-3/CU-5); the visible copy below -->
+    <p class="sr-only" role="status" aria-live="polite" data-testid="status-line">
+      {t(`status.${order.status}`)}. {t(`statusMsg.${order.status}`)}
+    </p>
+
+    {#if order.status === 'ready'}
+      <div class="conf" data-testid="ready-banner">
+        <div class="halo" aria-hidden="true">
+          <span class="halo__r"></span>
+          <span class="halo__r halo__r--2"></span>
+          <span class="halo__c"><Icon name="check" size={44} stroke={2} /></span>
         </div>
-      {:else}
-        <div class="conf__ic" class:is-warn={!paid && order.status !== 'awaiting_payment'}>
-          <Icon
-            name={paid ? 'check' : order.status === 'awaiting_payment' ? 'clock' : 'alert'}
-            size={28}
-          />
-        </div>
-        <p class="label">{t('order.number')}</p>
-        <h1 class="no" tabindex="-1" bind:this={heading} data-testid="order-no">
-          {order.order_no ? `#${order.order_no}` : '—'}
+        <p class="eyebrow ready__l up2">{t('order.readyTitle')}</p>
+        <h1 class="head no no--big up2" tabindex="-1" bind:this={heading} data-testid="order-no">
+          {order.order_no}
         </h1>
-        <p class="name">{t('order.for', { name: order.pickup_name })}</p>
-      {/if}
-
-      {#if paid}
-        <StatusTracker status={order.status} />
-      {/if}
-
-      {#if order.status !== 'ready'}
-        <div class="statuscard" role="status" data-testid="status-line">
-          <Icon
-            name={order.status === 'received'
-              ? 'bell'
-              : order.status === 'preparing' || order.status === 'awaiting_payment'
-                ? 'clock'
-                : paid
-                  ? 'check'
-                  : 'alert'}
-          />
-          <div>
-            <b>{t(`status.${order.status}`)}</b>
-            <span>{t(`statusMsg.${order.status}`)}</span>
-          </div>
-        </div>
-      {:else}
-        <p class="sr-only" role="status" data-testid="status-line">
-          {t('status.ready')}. {t('statusMsg.ready')}
-        </p>
-      {/if}
-
-      {#if order.status === 'awaiting_payment'}
-        <p class="note">{t('order.awaitingHint')}</p>
-        <div class="acts">
-          {#if canContinue && rec}
-            <button
-              type="button"
-              class="btn btn--primary btn--lg"
-              onclick={() => continuePay(rec.redirectUrl)}
-              data-testid="continue-pay">{t('order.continuePay')}</button
+        <p class="lead up2">{t('order.readyCome', { name: order.pickup_name })}</p>
+        <p class="sub up2">{t('order.readyShow')}</p>
+      </div>
+    {:else if paid}
+      <div class="conf">
+        <div class="disc art" aria-hidden="true">
+          {#if order.status === 'collected'}
+            <span class="moss"><Icon name="check" size={56} stroke={1.6} /></span>
+          {:else}
+            {#if order.status === 'received'}
+              <span class="ring"></span>
+              <svg class="drop" width="10" height="14" viewBox="0 0 10 14"
+                ><path d="M5 1C3 5 1.5 7 1.5 9a3.5 3.5 0 0 0 7 0C8.5 7 7 5 5 1z" /></svg
+              >
+            {:else}
+              <svg
+                class="steam art__steam"
+                width="84"
+                height="40"
+                viewBox="0 0 48 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.2"
+                stroke-linecap="round"
+                ><path d="M18 20c-2-2.5 2-4 0-7" /><path d="M24 21c-2-2.5 2-4 0-7" /><path
+                  d="M30 20c-2-2.5 2-4 0-7"
+                /></svg
+              >
+            {/if}
+            <span class="cup"
+              ><span class="liquid" class:is-filling={order.status === 'preparing'}></span></span
             >
           {/if}
-          {#if cart.lines.length}
-            <a class="btn" href={resolve('/(customer)/cart')}>{t('order.backToCart')}</a>
-          {/if}
         </div>
-      {:else if order.status === 'expired' && cart.lines.length}
-        <div class="acts">
-          <a class="btn btn--primary" href={resolve('/(customer)/cart')} data-testid="back-to-cart"
-            >{t('order.backToCart')}</a
+        <p class="eyebrow num__l">{t('order.label')}</p>
+        <h1
+          class="head no"
+          class:pop={order.status === 'received'}
+          tabindex="-1"
+          bind:this={heading}
+          data-testid="order-no"
+        >
+          {order.order_no ?? '—'}
+        </h1>
+        <p class="lead">
+          {order.status === 'received'
+            ? t('order.gotIt', { name: order.pickup_name })
+            : order.status === 'preparing'
+              ? t('order.making', { name: order.pickup_name })
+              : t('order.collectedTitle', { name: order.pickup_name })}
+        </p>
+        <p class="sub">
+          {order.status === 'received'
+            ? t('order.gotItSub')
+            : order.status === 'preparing'
+              ? t('order.makingSub')
+              : t('statusMsg.collected')}
+        </p>
+        {#if order.status !== 'collected'}<StatusTracker status={order.status} />{/if}
+      </div>
+    {:else if order.status === 'cancelled'}
+      <div class="conf">
+        <div class="disc art art--sm settle" aria-hidden="true">
+          <svg
+            width="84"
+            height="84"
+            viewBox="0 0 48 48"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.1"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            ><path d="M14 13h20l-3 27H17z" /><path d="M12.5 13h23" /><path d="M15 9h18" /></svg
           >
+          <span class="xbadge"><Icon name="close" size={18} stroke={2} /></span>
         </div>
-      {/if}
-
-      {#if paid}
-        <div class="paidtag">
-          <Icon name="check" size={18} />{t('order.paidVia', {
-            method: t(`method.${order.method}`)
-          })}
-        </div>
-      {/if}
-
-      {#if offline}
-        <p class="note offline" data-testid="offline">{t('order.offline')}</p>
-      {:else if !isTerminal(order.status)}
-        <p class="note">{t('order.refreshing')}</p>
-      {/if}
-
-      <div class="summary">
-        <h2 class="label">{t('order.items')}</h2>
-        {#each order.items as line, i (i)}
-          {@const opts = optionSummary(line.options)}
-          <div class="trow">
-            <span>
-              {line.qty} × {line.name}
-              {#if opts}<small>{opts}</small>{/if}
-              {#if line.note}<small>“{line.note}”</small>{/if}
-            </span>
-            <span class="price">{formatSen(line.line_total_sen)}</span>
+        <p class="eyebrow cancel__l">
+          {t('order.cancelledTag', { no: order.order_no ?? '' })}
+        </p>
+        <h1 class="head title up" tabindex="-1" bind:this={heading}>
+          {t('order.cancelledTitle')}
+        </h1>
+        <p class="sub sub--wide up">{t('order.cancelledSub', { name: order.pickup_name })}</p>
+        <div class="card">
+          <span class="card__ic"
+            ><svg
+              width="22"
+              height="22"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.6"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+              ><path d="M4 10h16l-1.5-5h-13z" /><path d="M5 10v9h14v-9" /><path
+                d="M10 19v-5h4v5"
+              /></svg
+            ></span
+          >
+          <div class="card__t">
+            <div class="card__row">
+              <span>{t('order.refund')}</span><span data-testid="order-total"
+                >{formatSen(order.total_sen)}</span
+              >
+            </div>
+            <p>{t('order.refundSub')}</p>
           </div>
-        {/each}
-        <div class="trow total">
-          <span>{t('cart.total')}</span><span data-testid="order-total"
-            >{formatSen(order.total_sen)}</span
-          >
         </div>
       </div>
-    </section>
+    {:else}
+      <!-- not paid: waiting for the payment, or expired -->
+      <div class="conf">
+        <div class="disc art art--sm" class:is-oat={order.status === 'expired'} aria-hidden="true">
+          {#if order.status === 'expired'}
+            <svg
+              class="tip"
+              width="76"
+              height="76"
+              viewBox="0 0 48 48"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.3"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              ><path d="M15 8h18M15 40h18" /><path d="M17 8c0 8 7 10 7 16s-7 8-7 16" /><path
+                d="M31 8c0 8-7 10-7 16s7 8 7 16"
+              /><path d="M20 36.5c1.5-2 6.5-2 8 0" /></svg
+            >
+          {:else}
+            <Icon name="clock" size={64} stroke={1.2} />
+          {/if}
+        </div>
+        <h1 class="head title up" tabindex="-1" bind:this={heading}>
+          {order.status === 'expired' ? t('order.expiredTitle') : t('order.awaitingTitle')}
+        </h1>
+        <p class="sub sub--wide up">
+          {order.status === 'expired' ? t('order.expiredSub') : t('order.awaitingHint')}
+        </p>
+        <div class="items">
+          <div class="items__row">
+            <span
+              >{t('order.itemsFor', {
+                items: tn('cart.items', count),
+                name: order.pickup_name
+              })}</span
+            ><b data-testid="order-total">{formatSen(order.total_sen)}</b>
+          </div>
+          <p>{names}</p>
+        </div>
+        {#if order.status === 'expired'}<p class="fine">{t('order.latePaid')}</p>{/if}
+      </div>
+    {/if}
+
+    {#if offline}
+      <p class="fine offline" data-testid="offline">{t('order.offline')}</p>
+    {/if}
+
+    <div class="foot">
+      {#if paid}
+        {#if order.status === 'ready'}
+          <div class="sumrow">
+            <span>{names}</span><span data-testid="order-total">{formatSen(order.total_sen)}</span>
+          </div>
+        {:else}
+          <button
+            type="button"
+            class="sumrow"
+            aria-expanded={details}
+            aria-controls="order-lines"
+            onclick={() => (details = !details)}
+          >
+            <span
+              >{tn('cart.items', count)} ·
+              <span data-testid="order-total">{formatSen(order.total_sen)}</span></span
+            ><span class="sumrow__go"
+              >{t('order.details')}<span class="chev"
+                ><Icon name="next" size={14} stroke={2} /></span
+              ></span
+            >
+          </button>
+          <ul class="lines" id="order-lines" hidden={!details}>
+            {#each order.items as line, i (i)}
+              {@const opts = optionSummary(line.options)}
+              <li>
+                <span>
+                  {line.qty} × {line.name}
+                  {#if opts}<small>{opts}</small>{/if}
+                  {#if line.note}<small>“{line.note}”</small>{/if}
+                </span>
+                <span>{formatSen(line.line_total_sen)}</span>
+              </li>
+            {/each}
+          </ul>
+        {/if}
+        <a
+          class="pbtn pbtn--text pbtn--block"
+          href={resolve('/(customer)')}
+          data-testid="order-more">{t('order.orderMore')}</a
+        >
+      {:else if order.status === 'cancelled'}
+        <a
+          class="pbtn pbtn--ghost pbtn--block"
+          href={resolve('/(customer)')}
+          data-testid="order-more">{t('order.startOver')}</a
+        >
+      {:else}
+        {#if order.status === 'awaiting_payment' && canContinue && rec}
+          <button
+            type="button"
+            class="pbtn pbtn--dark pbtn--lg pbtn--block"
+            onclick={() => continuePay(rec.redirectUrl)}
+            data-testid="continue-pay">{t('order.continuePay')}</button
+          >
+        {/if}
+        {#if cart.lines.length}
+          <a
+            class="pbtn pbtn--block"
+            class:pbtn--dark={order.status === 'expired' || !canContinue}
+            class:pbtn--lg={order.status === 'expired' || !canContinue}
+            class:pbtn--ghost={order.status === 'awaiting_payment' && canContinue}
+            href={resolve('/(customer)/cart')}
+            data-testid="back-to-cart"
+            >{order.status === 'expired' ? t('order.sameAgain') : t('order.backToCart')}</a
+          >
+        {/if}
+        <a
+          class="pbtn pbtn--text pbtn--block back"
+          href={resolve('/(customer)')}
+          data-testid="order-more">{t('order.startOver')}</a
+        >
+      {/if}
+    </div>
   {/if}
 </main>
 
-{#if order}
-  <div class="bottombar">
-    <a class="btn btn--block btn--lg" href={resolve('/(customer)')} data-testid="order-more"
-      >{paid ? t('order.orderMore') : t('order.startOver')}</a
-    >
-  </div>
-{/if}
-
 <style>
+  .st {
+    display: flex;
+    flex-direction: column;
+    padding-bottom: calc(24px + var(--safe-b));
+  }
+  .st.is-ready {
+    background: var(--sage-bg);
+    color: var(--moss-ink);
+  }
+  .is-ready .crow__aside {
+    color: var(--moss-2);
+  }
   .state {
-    margin: 24px 20px;
+    margin: 24px var(--gutter);
     color: var(--ink2);
   }
   .conf {
-    padding: 32px 20px 0;
+    padding: 0 var(--gutter);
     text-align: center;
   }
-  .conf__ic {
-    width: 56px;
-    height: 56px;
-    margin: 0 auto 16px;
-    display: grid;
-    place-items: center;
-    border: 1px solid var(--ink);
-    border-radius: 50%;
+  .conf .placeholder {
+    margin: 24px 0 16px;
   }
-  .conf__ic.is-warn {
-    border-color: var(--accent);
-    color: var(--accent);
+  .art {
+    position: relative;
+    width: 168px;
+    height: 168px;
+    margin-top: 56px;
   }
-  .no {
-    margin: 6px 0 4px;
-    font-size: 64px;
-    font-weight: 400;
-    letter-spacing: 0.06em;
-    line-height: 1.05;
+  .art--sm {
+    width: 152px;
+    height: 152px;
+    margin-top: 64px;
   }
-  .no:focus {
-    outline: none;
+  .art.is-oat {
+    background: var(--oat);
   }
-  .name {
-    font-size: 18px;
-  }
-  /* Ready: the one place green is used (soft moss panel, edge to edge). */
-  .readypanel {
-    margin: -32px -20px 0;
-    padding: 28px 20px 24px;
-    background: var(--moss-bg);
-  }
-  .ready__ic {
-    width: 64px;
-    height: 64px;
-    margin: 0 auto 12px;
-    display: grid;
-    place-items: center;
-    border-radius: 50%;
-    background: var(--moss);
-    color: #fff;
-  }
-  .conf .ready__label {
+  .moss {
     color: var(--moss);
   }
-  .readypanel .no {
+  .art__steam {
+    position: absolute;
+    top: 18px;
+  }
+  .ring {
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    border: 2px solid #e6cfa8;
+    animation: ring 2.8s ease-out infinite;
+  }
+  @keyframes ring {
+    0% {
+      transform: scale(0.9);
+      opacity: 0.5;
+    }
+    100% {
+      transform: scale(1.25);
+      opacity: 0;
+    }
+  }
+  .drop {
+    position: absolute;
+    top: 44px;
+    fill: #c08a55;
+    animation: drop 2.6s ease-in infinite;
+  }
+  @keyframes drop {
+    0% {
+      transform: translateY(-14px);
+      opacity: 0;
+    }
+    30% {
+      opacity: 1;
+    }
+    70% {
+      transform: translateY(16px);
+      opacity: 1;
+    }
+    100% {
+      transform: translateY(18px);
+      opacity: 0;
+    }
+  }
+  .cup {
+    position: relative;
+    width: 64px;
+    height: 70px;
+    margin-top: 28px;
+    border: 2px solid var(--stroke);
+    border-top: 0;
+    border-radius: 0 0 18px 18px;
+    overflow: hidden;
+  }
+  .liquid {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 70px;
+    background: #c08a55;
+    border-radius: 40% 40% 0 0 / 8px 8px 0 0;
+    transform: translateY(62px);
+  }
+  .liquid.is-filling {
+    transform: translateY(24px);
+    animation: fill 7s cubic-bezier(0.4, 0, 0.2, 1) infinite alternate;
+  }
+  @keyframes fill {
+    0% {
+      transform: translateY(40px);
+    }
+    100% {
+      transform: translateY(8px);
+    }
+  }
+  .num__l {
+    margin-top: 40px;
+    letter-spacing: 0.18em;
+  }
+  .no {
+    margin-top: 6px;
     font-size: 72px;
+    line-height: 1;
+    letter-spacing: 0.06em;
   }
-  .ready__come {
+  .no:focus,
+  .title:focus {
+    outline: none;
+  }
+  .lead {
+    margin-top: 22px;
     font-size: 18px;
-    font-weight: 500;
   }
-  .ready__show {
-    margin-top: 4px;
+  .sub {
+    max-width: 280px;
+    margin: 6px auto 0;
+    font-size: 14px;
+    line-height: 1.55;
     color: var(--ink2);
   }
-  .statuscard {
-    margin-top: 20px;
-    padding: 16px;
-    display: flex;
-    gap: 12px;
-    text-align: left;
-    border: 1px solid var(--line);
-    border-radius: var(--r);
-    background: var(--surface);
-  }
-  .statuscard b {
-    display: block;
-    font-weight: 500;
-  }
-  .statuscard span {
-    color: var(--ink2);
-    font-size: 15px;
-  }
-  .note {
+  .sub--wide {
+    max-width: 300px;
     margin-top: 12px;
+    font-size: 15px;
+    line-height: 1.6;
+  }
+  .title {
+    margin-top: 44px;
+    font-size: 28px;
+    line-height: 1.3;
+  }
+  .cancel__l {
+    margin-top: 36px;
+    letter-spacing: 0.18em;
+    color: var(--accent);
+  }
+  .cancel__l + .title {
+    margin-top: 10px;
+  }
+  .settle {
+    animation: settle 0.6s cubic-bezier(0.3, 1.5, 0.5, 1) both;
+  }
+  @keyframes settle {
+    0% {
+      transform: scale(0.7);
+      opacity: 0;
+    }
+    60% {
+      transform: scale(1.05);
+      opacity: 1;
+    }
+    100% {
+      transform: scale(1);
+    }
+  }
+  .xbadge {
+    position: absolute;
+    right: 14px;
+    bottom: 14px;
+    width: 40px;
+    height: 40px;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    background: var(--surface);
+    color: var(--accent);
+    box-shadow: 0 6px 16px rgba(58, 46, 38, 0.1);
+  }
+  .tip {
+    transform-origin: 50% 50%;
+    animation: tip 5s ease-in-out infinite;
+  }
+  @keyframes tip {
+    0%,
+    70% {
+      transform: rotate(0);
+    }
+    85%,
+    100% {
+      transform: rotate(180deg);
+    }
+  }
+  .card {
+    display: flex;
+    gap: 14px;
+    align-items: flex-start;
+    margin-top: 36px;
+    padding: 20px;
+    border-radius: 24px;
+    background: var(--surface);
+    box-shadow: var(--shadow-soft);
+    text-align: left;
+  }
+  .card__ic {
+    flex: none;
+    margin-top: 1px;
+    color: var(--stroke);
+  }
+  .card__t {
+    flex: 1;
+  }
+  .card__row {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    font-size: 15px;
+    font-weight: 600;
+  }
+  .card p {
+    margin-top: 4px;
+    font-size: 14px;
+    line-height: 1.5;
+    color: var(--ink2);
+  }
+  .items {
+    margin-top: 36px;
+    padding: 14px 4px;
+    border-top: 1px solid var(--line);
+    border-bottom: 1px solid var(--line);
+    text-align: left;
+  }
+  .items__row {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    font-size: 14px;
+  }
+  .items__row b {
+    font-weight: 600;
+  }
+  .items p {
+    margin-top: 4px;
+    font-size: 13px;
+    color: var(--ink2);
+  }
+  .fine {
+    max-width: 300px;
+    margin: 24px auto 0;
+    font-size: 13px;
+    line-height: 1.55;
+    color: var(--ink2);
+    text-align: center;
   }
   .offline {
     color: var(--accent);
   }
-  .acts {
-    margin-top: 16px;
+  /* Ready: the one green screen */
+  .halo {
+    position: relative;
+    width: 112px;
+    height: 112px;
+    margin: 88px auto 0;
+  }
+  .halo__r,
+  .halo__c {
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    background: var(--moss);
+  }
+  .halo__r {
+    animation: halo 2.8s ease-out infinite;
+  }
+  .halo__r--2 {
+    animation-delay: 1.4s;
+  }
+  .halo__c {
+    display: grid;
+    place-items: center;
+    color: var(--surface);
+    box-shadow: 0 14px 30px rgba(59, 82, 56, 0.3);
+    animation: bloom 0.8s cubic-bezier(0.3, 1.4, 0.5, 1) both;
+  }
+  @keyframes halo {
+    0% {
+      transform: scale(0.85);
+      opacity: 0.35;
+    }
+    100% {
+      transform: scale(1.7);
+      opacity: 0;
+    }
+  }
+  @keyframes bloom {
+    0% {
+      transform: scale(0.5);
+      opacity: 0;
+    }
+    60% {
+      transform: scale(1.06);
+      opacity: 1;
+    }
+    100% {
+      transform: scale(1);
+    }
+  }
+  .ready__l {
+    margin-top: 48px;
+    letter-spacing: 0.2em;
+    color: var(--moss-2);
+  }
+  .no--big {
+    margin-top: 8px;
+    font-size: 88px;
+  }
+  .is-ready .lead {
+    margin-top: 26px;
+    font-size: 20px;
+  }
+  .is-ready .sub {
+    max-width: 270px;
+    margin-top: 8px;
+    font-size: 15px;
+    color: var(--moss-2);
+  }
+  .up2 {
+    animation: k-up 0.7s ease-out 0.35s both;
+  }
+  /* bottom: order summary and the way back to the menu */
+  .foot {
+    margin-top: auto;
+    padding: 40px var(--gutter) 0;
     display: grid;
     gap: 8px;
   }
-  .paidtag {
-    display: inline-flex;
+  .sumrow {
+    display: flex;
+    justify-content: space-between;
     align-items: center;
-    gap: 6px;
-    margin-top: 16px;
-    padding: 6px 12px;
-    border: 1px solid var(--ink);
-    border-radius: var(--r);
-    font-weight: 500;
-  }
-  .summary {
-    margin-top: 28px;
+    gap: 12px;
+    width: 100%;
+    min-height: 52px;
+    margin-bottom: 8px;
+    padding: 0 4px;
+    border-top: 1px solid var(--line);
+    border-bottom: 1px solid var(--line);
+    font-size: 14px;
     text-align: left;
   }
-  .trow {
+  .is-ready .sumrow {
+    border-color: #c7d1bb;
+  }
+  .sumrow__go {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-weight: 600;
+    color: var(--label);
+  }
+  .chev {
+    transition: transform 0.2s;
+  }
+  .sumrow[aria-expanded='true'] .chev {
+    transform: rotate(90deg);
+  }
+  .lines li {
     display: flex;
     justify-content: space-between;
     gap: 12px;
-    padding: 12px 0;
+    padding: 10px 4px;
+    font-size: 14px;
     border-bottom: 1px solid var(--line);
   }
-  .trow small {
+  .lines small {
     display: block;
-    font-size: 14px;
+    font-size: 13px;
     color: var(--ink2);
   }
-  .trow.total {
-    border-bottom: 0;
-    font-size: 18px;
-    font-weight: 500;
+  .is-ready .pbtn--text {
+    color: var(--moss-ink);
+  }
+  .back {
+    color: var(--label);
   }
 </style>

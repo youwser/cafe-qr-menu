@@ -14,7 +14,6 @@
   import type { MockPaymentInfo } from '#lib/customer/types.ts';
   import { t } from '#lib/i18n/index.svelte.ts';
   import { formatSen } from '#lib/shared.ts';
-  import Banner from '#lib/customer/components/Banner.svelte';
   import Icon from '#lib/customer/components/Icon.svelte';
 
   const REF = /^mock_[0-9a-f]{32}$/;
@@ -37,6 +36,10 @@
   const method = $derived(returnToken ? (recentOrders.get(returnToken)?.method ?? null) : null);
 
   let info = $state<MockPaymentInfo | null>(null);
+  // "Kopi Kinari (placeholder)" -> "Kopi Kinari" for the wordmark
+  const brand = $derived(
+    info ? /^(.*?)\s*\(.*\)\s*$/.exec(info.businessName)?.[1] || info.businessName : ''
+  );
   let bad = $state(false);
   let step = $state<Step>('loading');
   let bank = $state('');
@@ -112,260 +115,388 @@
 <svelte:head><title>{t('mock.title')}</title></svelte:head>
 
 <main class="cust gw" data-testid="mock-gateway" data-step={step}>
-  <div class="gw__head">
-    <h1>
-      <Icon name="lock" size={18} />{t('mock.secure')} <span class="mocktag">{t('mock.tag')}</span>
-    </h1>
-  </div>
+  {#if step === 'bank' && info}
+    <div class="crow crow--back">
+      <a class="cbtn" href={resolve('/(customer)/cart')} aria-label={t('mock.backToOrder')}
+        ><Icon name="back" size={18} stroke={1.8} /></a
+      >
+      <span class="crow__aside"
+        >{t('mock.fpxTitle')} <span class="mocktag">{t('mock.tag')}</span></span
+      >
+    </div>
+  {:else}
+    <div class="crow">
+      <span class="wordmark">{brand}</span>
+      <span class="crow__aside"
+        ><Icon name="lock" size={13} stroke={2} />{t('mock.secure')}
+        <span class="mocktag">{t('mock.tag')}</span></span
+      >
+    </div>
+  {/if}
 
   {#if bad}
     <p class="placeholder">{t('mock.badLink')}</p>
   {:else if !info}
     <p class="center" aria-busy="true">{t('app.loading')}</p>
-  {:else}
-    <div class="amt">
-      <span class="label">{t('mock.payTo', { name: info.businessName })}</span>
-      <strong data-testid="mock-amount">{formatSen(info.amountSen)}</strong>
-      {#if method}<span class="via">{t(`method.${method}`)}{bank ? ` · ${bank}` : ''}</span>{/if}
-    </div>
-
-    {#if info.status !== 'awaiting_payment'}
-      <Banner icon={info.status === 'expired' ? 'alert' : 'check'} tone="info">
+  {:else if info.status !== 'awaiting_payment'}
+    <div class="mid">
+      <span class="disc ic"
+        ><Icon name={info.status === 'expired' ? 'clock' : 'check'} size={48} stroke={1.4} /></span
+      >
+      <h1 class="head h">
         {info.status === 'expired' ? t('mock.expired') : t('mock.alreadyPaid')}
-      </Banner>
+      </h1>
+    </div>
+    <div class="foot">
       <button
         type="button"
-        class="btn btn--block act"
+        class="pbtn pbtn--dark pbtn--lg pbtn--block"
         bind:this={focusEl}
         onclick={() => backToOrder(info!.returnPath)}>{t('mock.viewOrder')}</button
       >
-    {:else if step === 'opening' || step === 'redirecting' || step === 'processing'}
-      <div class="spin" aria-hidden="true"></div>
-      <p class="center" role="status" data-testid="mock-progress">
-        {step === 'opening'
-          ? t('mock.opening')
-          : step === 'redirecting'
-            ? t('mock.redirecting', { bank })
-            : t('mock.processing')}
-      </p>
-    {:else if step === 'bank'}
-      <fieldset class="fs">
-        <legend class="label">{t('mock.chooseBank')}</legend>
-        <div class="banks">
-          {#each BANKS as b (b)}
-            <label class="bank">
-              <input type="radio" name="bank" value={b} bind:group={bank} />
-              <span class="bank__box"
-                ><Icon name="bank" size={22} /><span class="grow">{b}</span><span
-                  class="radio"
-                  aria-hidden="true"
-                ></span></span
-              >
-            </label>
-          {/each}
-        </div>
-      </fieldset>
-      <p class="note">{t('mock.note')}</p>
-    {:else if step === 'app'}
-      <div class="app" data-testid="mock-app">
-        <Icon name={method === 'fpx' ? 'bank' : 'phone'} size={28} />
-        <div>
-          <b>{method === 'fpx' ? bank : t('mock.tngApp')}</b>
-          <span>{method === 'fpx' ? t('mock.bankLogin', { bank }) : t('mock.confirmInApp')}</span>
-        </div>
-      </div>
-      <p class="note">{t('mock.note')}</p>
-    {:else if step === 'fail'}
-      <Banner alert testid="mock-failed">{t('mock.failMsg')}</Banner>
-    {/if}
-  {/if}
-</main>
-
-{#if info && info.status === 'awaiting_payment'}
-  <div class="bottombar foot">
-    {#if step === 'bank'}
+    </div>
+  {:else if step === 'bank'}
+    <h1 class="head bank__h" id="bank-h">{t('mock.chooseBank')}</h1>
+    <p class="bank__p">{t('mock.bankIntro', { price: formatSen(info.amountSen) })}</p>
+    <fieldset class="banks" aria-labelledby="bank-h">
+      {#each BANKS as b (b)}
+        <label class="bank" class:is-on={bank === b}>
+          <span>{b}</span>
+          <input type="radio" name="bank" value={b} bind:group={bank} />
+        </label>
+      {/each}
+    </fieldset>
+    <p class="fine">{t('mock.note')}</p>
+    <div class="foot foot--sticky">
       <button
         type="button"
-        class="btn btn--primary btn--lg btn--block"
+        class="pbtn pbtn--dark pbtn--lg pbtn--block"
         disabled={!bank}
         onclick={toBank}
         data-testid="mock-to-bank"
-        >{bank ? t('mock.toBank', { bank }) : t('mock.toBankNone')}</button
+        ><Icon name="lock" size={16} stroke={2} />{bank
+          ? t('mock.toBank', { bank })
+          : t('mock.toBankNone')}</button
       >
-    {:else if step === 'app'}
+    </div>
+  {:else if step === 'fail'}
+    <div class="mid">
+      <span class="disc ic ic--bad settle"><Icon name="alert" size={44} stroke={1.6} /></span>
+      <div role="alert" data-testid="mock-failed">
+        <h1 class="head h up">{t('mock.failTitle')}</h1>
+        <p class="strong up">{t('mock.notCharged')}</p>
+      </div>
+      <p class="sub up">{t('mock.failSub')}</p>
+      <div class="sumrow">
+        <span>{method ? t(`method.${method}`) : t('mock.payTo', { name: info.businessName })}</span
+        ><b>{formatSen(info.amountSen)}</b>
+      </div>
+    </div>
+    <div class="foot">
       <button
         type="button"
-        class="btn btn--primary btn--lg btn--block"
+        class="pbtn pbtn--dark pbtn--lg pbtn--block"
         bind:this={focusEl}
-        onclick={() => submit('paid')}
-        data-testid="mock-pay">{t('mock.pay')}</button
+        onclick={() => !blocked() && startFlow()}
+        data-testid="mock-retry">{t('mock.tryAgain')}</button
       >
-      <button type="button" class="linkbtn" onclick={() => submit('failed')} data-testid="mock-fail"
-        >{t('mock.fail')}</button
+      <a
+        class="pbtn pbtn--ghost pbtn--block"
+        href={resolve('/(customer)/cart')}
+        data-testid="mock-cancel">{t('mock.changeMethod')}</a
       >
-    {:else if step === 'fail'}
-      <div class="row">
-        <a class="btn btn--lg" href={resolve('/(customer)/cart')} data-testid="mock-cancel"
-          >{t('mock.cancel')}</a
+    </div>
+  {:else}
+    <!-- opening the wallet / redirecting to the bank / in "the app" / confirming -->
+    <div class="mid">
+      <div class="spinner" aria-hidden="true">
+        <span class="spinner__ring" class:is-still={step === 'app'}></span>
+        <span class="disc spinner__disc">
+          <svg
+            width="64"
+            height="64"
+            viewBox="0 0 48 48"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.3"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            >{#if method === 'fpx'}<path
+                d="M8 20l16-10 16 10M10 20h28M12 20v14M20 20v14M28 20v14M36 20v14M8 38h32"
+              />{:else}<rect x="15" y="7" width="18" height="34" rx="4" /><path d="M21 11h6" /><path
+                class="nudge"
+                d="M20 25h8M25 22l3 3-3 3"
+              />{/if}</svg
+          >
+        </span>
+      </div>
+      <p class="eyebrow paying">{t('mock.paying')}</p>
+      <p class="head amount" data-testid="mock-amount">{formatSen(info.amountSen)}</p>
+      {#if step === 'app'}
+        <div data-testid="mock-app">
+          <h1 class="head h h--sm">{method === 'fpx' ? bank : t('mock.tngApp')}</h1>
+          <p class="sub">
+            {method === 'fpx' ? t('mock.bankLogin', { bank }) : t('mock.confirmInApp')}
+          </p>
+        </div>
+      {:else}
+        <h1 class="head h h--sm" role="status" data-testid="mock-progress">
+          {step === 'opening'
+            ? t('mock.opening')
+            : step === 'redirecting'
+              ? t('mock.redirecting', { bank })
+              : t('mock.processing')}
+        </h1>
+        {#if step === 'opening'}<p class="sub">{t('mock.approveTng')}</p>{/if}
+      {/if}
+      {#if method !== 'fpx' && (step === 'opening' || step === 'app')}
+        <p class="again">
+          {t('mock.didntOpen')}<button type="button" class="tlink" onclick={startFlow}
+            >{t('mock.tryAgain')}</button
+          >
+        </p>
+      {/if}
+    </div>
+    <div class="foot">
+      {#if step === 'app'}
+        <p class="fine">{t('mock.note')}</p>
+        <button
+          type="button"
+          class="pbtn pbtn--dark pbtn--lg pbtn--block"
+          bind:this={focusEl}
+          onclick={() => submit('paid')}
+          data-testid="mock-pay">{t('mock.pay')}</button
         >
         <button
           type="button"
-          class="btn btn--primary btn--lg"
-          bind:this={focusEl}
-          onclick={() => !blocked() && startFlow()}
-          data-testid="mock-retry">{t('mock.tryAgain')}</button
+          class="pbtn pbtn--ghost pbtn--block"
+          onclick={() => submit('failed')}
+          data-testid="mock-fail">{t('mock.fail')}</button
         >
-      </div>
-    {/if}
-  </div>
-{/if}
+      {:else}
+        <div class="sumrow">
+          <span>{t('mock.payTo', { name: info.businessName })}</span><span class="muted"
+            >{method ? t(`method.${method}`) : ''}</span
+          >
+        </div>
+        <a class="pbtn pbtn--text pbtn--block" href={resolve('/(customer)/cart')}
+          >{t('mock.cancel')}</a
+        >
+      {/if}
+    </div>
+  {/if}
+</main>
 
 <style>
   .gw {
-    padding-left: 20px;
-    padding-right: 20px;
-  }
-  .gw__head {
-    margin: 0 -20px;
-    padding: 16px 20px;
-    border-bottom: 1px solid var(--line);
-  }
-  h1 {
     display: flex;
-    align-items: center;
+    flex-direction: column;
+    padding-bottom: calc(24px + var(--safe-b));
+  }
+  .crow__aside {
     gap: 6px;
-    font-size: 18px;
-    font-weight: 500;
+    white-space: nowrap;
   }
   .mocktag {
-    padding: 1px 6px;
-    border: 1px solid var(--line);
-    border-radius: 2px;
+    padding: 0 6px;
+    border: 1px solid var(--control);
+    border-radius: var(--pill);
     font-size: 13px;
-    letter-spacing: 0.1em;
+    letter-spacing: 0.08em;
     text-transform: uppercase;
-    color: var(--ink2);
-  }
-  .amt {
-    display: grid;
-    gap: 2px;
-    padding: 24px 0 20px;
-    text-align: center;
-  }
-  .amt strong {
-    font-size: 32px;
-    font-weight: 400;
-    letter-spacing: 0.02em;
-  }
-  .via {
-    color: var(--ink2);
   }
   .center {
+    padding: 48px var(--gutter);
     text-align: center;
-    padding-bottom: 24px;
   }
-  .spin {
-    width: 48px;
-    height: 48px;
-    margin: 24px auto 16px;
-    border-radius: 50%;
-    border: 2px solid var(--beige);
-    border-top-color: var(--ink);
-    animation: rot 1s linear infinite;
+  .mid {
+    padding: 0 var(--gutter);
+    text-align: center;
   }
-  @keyframes rot {
-    to {
-      transform: rotate(360deg);
-    }
-  }
-  .app {
-    display: flex;
-    gap: 14px;
-    align-items: center;
-    padding: 16px;
-    border: 1px solid var(--ink);
-    border-radius: var(--r);
-    background: var(--surface);
-  }
-  .app b {
-    display: block;
-    font-weight: 600;
-  }
-  .fs {
-    border: 0;
-  }
-  legend {
-    padding-bottom: 10px;
-  }
-  .banks {
-    display: grid;
-    gap: 8px;
-  }
-  .bank {
+  .spinner {
     position: relative;
-    display: block;
+    width: 156px;
+    height: 156px;
+    margin: 72px auto 0;
   }
-  .bank input {
+  .spinner__ring {
     position: absolute;
     inset: 0;
-    width: 100%;
-    height: 100%;
-    margin: 0;
-    opacity: 0;
-    cursor: pointer;
+    border-radius: 50%;
+    border: 3px solid var(--line);
+    border-top-color: var(--ink);
+    animation: k-spin 1.6s linear infinite;
   }
-  .bank__box {
+  .spinner__ring.is-still {
+    border-top-color: var(--line);
+    animation: none;
+  }
+  .spinner__disc {
+    position: absolute;
+    inset: 16px;
+  }
+  .nudge {
+    animation: nudge 1.8s ease-in-out infinite;
+  }
+  @keyframes nudge {
+    0%,
+    100% {
+      transform: translateX(0);
+    }
+    50% {
+      transform: translateX(4px);
+    }
+  }
+  .paying {
+    margin-top: 40px;
+  }
+  .amount {
+    margin-top: 6px;
+    font-size: 44px;
+    line-height: 1.1;
+  }
+  .h {
+    margin-top: 44px;
+    font-size: 28px;
+    line-height: 1.3;
+  }
+  .h--sm {
+    margin-top: 24px;
+    font-size: 21px;
+  }
+  .sub {
+    max-width: 290px;
+    margin: 10px auto 0;
+    font-size: 15px;
+    line-height: 1.6;
+    color: var(--ink2);
+  }
+  .strong {
+    margin-top: 14px;
+    font-size: 17px;
+    font-weight: 600;
+  }
+  [role='alert'] + .sub {
+    margin-top: 8px;
+  }
+  .again {
     display: flex;
-    gap: 14px;
+    justify-content: center;
     align-items: center;
+    gap: 4px;
+    margin-top: 28px;
+    font-size: 14px;
+    color: var(--ink2);
+  }
+  .again .tlink {
+    padding: 0 10px;
+  }
+  .ic {
+    width: 112px;
+    height: 112px;
+    margin-top: 96px;
+  }
+  .ic--bad {
+    background: var(--blush);
+    color: var(--accent);
+  }
+  .settle {
+    animation: settle 0.6s cubic-bezier(0.3, 1.5, 0.5, 1) both;
+  }
+  @keyframes settle {
+    0% {
+      transform: scale(0.7);
+      opacity: 0;
+    }
+    60% {
+      transform: scale(1.05);
+      opacity: 1;
+    }
+    100% {
+      transform: scale(1);
+    }
+  }
+  .sumrow {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
     min-height: 52px;
-    padding: 8px 14px;
-    border: 1px solid var(--line);
-    border-radius: var(--r);
-    background: var(--surface);
+    margin-top: 40px;
+    padding: 0 4px;
+    border-top: 1px solid var(--line);
+    border-bottom: 1px solid var(--line);
+    font-size: 14px;
+    text-align: left;
   }
-  .grow {
-    flex: 1;
-    font-weight: 500;
+  .sumrow b {
+    font-weight: 600;
   }
-  .radio {
-    width: 20px;
-    height: 20px;
-    border-radius: 50%;
-    border: 1px solid var(--muted-icon);
-    display: grid;
-    place-items: center;
-  }
-  .bank input:checked + .bank__box {
-    border-color: var(--ink);
-    box-shadow: inset 0 0 0 1px var(--ink);
-  }
-  .bank input:checked + .bank__box .radio::after {
-    content: '';
-    width: 10px;
-    height: 10px;
-    border-radius: 50%;
-    background: var(--ink);
-  }
-  .bank input:focus-visible + .bank__box {
-    outline: 2px solid var(--ink);
-    outline-offset: 2px;
-  }
-  .note {
-    margin-top: 12px;
-  }
-  .act {
-    margin-top: 16px;
+  .muted {
+    color: var(--ink2);
   }
   .foot {
+    margin-top: auto;
+    padding: 32px var(--gutter) 0;
     display: grid;
-    gap: 4px;
-    justify-items: center;
-  }
-  .row {
-    display: grid;
-    grid-template-columns: 1fr 1.4fr;
     gap: 12px;
-    width: 100%;
+  }
+  .foot .sumrow {
+    margin: 0 0 8px;
+  }
+  .foot--sticky {
+    position: sticky;
+    bottom: 0;
+    padding-top: 16px;
+    padding-bottom: 8px;
+    background: var(--bg);
+    box-shadow: 0 -12px 24px rgba(244, 238, 227, 0.9);
+  }
+  .fine {
+    font-size: 13px;
+    color: var(--ink2);
+    text-align: center;
+  }
+  .bank__h {
+    margin: 18px var(--gutter) 0;
+    font-size: 32px;
+    line-height: 1.25;
+  }
+  .bank__p {
+    margin: 8px var(--gutter) 0;
+    font-size: 15px;
+    line-height: 1.55;
+    color: var(--ink2);
+  }
+  .banks {
+    margin: 20px var(--gutter) 0;
+    border: 0;
+    min-width: 0;
+  }
+  .bank {
+    display: flex;
+    align-items: center;
+    min-height: 54px;
+    font-size: 16px;
+    border-bottom: 1px solid var(--line);
+    cursor: pointer;
+  }
+  .bank:last-of-type {
+    border-bottom: 0;
+  }
+  .bank span {
+    flex: 1;
+  }
+  .bank.is-on {
+    font-weight: 600;
+  }
+  .bank input {
+    width: 22px;
+    height: 22px;
+    margin: 0;
+    accent-color: var(--ink);
+  }
+  .banks + .fine {
+    margin: 12px var(--gutter) 0;
   }
 </style>
