@@ -29,6 +29,7 @@ export const ORDER_ERROR_CODES = [
   'invalid_gateway',
   'online_paused',
   'rate_limited',
+  'busy',
   'invalid_transition',
   'stale_status'
 ] as const;
@@ -106,7 +107,12 @@ export interface CreateOrderRequest {
   pickup_name: string;
   note: string | null;
   method: OnlinePaymentMethod;
+  /** Client-generated id of this checkout attempt: a retry returns the same order. */
+  request_id: string | null;
 }
+
+/** RFC 4122 UUID (any version), lower or upper case, with hyphens. */
+export const REQUEST_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
  * Validates the create-order request envelope. Line contents (items, options, qty)
@@ -117,7 +123,7 @@ export function parseCreateOrderRequest(body: unknown): CreateOrderRequest {
     throw new OrderError('invalid_cart');
   }
   const b = body as Record<string, unknown>;
-  const allowed = new Set(['lines', 'pickup_name', 'note', 'method']);
+  const allowed = new Set(['lines', 'pickup_name', 'note', 'method', 'request_id']);
   for (const key of Object.keys(b)) {
     // Reject unexpected fields such as "total" or "price": prices are never accepted.
     if (!allowed.has(key)) throw new OrderError('invalid_cart', `unexpected field ${key}`);
@@ -152,5 +158,18 @@ export function parseCreateOrderRequest(body: unknown): CreateOrderRequest {
   if (!ONLINE_PAYMENT_METHODS.includes(b.method as OnlinePaymentMethod)) {
     throw new OrderError('invalid_method');
   }
-  return { lines: b.lines, pickup_name: name, note, method: b.method as OnlinePaymentMethod };
+  let requestId: string | null = null;
+  if (b.request_id !== undefined && b.request_id !== null) {
+    if (typeof b.request_id !== 'string' || !REQUEST_ID_PATTERN.test(b.request_id)) {
+      throw new OrderError('invalid_cart', 'request_id');
+    }
+    requestId = b.request_id.toLowerCase();
+  }
+  return {
+    lines: b.lines,
+    pickup_name: name,
+    note,
+    method: b.method as OnlinePaymentMethod,
+    request_id: requestId
+  };
 }

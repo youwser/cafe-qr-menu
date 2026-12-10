@@ -67,8 +67,17 @@ describe('parseCreateOrderRequest', () => {
       lines: good.lines,
       pickup_name: 'Siti',
       note: null,
-      method: 'fpx'
+      method: 'fpx',
+      request_id: null
     });
+  });
+
+  it('accepts a checkout request id (UUID, any case) and rejects anything else (Q9)', () => {
+    const id = '3F2B8C1E-6A4D-4F7E-9B0A-1C2D3E4F5A6B';
+    expect(parseCreateOrderRequest({ ...good, request_id: id }).request_id).toBe(id.toLowerCase());
+    for (const bad of ['x', 1, true, {}, '3f2b8c1e6a4d4f7e9b0a1c2d3e4f5a6b', `${id} `]) {
+      expect(codeOf({ ...good, request_id: bad }), String(bad)).toBe('invalid_cart');
+    }
   });
 
   it('rejects prices, bad names, bad notes and cash', () => {

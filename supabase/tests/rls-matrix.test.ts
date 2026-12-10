@@ -116,7 +116,8 @@ describe('privilege matrix', () => {
       'apply_payment_event',
       'attach_payment_ref',
       'create_online_order',
-      'get_order_by_gateway_ref'
+      'get_order_by_gateway_ref',
+      'note_rejected_order_attempt'
     ];
     for (const r of rows) {
       const name = r.fn.split('.')[1]!;

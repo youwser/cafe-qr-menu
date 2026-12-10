@@ -25,6 +25,14 @@ export interface CreatedOrder {
   publicToken: string;
   totalSen: number;
   expiresAt: string;
+  /** Set when this is a retry of a checkout whose payment was already created. */
+  gatewayRef: string | null;
+  paymentUrl: string | null;
+}
+
+export interface AttachedPayment {
+  gatewayRef: string;
+  paymentUrl: string | null;
 }
 
 export type PaymentOutcome =
@@ -53,8 +61,20 @@ export interface OrderStore {
     method: OnlinePaymentMethod;
     gateway: ProviderName;
     rateKey: string | null;
+    /** Client id of the checkout attempt: the same id returns the same order. */
+    requestId?: string | null;
   }): Promise<CreatedOrder>;
-  attachPaymentRef(orderId: string, gatewayRef: string): Promise<void>;
+  /**
+   * Store the gateway reference and payment page. Idempotent: if the order already has
+   * one (a concurrent copy of the same checkout won), that one is returned.
+   */
+  attachPaymentRef(
+    orderId: string,
+    gatewayRef: string,
+    paymentUrl?: string | null
+  ): Promise<AttachedPayment>;
+  /** Count a rejected create-order attempt for this client. False = over the limit. */
+  noteRejectedAttempt(rateKey: string | null): Promise<boolean>;
   applyPaymentEvent(
     provider: ProviderName,
     event: PaymentEvent
@@ -89,27 +109,43 @@ export function createRpcStore(client: RpcClient): OrderStore {
         public_token: string;
         total_sen: number;
         expires_at: string;
+        gateway_ref?: string | null;
+        payment_url?: string | null;
       }>(client, 'create_online_order', {
         p_lines: input.lines,
         p_pickup_name: input.pickupName,
         p_note: input.note,
         p_method: input.method,
         p_gateway: input.gateway,
-        p_rate_key: input.rateKey
+        p_rate_key: input.rateKey,
+        p_request_id: input.requestId ?? null
       });
       return {
         orderId: r.order_id,
         publicToken: r.public_token,
         totalSen: r.total_sen,
-        expiresAt: r.expires_at
+        expiresAt: r.expires_at,
+        gatewayRef: r.gateway_ref ?? null,
+        paymentUrl: r.payment_url ?? null
       };
     },
 
-    async attachPaymentRef(orderId, gatewayRef) {
-      await call<null>(client, 'attach_payment_ref', {
-        p_order_id: orderId,
-        p_gateway_ref: gatewayRef
-      });
+    async attachPaymentRef(orderId, gatewayRef, paymentUrl = null) {
+      const r = await call<{ gateway_ref: string; payment_url: string | null }>(
+        client,
+        'attach_payment_ref',
+        { p_order_id: orderId, p_gateway_ref: gatewayRef, p_payment_url: paymentUrl }
+      );
+      return { gatewayRef: r.gateway_ref, paymentUrl: r.payment_url ?? null };
+    },
+
+    async noteRejectedAttempt(rateKey) {
+      if (rateKey === null) return true;
+      return (
+        (await call<boolean>(client, 'note_rejected_order_attempt', {
+          p_rate_key: rateKey
+        })) !== false
+      );
     },
 
     async applyPaymentEvent(provider, event) {

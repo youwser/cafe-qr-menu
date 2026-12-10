@@ -83,6 +83,8 @@ export function orderErrorStatus(code: OrderErrorCode): number {
   switch (code) {
     case 'rate_limited':
       return 429;
+    case 'busy':
+      return 503;
     case 'online_paused':
     case 'item_sold_out':
     case 'item_unavailable':

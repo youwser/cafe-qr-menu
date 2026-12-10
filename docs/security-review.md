@@ -27,9 +27,9 @@ minimal fix, test now passing.
 
 | ID | Sev | Finding | Where | PoC | Status |
 | --- | --- | --- | --- | --- | --- |
-| SEC-01 | **Medium** | Unbounded unpaid-order creation → denial of wallet / service. The only brake is 30 orders / 10 min **per IP**; failed attempts are not counted (the hit rolls back with the order); expired `awaiting_payment` orders (up to 30 lines × 80-char notes each) are **never deleted**. A botnet / rotating proxies fills the 500 MB free DB, burns Edge invocations and egress, and Supabase pauses or blocks the project (the truck cannot take orders). | `create_online_order`, `private.hit_rate_limit`, `expire_unpaid_orders` | Reasoned + `orders.test.ts` rate-limit test shows per-key buckets only | **Open** (owner decision, see below) |
+| SEC-01 | **Medium** | Unbounded unpaid-order creation → denial of wallet / service. The only brake is 30 orders / 10 min **per IP**; failed attempts are not counted (the hit rolls back with the order); expired `awaiting_payment` orders (up to 30 lines × 80-char notes each) are **never deleted**. A botnet / rotating proxies fills the 500 MB free DB, burns Edge invocations and egress, and Supabase pauses or blocks the project (the truck cannot take orders). | `create_online_order`, `private.hit_rate_limit`, `expire_unpaid_orders` | Reasoned + `orders.test.ts` rate-limit test shows per-key buckets only | **Fixed** (owner decision: options 1, 2, 4; migration `20261210000400`, `quality.test.ts` Q16) |
 | SEC-02 | Low | Rate-limit key could be chosen by the client: `clientIp()` used a client-sent `x-real-ip` or the left-most `x-forwarded-for` whenever `cf-connecting-ip` was absent, so rotating a header gave each request a new bucket. | `_shared/http.ts` | `_shared/security.test.ts` "SEC-02" | **Fixed** a0971c9 |
-| SEC-03 | Low | `undo_advance_order` can be chained: each undo refreshes `status_updated_at`, re-opening the 60 s window, so an owner (or a stolen owner session) can walk `collected → ready → preparing → received`. CLAUDE.md says undo "steps back once", but `staff.test.ts` expects chaining and the demo adapter does it too. | `20261208000700_staff_cash_undo.sql` | `supabase/tests/security.test.ts` "SEC-03" (`it.skip`) | **Open** (needs rule decision) |
+| SEC-03 | Low | `undo_advance_order` can be chained: each undo refreshes `status_updated_at`, re-opening the 60 s window, so an owner (or a stolen owner session) can walk `collected → ready → preparing → received`. CLAUDE.md says undo "steps back once", but `staff.test.ts` expects chaining and the demo adapter does it too. | `20261208000700_staff_cash_undo.sql` | `supabase/tests/security.test.ts` "SEC-03" | **Decided**: multi-step undo kept (owner-only, one step per call, 60 s per step); tests pin it |
 | SEC-04 | Low | Invisible / bidi-control characters accepted in pickup name and notes. `U+202E` (RLO) reverses the rest of the line on the owner board (spoofed names/notes); a name of only `U+200B` renders blank yet passes "1–30 chars". | `private.clean_text`, `cleanText` | `security.test.ts` "SEC-04" (3 tests incl. SQL/TS parity) | **Fixed** 608cac1 (migration `20261210000200`) |
 | SEC-05 | Low | `loadConfig` accepted the committed `.env.example` placeholders for `MOCK_WEBHOOK_SECRET` (≥ 32 chars) and `RATE_LIMIT_SALT` (≥ 16 chars). A dev/staging deploy copied from the example has public secrets: anyone can sign mock "paid" webhooks. | `_shared/config.ts` | `_shared/security.test.ts` "SEC-05" | **Fixed** a0971c9 |
 | SEC-06 | Low | `readTextLimited` buffered a chunked body without `content-length` completely before checking the size (memory DoS on the function). | `_shared/http.ts` | `_shared/security.test.ts` "SEC-06" (10 MB stream) | **Fixed** a0971c9 |
@@ -55,6 +55,15 @@ minimal fix, test now passing.
 3. Cloudflare Turnstile (free) on checkout, verified in `create-order`.
 4. Count failed attempts too (needs the hit committed outside the order transaction,
    e.g. a separate RPC call before `create_online_order`).
+
+**SEC-01 decision (quality pass).** Implemented 1 (daily `private.purge_expired_orders()`,
+7 days after expiry), 2 (at most 100 simultaneous `awaiting_payment` orders, error `busy`,
+503, "We're very busy") and 4 (`note_rejected_order_attempt()` counts every rejected
+attempt in its own transaction; over the limit every request gets 429). Turnstile (3) not
+done.
+
+**SEC-03 decision (quality pass).** Multi-step undo stays (owner convenience). The tests
+below were the sketch for the rejected "once" rule.
 
 **SEC-03 (Low).** If "once" is the rule: add `orders.advanced_at timestamptz`, set it in
 `advance_order`, require `advanced_at > now() - 60 s` in `undo_advance_order` and clear

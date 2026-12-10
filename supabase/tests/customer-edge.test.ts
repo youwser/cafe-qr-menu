@@ -264,8 +264,10 @@ describe('edge cases (server side)', () => {
       [{ note: 'o'.repeat(81) }, 'invalid_note'],
       [{ lines: [{ item_id: 'croissant', qty: 1, note: 'n'.repeat(81) }] }, 'invalid_note']
     ];
-    for (const [over, code] of cases) {
-      const r = await order(over);
+    // One client per case: rejected attempts now count toward the per-IP limit (Q16c),
+    // and 31 tampered requests from one IP would end in rate_limited (quality.test.ts).
+    for (const [i, [over, code]] of cases.entries()) {
+      const r = await place({ ...base, ...over }, { 'x-forwarded-for': `203.0.113.${i + 1}` });
       expect([r.status, r.data.error], code).toEqual([400, code]);
     }
     // the same at the database (if the handler were bypassed)
@@ -377,8 +379,10 @@ describe('edge cases (server side)', () => {
       [{ method: 'cash' }, 'invalid_method'],
       [{ method: 'free' }, 'invalid_method']
     ];
-    for (const [over, code] of cases) {
-      const r = await order(over);
+    // One client per case: rejected attempts now count toward the per-IP limit (Q16c),
+    // and 31 tampered requests from one IP would end in rate_limited (quality.test.ts).
+    for (const [i, [over, code]] of cases.entries()) {
+      const r = await place({ ...base, ...over }, { 'x-forwarded-for': `203.0.113.${i + 1}` });
       expect(r.status, JSON.stringify(over)).toBeGreaterThanOrEqual(400);
       expect(r.status, JSON.stringify(over)).toBeLessThan(500);
       expect(r.data.error, JSON.stringify(over)).toBe(code);
