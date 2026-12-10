@@ -168,3 +168,20 @@ test('review screenshot: broken item picture', async ({ page }, info) => {
   await page.waitForTimeout(400);
   await page.screenshot({ path: `${dir}/6-item-broken-image.png` });
 });
+
+test('Pay shows a spinner and "Working…" while the order is being created', async ({ page }) => {
+  const b = await fakeBackend(page);
+  await page.goto('/');
+  await row(page, 'croissant').getByTestId('quick-add').click();
+  await expect(page.getByTestId('toast')).toHaveText('Added Butter Croissant');
+  await page.getByTestId('cart-bar').click();
+  await page.getByTestId('pickup-name').fill('Aisyah');
+  b.latencyMs = 1500;
+  const pay = page.getByTestId('pay');
+  await expect(pay).toHaveText('Pay RM 8.00 with Touch ’n Go');
+  await pay.click();
+  await expect(pay).toHaveText('Working…');
+  await expect(pay).toHaveAttribute('aria-busy', 'true');
+  await expect(pay.locator('.busy-spin')).toBeVisible();
+  await expect(page).toHaveURL(/\/pay\/mock\//);
+});
