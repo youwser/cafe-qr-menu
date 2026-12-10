@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { ageLabel, businessDate, clockTime, hourOf, methodShort, optionSummary } from './format.ts';
+import {
+  ageLabel,
+  businessDate,
+  clock12,
+  clockTime,
+  hourLabel,
+  hourOf,
+  methodShort,
+  optionSummary
+} from './format.ts';
 
 describe('business time zone helpers', () => {
   it('business day follows Asia/Kuala_Lumpur, not UTC', () => {
@@ -8,6 +17,16 @@ describe('business time zone helpers', () => {
     expect(businessDate('2030-01-01T16:01:00Z')).toBe('2030-01-02');
     expect(clockTime('2030-01-01T16:01:00Z')).toBe('00:01');
     expect(hourOf('2030-01-02T01:30:00Z')).toBe(9);
+  });
+
+  it('12-hour clock and hour labels for the staff screens', () => {
+    expect(clock12('2030-01-01T16:01:00Z')).toBe('12:01 am');
+    expect(clock12('2030-01-02T02:42:00Z')).toBe('10:42 am');
+    expect(clock12('2030-01-02T04:05:00Z')).toBe('12:05 pm');
+    expect(clock12('2030-01-02T09:30:00Z')).toBe('5:30 pm');
+    expect(hourLabel(8)).toBe('8 am');
+    expect(hourLabel(12)).toBe('12 pm');
+    expect(hourLabel(17)).toBe('5 pm');
   });
 
   it('age labels', () => {

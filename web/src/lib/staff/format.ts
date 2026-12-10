@@ -37,6 +37,18 @@ export function clockTime(at: Date | string | number, tz = DEFAULT_TZ): string {
   return `${p.hour}:${p.minute}`;
 }
 
+/** "10:42 am" / "12:05 pm" in the business time zone (staff top bar, banners). */
+export function clock12(at: Date | string | number, tz = DEFAULT_TZ): string {
+  const p = parts(new Date(at), tz);
+  const h = Number(p.hour);
+  return `${h % 12 || 12}:${p.minute} ${h < 12 ? 'am' : 'pm'}`;
+}
+
+/** "8 am", "12 pm", "5 pm" (sales chart). */
+export function hourLabel(h: number): string {
+  return `${h % 12 || 12} ${h < 12 ? 'am' : 'pm'}`;
+}
+
 /** Hour of day 0..23 in the business time zone. */
 export function hourOf(at: Date | string | number, tz = DEFAULT_TZ): number {
   return Number(parts(new Date(at), tz).hour);

@@ -27,23 +27,24 @@
   .toastwrap {
     position: fixed;
     z-index: 60;
-    left: 50%;
-    bottom: calc(24px + var(--safe-b));
+    left: calc(50% + var(--rail) / 2);
+    bottom: calc(28px + env(safe-area-inset-bottom, 0px));
     transform: translateX(-50%);
     width: max-content;
-    max-width: calc(100% - 32px);
+    max-width: calc(100% - var(--rail) - 32px);
   }
   .toast {
     display: flex;
     align-items: center;
     gap: 8px;
-    min-height: 56px;
-    padding: 6px 6px 6px 18px;
+    min-height: 60px;
+    padding: 6px 6px 6px 22px;
     background: var(--ink);
-    color: #fff;
-    border-radius: var(--r);
+    color: var(--surface);
+    border-radius: var(--pill);
     font-size: 16px;
-    box-shadow: 0 6px 24px rgba(60, 60, 60, 0.25);
+    box-shadow: 0 16px 40px rgba(58, 46, 38, 0.28);
+    animation: toast-in 0.4s var(--spring) both;
   }
   .toast.is-error {
     background: var(--accent);
@@ -51,17 +52,34 @@
   .toast__undo {
     min-height: 48px;
     min-width: 72px;
-    padding: 0 14px;
-    color: #fff;
+    padding: 0 18px;
+    border-radius: var(--pill);
+    background: var(--surface);
+    color: var(--ink);
     font-weight: 600;
-    text-decoration: underline;
-    text-underline-offset: 4px;
   }
   .toast__x {
     min-width: 48px;
     min-height: 48px;
-    color: #fff;
+    border-radius: 50%;
+    color: var(--surface);
     font-size: 24px;
     line-height: 1;
+  }
+  @keyframes toast-in {
+    from {
+      transform: translateY(12px);
+      opacity: 0;
+    }
+    to {
+      transform: none;
+      opacity: 1;
+    }
+  }
+  @media (max-width: 640px) {
+    .toastwrap {
+      left: 50%;
+      max-width: calc(100% - 32px);
+    }
   }
 </style>

@@ -15,13 +15,12 @@
     <span class="demotag" data-testid="demo-tag">{t('demo.tag')}</span>
     <span class="demobar__note">{t('demo.note')}</span>
     <div class="demobar__acts">
-      <button type="button" class="btn" onclick={() => controls.simulateOnlineOrder()}
+      <button type="button" onclick={() => controls.simulateOnlineOrder()}
         >{t('demo.simulateOrder')}</button
       >
       {#if offline}
         <button
           type="button"
-          class="btn"
           onclick={() => {
             controls.reconnect();
             offline = false;
@@ -30,29 +29,26 @@
       {:else}
         <button
           type="button"
-          class="btn"
           onclick={() => {
             controls.disconnect();
             offline = true;
           }}>{t('demo.disconnect')}</button
         >
       {/if}
-      <button type="button" class="btn" onclick={() => controls.expireSession()}
-        >{t('demo.expire')}</button
-      >
+      <button type="button" onclick={() => controls.expireSession()}>{t('demo.expire')}</button>
     </div>
   </div>
 {/if}
 
 <style>
+  /* Demo builds only (not in the mockups): a quiet strip above the page. */
   .demobar {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: 8px 12px;
-    padding: 6px 16px;
-    background: var(--beige);
-    border-bottom: 1px solid var(--line);
+    padding: 8px 36px;
+    border-bottom: 1px dashed var(--control);
     font-size: 14px;
   }
   .demobar__note {
@@ -65,9 +61,20 @@
     flex-wrap: wrap;
     gap: 8px;
   }
-  .demobar .btn {
+  .demobar button {
     min-height: 48px;
+    padding: 0 16px;
+    border: 1px solid var(--control);
+    border-radius: var(--pill);
     font-size: 14px;
-    padding: 0 12px;
+    font-weight: 500;
+  }
+  .demobar button:active {
+    background: var(--oat);
+  }
+  @media (max-width: 640px) {
+    .demobar {
+      padding: 8px 16px;
+    }
   }
 </style>

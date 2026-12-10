@@ -106,6 +106,10 @@ class StaffStore {
   connection = $state<ConnectionState>('connecting');
   everLive = $state(false);
   now = $state(Date.now());
+  /** Time of the last successful board fetch ("Last update" in the reconnect banner). */
+  lastSync = $state<number | null>(null);
+  /** Paid online orders that arrived live (not on first load): id -> arrival time. */
+  arrived = $state<Record<string, number>>({});
 
   shiftStarted = $state(false);
   soundOk = $state(false);
@@ -285,11 +289,16 @@ class StaffStore {
         (o) => o.status === 'received' && o.payment_method !== 'cash' && !this.#known.has(o.id)
       );
       for (const o of orders) this.#known.add(o.id);
-      if (!this.#firstLoad && fresh.length && this.shiftStarted) chime();
+      if (!this.#firstLoad && fresh.length) {
+        if (this.shiftStarted) chime();
+        const at = Date.now();
+        this.arrived = { ...this.arrived, ...Object.fromEntries(fresh.map((o) => [o.id, at])) };
+      }
       this.#firstLoad = false;
       this.orders = orders;
       this.loaded = true;
       this.loadError = false;
+      this.lastSync = Date.now();
     } catch (e) {
       if (seq !== this.#seq) return;
       this.loadError = true;
@@ -516,6 +525,8 @@ class StaffStore {
     this.everLive = false;
     this.connection = 'connecting';
     this.toast = null;
+    this.lastSync = null;
+    this.arrived = {};
     for (const id of [...this.#recentTimers.keys()]) this.#remember(id, null);
   }
 
