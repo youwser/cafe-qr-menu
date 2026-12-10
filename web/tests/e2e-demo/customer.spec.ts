@@ -53,6 +53,11 @@ async function staffBoard(context: BrowserContext): Promise<Page> {
   await staff.getByLabel('Email').fill('owner@demo.test');
   await staff.getByLabel('Password').fill('demo');
   await staff.getByRole('button', { name: 'Sign in' }).click();
+  // The board opens with the "Start your shift" prompt; dismiss it like the staff tests do.
+  const prompt = staff.getByRole('dialog', { name: 'Start your shift' });
+  await expect(prompt).toBeVisible();
+  await prompt.getByRole('button', { name: 'Not now' }).click();
+  await expect(prompt).toBeHidden();
   await expect(staff.getByTestId('conn-state')).toHaveAttribute('data-state', 'live');
   return staff;
 }
