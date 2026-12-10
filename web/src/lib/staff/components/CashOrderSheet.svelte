@@ -308,9 +308,17 @@
     color: var(--ink);
     overflow: hidden;
   }
+  /* Laid out even while closed (hidden, not interactive, not in the accessibility tree):
+     opening then only shows it, instead of laying out ~40 tiles on the tap (ST-2,
+     tap response <= 100 ms at 4x CPU). */
+  .cash,
   .cash[open] {
     display: grid;
     grid-template-columns: minmax(0, 1fr) 380px;
+  }
+  .cash:not([open]) {
+    visibility: hidden;
+    pointer-events: none;
   }
   .cash::backdrop {
     background: transparent;
@@ -642,6 +650,7 @@
     }
   }
   @media (max-width: 1099px) {
+    .cash,
     .cash[open] {
       grid-template-columns: minmax(0, 1fr) 340px;
     }
@@ -650,6 +659,7 @@
     }
   }
   @media (max-width: 999px) {
+    .cash,
     .cash[open] {
       grid-template-columns: minmax(0, 1fr) 340px;
     }
@@ -661,6 +671,7 @@
     }
   }
   @media (max-width: 700px) {
+    .cash,
     .cash[open] {
       display: block;
       overflow-y: auto;
