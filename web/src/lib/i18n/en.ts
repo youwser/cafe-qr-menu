@@ -269,6 +269,7 @@ export const en = {
   'staff.manualCash': 'Manual order (cash)',
   'staff.exportCsv': 'Export CSV',
   'staff.owner': 'Owner',
+  'staff.ownerSignIn': 'Owner sign-in',
   'staff.signInSub': "To see paid orders, the menu and today's sales.",
   'staff.signInFoot': 'One owner account. Staff share this iPad.',
   'staff.tagline': "The truck's counter, on this iPad.",
@@ -290,7 +291,8 @@ export const en = {
   'demo.expire': 'Expire session',
   'demo.customerNote': 'Sample menu in this browser. No real orders or payments.',
   'demo.advance': 'Barista: next step',
-  'demo.staffBoard': 'Staff board',
+  'demo.about': 'About this demo',
+  'demo.ownerView': 'Owner’s iPad view:',
 
   // shift
   'shift.start': 'Start shift',

@@ -21,6 +21,15 @@ async function signIn(page: Page) {
 
 const card = (page: Page, no: string) => page.locator(`[data-order-no="${no}"]`);
 
+test('owner pages look like the owner’s, and are never indexed', async ({ page, request }) => {
+  await page.goto('/staff/login');
+  await expect(page).toHaveTitle('Demo · Kopi Kinari — Owner');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Owner sign-in');
+  await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', 'noindex,nofollow');
+  const robots = await (await request.get('/robots.txt')).text();
+  expect(robots).toMatch(/^Disallow: \/staff$/m);
+});
+
 test('login gate: redirects, shows DEMO, and returns to login when the session expires', async ({
   page
 }) => {

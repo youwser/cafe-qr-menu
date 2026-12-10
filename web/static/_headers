@@ -7,3 +7,9 @@
 
 /_app/immutable/*
   Cache-Control: public, max-age=31536000, immutable
+
+/staff
+  X-Robots-Tag: noindex, nofollow
+
+/staff/*
+  X-Robots-Tag: noindex, nofollow

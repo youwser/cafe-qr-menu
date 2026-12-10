@@ -9,13 +9,13 @@
   },
   "scripts": {
     "dev": "vite dev",
-    "build": "vite build && node scripts/assert-no-demo.mjs build",
+    "build": "vite build && node scripts/assert-no-demo.mjs build && node scripts/assert-no-staff-links.mjs build",
     "preview": "vite preview",
     "check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --fail-on-warnings",
     "test": "vitest run",
     "test:e2e": "playwright test && playwright test -c playwright.demo.config.ts",
     "prepare": "svelte-kit sync || echo ''",
-    "build:demo": "vite build --mode demo && node scripts/assert-no-demo.mjs build-demo --expect",
+    "build:demo": "vite build --mode demo && node scripts/assert-no-demo.mjs build-demo --expect && node scripts/assert-no-staff-links.mjs build-demo --expect",
     "dev:demo": "vite dev --mode demo",
     "test:e2e:demo": "playwright test -c playwright.demo.config.ts",
     "test:ux": "playwright test -c tests/ux/playwright.ux.config.ts"

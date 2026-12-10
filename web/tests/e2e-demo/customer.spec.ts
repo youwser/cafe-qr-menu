@@ -62,6 +62,19 @@ async function staffBoard(context: BrowserContext): Promise<Page> {
   return staff;
 }
 
+test('customers see nothing about staff; the demo keeps the owner link in its own notes', async ({
+  page
+}) => {
+  await openMenu(page);
+  const ownerLink = page.locator('a[href*="/staff"]');
+  await expect(ownerLink).toHaveCount(1);
+  await expect(ownerLink).toBeHidden(); // inside the collapsed "About this demo"
+  expect(await page.locator('main').innerText()).not.toMatch(/staff|owner/i);
+  await page.getByText('About this demo').click();
+  await expect(page.getByTestId('demo-about')).toContainText('Owner’s iPad view: /staff');
+  await expect(ownerLink).toBeVisible();
+});
+
 test('happy path: search, options, cart, TNG success, live status from the staff board', async ({
   page,
   context

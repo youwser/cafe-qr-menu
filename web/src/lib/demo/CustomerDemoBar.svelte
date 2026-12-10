@@ -2,7 +2,9 @@
   // DEMO builds only (loaded by the (customer) layout behind an inline MODE check).
   // Always-visible DEMO label, plus a "barista" button on the status page so a single
   // phone can walk an order through Received → Preparing → Ready → Collected.
-  // Orders also appear on the demo staff board (/staff) in another tab.
+  // Orders also appear on the demo owner board (/staff) in another tab. Customers never
+  // see a link to it: it sits inside the demo's own collapsed "About this demo" text,
+  // and production builds drop this whole component (assert-no-staff-links.mjs).
   import { resolve } from '$app/paths';
   import { page } from '$app/state';
   import { loadCustomerApi } from '#lib/customer/api.ts';
@@ -21,14 +23,17 @@
 
 <div class="demobar" role="group" aria-label={t('demo.tag')}>
   <span class="demotag" data-testid="demo-tag">{t('demo.tag')}</span>
-  <span class="demobar__note">{t('demo.customerNote')}</span>
+  <details class="about" data-testid="demo-about">
+    <summary>{t('demo.about')}</summary>
+    <p>{t('demo.customerNote')}</p>
+    <p>
+      {t('demo.ownerView')}
+      <a href={resolve('/staff')} target="_blank" rel="noopener">/staff</a>
+    </p>
+  </details>
   {#if token}
     <button type="button" class="btn" onclick={advance} data-testid="demo-advance"
       >{t('demo.advance')}</button
-    >
-  {:else}
-    <a class="demobar__link" href={resolve('/staff')} target="_blank" rel="noopener"
-      >{t('demo.staffBoard')}</a
     >
   {/if}
 </div>
@@ -49,21 +54,32 @@
   .demotag {
     font-size: 13px;
   }
-  .demobar__note {
+  .about {
     flex: 1;
-    min-width: 160px;
+    min-width: 140px;
+  }
+  .about summary {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    font-weight: 500;
+    cursor: pointer;
+  }
+  .about p {
+    padding-bottom: 6px;
     color: var(--ink2);
+  }
+  .about a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    font-weight: 600;
+    color: var(--ink);
   }
   .demobar .btn {
     min-height: 44px;
     border-radius: var(--pill);
     padding: 0 12px;
     font-size: 14px;
-  }
-  .demobar__link {
-    display: inline-flex;
-    align-items: center;
-    min-height: 44px;
-    font-weight: 500;
   }
 </style>

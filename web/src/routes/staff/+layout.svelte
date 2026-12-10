@@ -6,7 +6,7 @@
   import { goto } from '$app/navigation';
   import { resolve } from '$app/paths';
   import { page } from '$app/state';
-  import { DEMO, isConfigured } from '#lib/config.ts';
+  import { BRAND_FALLBACK, DEMO, isConfigured } from '#lib/config.ts';
   import { t } from '#lib/i18n/index.svelte.ts';
   import Icon from '#lib/staff/components/Icon.svelte';
   import Toast from '#lib/staff/components/Toast.svelte';
@@ -67,8 +67,12 @@
 </script>
 
 <svelte:head>
-  <meta name="robots" content="noindex" />
-  <title>{DEMO ? `${t('demo.tag')} · ` : ''}{t('staff.title')}</title>
+  <meta name="robots" content="noindex,nofollow" />
+  <title
+    >{DEMO ? `${t('demo.tag')} · ` : ''}{BRAND_FALLBACK.replace(/\s*\(.*\)$/, '')} — {t(
+      'staff.owner'
+    )}</title
+  >
   <!-- Staff only (customer pages stay font-download free). display=swap: text shows at once. -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="anonymous" />

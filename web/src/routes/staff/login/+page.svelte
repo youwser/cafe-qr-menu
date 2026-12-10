@@ -73,11 +73,10 @@
 
   <div class="login__side">
     <form class="login__form" onsubmit={submit} data-testid="staff-login">
-      <div class="login__eyebrow">
-        <span class="s-eyebrow">{t('staff.owner')}</span>
-        {#if DEMO}<span class="demotag" data-testid="demo-tag">{t('demo.tag')}</span>{/if}
-      </div>
-      <h1 class="login__h">{t('staff.signIn')}</h1>
+      {#if DEMO}<div class="login__eyebrow">
+          <span class="demotag" data-testid="demo-tag">{t('demo.tag')}</span>
+        </div>{/if}
+      <h1 class="login__h">{t('staff.ownerSignIn')}</h1>
       <p class="login__sub">{t('staff.signInSub')}</p>
       {#if !available}<p class="login__note">{t('app.notConfigured')}</p>{/if}
       {#if DEMO}<p class="login__note">{t('demo.loginHint')}</p>{/if}
