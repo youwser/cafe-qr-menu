@@ -1,10 +1,11 @@
 <script lang="ts">
   // Sales for a business day (default today) + CSV export of that day's orders.
-  import { t } from '#lib/i18n/index.svelte.ts';
+  import { t, tn } from '#lib/i18n/index.svelte.ts';
   import { formatSen } from '#lib/shared.ts';
   import Icon from '#lib/staff/components/Icon.svelte';
+  import StaffHeader from '#lib/staff/components/StaffHeader.svelte';
   import { csvFilename, downloadText, ordersCsv } from '#lib/staff/export.ts';
-  import { hourOf } from '#lib/staff/format.ts';
+  import { hourLabel } from '#lib/staff/format.ts';
   import { errorMessage, staff } from '#lib/staff/store.svelte.ts';
   import { StaffError, type DayStats } from '#lib/staff/types.ts';
 
@@ -57,300 +58,485 @@
     }
   }
 
-  const top = $derived(stats?.top_items.slice(0, 6) ?? []);
+  const top = $derived(stats?.top_items.slice(0, 5) ?? []);
   const maxQty = $derived(Math.max(1, ...top.map((x) => x.qty)));
   const hours = $derived.by(() => {
     const byH = new Map((stats?.by_hour ?? []).map((h) => [h.hour, h.sales_sen]));
-    const nowH = hourOf(staff.now, staff.tz);
     const keys = [...byH.keys()];
-    const lo = Math.min(8, ...keys, isToday ? nowH : 8);
-    const hi = Math.max(18, ...keys, isToday ? nowH : 18);
-    const out: { hour: number; sen: number; now: boolean }[] = [];
-    for (let h = lo; h <= hi; h++)
-      out.push({ hour: h, sen: byH.get(h) ?? 0, now: isToday && h === nowH });
+    const lo = Math.min(8, ...keys);
+    const hi = Math.max(17, ...keys);
+    const out: { hour: number; sen: number }[] = [];
+    for (let h = lo; h <= hi; h++) out.push({ hour: h, sen: byH.get(h) ?? 0 });
     return out;
   });
   const maxH = $derived(Math.max(1, ...hours.map((h) => h.sen)));
+  const busiest = $derived(
+    hours.reduce<{ hour: number; sen: number } | null>(
+      (b, h) => (h.sen > 0 && (!b || h.sen > b.sen) ? h : b),
+      null
+    )
+  );
+  const onlinePct = $derived(
+    stats ? Math.round((stats.online_sen * 100) / Math.max(1, stats.gross_sen)) : 0
+  );
   const pct = (n: number, max: number) => `${Math.round((n * 100) / max)}%`;
+
+  // Order counts and unpaid order numbers come from the live board (today only).
+  const todays = $derived(
+    isToday ? staff.orders.filter((o) => o.business_date === day && o.status !== 'cancelled') : []
+  );
+  const onlineN = $derived(todays.filter((o) => o.payment_method !== 'cash').length);
+  const cashN = $derived(todays.filter((o) => o.payment_method === 'cash').length);
+  const pendingNos = $derived(
+    todays
+      .filter((o) => o.cash_pending)
+      .map((o) => o.order_no)
+      .join(', ')
+  );
+
+  // Business-day strings (YYYY-MM-DD) handled as UTC calendar dates.
+  const asDate = (d: string) => new Date(`${d}T12:00:00Z`);
+  const shiftDay = (d: string, n: number) =>
+    new Date(asDate(d).getTime() + n * 86_400_000).toISOString().slice(0, 10);
+  const fmt = (d: string, o: Intl.DateTimeFormatOptions) =>
+    new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', ...o }).format(asDate(d));
+  const short = $derived(fmt(day, { weekday: 'short', day: 'numeric', month: 'short' }));
+  const long = $derived(fmt(day, { weekday: 'long', day: 'numeric', month: 'long' }));
+
+  function openPicker(e: MouseEvent & { currentTarget: HTMLInputElement }) {
+    try {
+      e.currentTarget.showPicker();
+    } catch {
+      /* not supported: the native control handles the tap */
+    }
+  }
 </script>
 
-<div class="headrow">
-  <div>
-    <h1>{isToday ? t('stats.today') : t('stats.title')}</h1>
-  </div>
-  <div class="tools">
-    <label class="datef"
-      ><span class="label">{t('stats.date')}</span><input
-        type="date"
-        value={day}
-        max={staff.today}
-        data-testid="stats-date"
-        onchange={(e) => (date = e.currentTarget.value)}
-      /></label
-    >
-    <button
-      type="button"
-      class="btn"
-      data-testid="export-csv"
-      disabled={exporting}
-      onclick={exportCsv}><Icon name="download" size={20} />{t('stats.export')}</button
-    >
-  </div>
-</div>
+<StaffHeader title={t('stats.title')}>
+  {#snippet after()}
+    <div class="daynav">
+      <button
+        type="button"
+        class="s-iconbtn"
+        aria-label={t('stats.prevDay')}
+        onclick={() => (date = shiftDay(day, -1))}><Icon name="back" size={16} stroke={2} /></button
+      >
+      <label class="daynav__pick">
+        <Icon name="calendar" size={16} stroke={1.8} />
+        <span aria-hidden="true">{isToday ? t('stats.todayDate', { date: short }) : short}</span>
+        <input
+          type="date"
+          value={day}
+          max={staff.today}
+          aria-label={t('stats.chooseDate', { date: long })}
+          data-testid="stats-date"
+          onclick={openPicker}
+          onchange={(e) => (date = e.currentTarget.value)}
+        />
+      </label>
+      <button
+        type="button"
+        class="s-iconbtn"
+        aria-label={t('stats.nextDay')}
+        disabled={isToday}
+        onclick={() => (date = shiftDay(day, 1))}><Icon name="next" size={16} stroke={2} /></button
+      >
+    </div>
+  {/snippet}
+  <button
+    type="button"
+    class="s-btn s-btn--ghost"
+    data-testid="export-csv"
+    disabled={exporting}
+    onclick={exportCsv}><Icon name="download" size={18} stroke={1.8} />{t('stats.export')}</button
+  >
+</StaffHeader>
 
 {#if failed}
-  <p class="placeholder err">{t('stats.loadError')}</p>
+  <p class="s-err sload">{t('stats.loadError')}</p>
 {:else if !stats}
-  <p class="placeholder">{t('app.loading')}</p>
+  <p class="sload">{t('app.loading')}</p>
 {:else}
-  <div class="kpis" data-testid="kpis">
-    <div class="kpi">
-      <div class="label">{t('stats.sales')}</div>
-      <div class="kpi__v" data-testid="kpi-sales">{formatSen(stats.gross_sen)}</div>
-    </div>
-    <div class="kpi">
-      <div class="label">{t('stats.orders')}</div>
-      <div class="kpi__v" data-testid="kpi-orders">{stats.order_count}</div>
-    </div>
-    <div class="kpi">
-      <div class="label">{t('stats.avg')}</div>
-      <div class="kpi__v">{formatSen(stats.avg_sen)}</div>
-    </div>
-  </div>
+  <div class="sgrid">
+    <section aria-labelledby="sales-h">
+      <h2 class="s-eyebrow" id="sales-h">{isToday ? t('stats.daySales') : t('stats.dateSales')}</h2>
+      <p class="gross" data-testid="kpi-sales">{formatSen(stats.gross_sen)}</p>
 
-  <div class="split panel">
-    <div class="split__bar" aria-hidden="true">
-      <span style:width={pct(stats.online_sen, Math.max(1, stats.gross_sen))}></span>
-    </div>
-    <div class="split__legend">
-      <div>
-        <span class="sw sw--online"></span><b>{t('stats.online')}</b>
-        {formatSen(stats.online_sen)}
-        <span class="note"
-          >{t('stats.split', {
-            tng: formatSen(stats.tng_sen),
-            fpx: formatSen(stats.fpx_sen)
-          })}</span
+      <div class="kpis" data-testid="kpis">
+        <div>
+          <div class="kpi__l">{t('stats.orders')}</div>
+          <div class="kpi__v" data-testid="kpi-orders">{stats.order_count}</div>
+        </div>
+        <div>
+          <div class="kpi__l">{t('stats.avg')}</div>
+          <div class="kpi__v">{formatSen(stats.avg_sen)}</div>
+        </div>
+        <div class:is-owed={stats.cash_pending_count > 0}>
+          <div class="kpi__l">{t('stats.outstanding')}</div>
+          <div class="kpi__v">{formatSen(stats.cash_pending_sen)}</div>
+          {#if stats.cash_pending_count}
+            <div class="kpi__s">
+              {[tn('stats.outstandingOrders', stats.cash_pending_count), pendingNos]
+                .filter(Boolean)
+                .join(' · ')}
+            </div>
+          {/if}
+        </div>
+      </div>
+
+      <h2 class="s-eyebrow split__h">{t('stats.onlineVsCash')}</h2>
+      <div
+        class="split"
+        role="img"
+        aria-label="{t('stats.online')} {formatSen(stats.online_sen)}, {onlinePct}%. {t(
+          'stats.cash'
+        )} {formatSen(stats.cash_sen)}, {stats.gross_sen ? 100 - onlinePct : 0}%."
+      >
+        {#if stats.online_sen}<span class="split__on" style:width="{onlinePct}%"></span>{/if}
+        {#if stats.cash_sen}<span class="split__cash"></span>{/if}
+        {#if !stats.gross_sen}<span class="split__none"></span>{/if}
+      </div>
+      <div class="legend">
+        <span class="legend__i"
+          ><i class="sw sw--on"></i>{t('stats.online')}<b>{formatSen(stats.online_sen)}</b
+          >{#if isToday}<span class="s-muted">{`· ${onlineN}`}</span>{/if}</span
+        >
+        <span class="legend__i"
+          ><i class="sw sw--cash"></i>{t('stats.cash')}<b>{formatSen(stats.cash_sen)}</b
+          >{#if isToday}<span class="s-muted">{`· ${cashN}`}</span>{/if}</span
         >
       </div>
-      <div>
-        <span class="sw sw--cash"></span><b>{t('stats.cash')}</b>
-        {formatSen(stats.cash_sen)}
-      </div>
-    </div>
-    {#if stats.cash_pending_count}
-      <p class="err">
-        {t('stats.cashPending', {
-          n: stats.cash_pending_count,
-          total: formatSen(stats.cash_pending_sen)
-        })}
+      <p class="minor">
+        {t('stats.split', { tng: formatSen(stats.tng_sen), fpx: formatSen(stats.fpx_sen) })}
+        {#if stats.cancelled_count}
+          <br />{t('stats.cancelled', {
+            n: stats.cancelled_count,
+            total: formatSen(stats.cancelled_sen)
+          })}
+        {/if}
       </p>
-    {/if}
-    {#if stats.cancelled_count}
-      <p class="note">
-        {t('stats.cancelled', { n: stats.cancelled_count, total: formatSen(stats.cancelled_sen) })}
-      </p>
-    {/if}
-  </div>
-
-  <div class="statgrid">
-    <section class="panel">
-      <h2 class="label">{t('stats.best')}</h2>
-      {#each top as x (x.name)}
-        <div class="hbar">
-          <span class="hbar__n">{x.name}</span>
-          <span class="hbar__q">{x.qty}</span>
-          <div class="hbar__t"><div class="hbar__f" style:width={pct(x.qty, maxQty)}></div></div>
-        </div>
-      {:else}
-        <p class="note">{t('stats.noSales')}</p>
-      {/each}
-      {#if top.length}<p class="note">{t('stats.bestUnit')}</p>{/if}
     </section>
-    <section class="panel">
-      <h2 class="label">{t('stats.byHour')}</h2>
-      <div
-        class="vbars"
-        role="img"
-        aria-label="{t('stats.byHour')}: {hours
-          .filter((h) => h.sen)
-          .map((h) => `${String(h.hour).padStart(2, '0')}:00 ${formatSen(h.sen)}`)
-          .join(', ')}"
-      >
-        {#each hours as h (h.hour)}
-          <div class="vbar">
-            <div class="vbar__f" class:is-now={h.now} style:height={pct(h.sen, maxH)}></div>
+
+    <section aria-labelledby="best-h">
+      <h2 class="s-eyebrow" id="best-h">{t('stats.best')}</h2>
+      <div class="best">
+        {#each top as x (x.name)}
+          <div>
+            <div class="best__row"><span>{x.name}</span><b>{x.qty}</b></div>
+            <div class="best__t"><div class="best__f" style:width={pct(x.qty, maxQty)}></div></div>
           </div>
+        {:else}
+          <p class="s-muted">{t('stats.noSales')}</p>
         {/each}
       </div>
-      <div class="vlabels" aria-hidden="true">
-        {#each hours as h (h.hour)}<span>{h.hour}</span>{/each}
-      </div>
+      {#if top.length}<p class="minor">{t('stats.bestUnit')}</p>{/if}
     </section>
   </div>
+
+  <section class="hours" aria-labelledby="hours-h">
+    <div class="hours__h">
+      <h2 class="s-eyebrow" id="hours-h">{t('stats.byHour')}</h2>
+      {#if busiest}<span class="s-muted"
+          >{t('stats.busiest', {
+            hour: hourLabel(busiest.hour),
+            total: formatSen(busiest.sen)
+          })}</span
+        >{/if}
+    </div>
+    <div
+      class="vbars"
+      style:--n={hours.length}
+      role="img"
+      aria-label="{t('stats.byHour')}: {hours
+        .filter((h) => h.sen)
+        .map((h) => `${hourLabel(h.hour)} ${formatSen(h.sen)}`)
+        .join(', ') || t('stats.noSales')}"
+    >
+      {#each hours as h (h.hour)}
+        <span
+          class="vbar"
+          class:is-top={busiest?.hour === h.hour}
+          style:height={h.sen ? pct(h.sen, maxH) : '0'}
+        ></span>
+      {/each}
+    </div>
+    <div class="vlabels" style:--n={hours.length} aria-hidden="true">
+      {#each hours as h, i (h.hour)}
+        <span class:is-top={busiest?.hour === h.hour}
+          >{i === 0 || h.hour === 12 ? hourLabel(h.hour) : h.hour % 12 || 12}</span
+        >
+      {/each}
+    </div>
+  </section>
 {/if}
 
 <style>
-  .headrow {
+  .daynav {
     display: flex;
-    justify-content: space-between;
-    align-items: flex-end;
-    gap: 12px;
-    flex-wrap: wrap;
-    margin-bottom: 16px;
-  }
-  h1 {
-    font-size: 22px;
-    font-weight: 500;
-  }
-  .tools {
-    display: flex;
-    align-items: flex-end;
-    gap: 12px;
-  }
-  .datef {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-  }
-  .datef input {
-    min-height: 48px;
-    padding: 0 12px;
-    border: 1px solid var(--line);
-    border-radius: var(--r);
+    align-items: center;
+    border-radius: var(--pill);
     background: var(--surface);
-    font-size: 16px;
+    box-shadow: var(--shadow-soft);
+  }
+  .daynav .s-iconbtn:disabled {
+    color: var(--disabled);
+    background: transparent;
+    cursor: not-allowed;
+  }
+  .daynav__pick {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 48px;
+    padding: 0 8px;
+    font-size: 15px;
+    font-weight: 600;
+    white-space: nowrap;
+    color: var(--ink);
+  }
+  .daynav__pick :global(svg) {
+    color: var(--label);
+  }
+  .daynav__pick input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    opacity: 0;
+    cursor: pointer;
+  }
+  .daynav__pick:focus-within {
+    outline: 2px solid var(--ink);
+    outline-offset: 2px;
+    border-radius: 12px;
+  }
+  .sload {
+    margin-top: 32px;
+    color: var(--ink2);
+  }
+  .sgrid {
+    margin-top: 32px;
+    display: grid;
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+    gap: 40px 64px;
+    align-items: start;
+  }
+  .gross {
+    margin-top: 8px;
+    font-family: var(--font-head);
+    font-size: 64px;
+    font-weight: 500;
+    line-height: 1.1;
+    letter-spacing: 0.01em;
   }
   .kpis {
+    margin-top: 28px;
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    background: var(--surface);
-    border: 1px solid var(--line);
-    border-radius: var(--r);
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 20px;
   }
-  .kpi {
-    padding: 16px;
-    border-right: 1px solid var(--line);
-    min-width: 0;
-  }
-  .kpi:last-child {
-    border-right: 0;
+  .kpi__l {
+    font-size: 13px;
+    color: var(--ink2);
   }
   .kpi__v {
-    font-size: 26px;
+    margin-top: 4px;
+    font-size: 24px;
     font-weight: 500;
-    line-height: 1.2;
-    margin-top: 6px;
   }
-  .panel {
-    margin-top: 16px;
+  .kpi__s {
+    font-size: 13px;
+    color: var(--ink2);
   }
-  .panel h2 {
-    margin-bottom: 16px;
+  .is-owed .kpi__l,
+  .is-owed .kpi__v {
+    color: var(--accent);
   }
-  .split__bar {
-    height: 12px;
-    background: var(--beige);
-    border-radius: 2px;
-    overflow: hidden;
+  .split__h {
+    margin-top: 28px;
   }
-  .split__bar span {
-    display: block;
-    height: 100%;
+  .split {
+    margin-top: 12px;
+    display: flex;
+    gap: 4px;
+    height: 14px;
+  }
+  .split span {
+    border-radius: 4px;
+    animation: fill 1s cubic-bezier(0.2, 1, 0.4, 1) both;
+    transform-origin: left;
+  }
+  .split span:first-child {
+    border-top-left-radius: var(--pill);
+    border-bottom-left-radius: var(--pill);
+  }
+  .split span:last-child {
+    border-top-right-radius: var(--pill);
+    border-bottom-right-radius: var(--pill);
+  }
+  .split__on {
     background: var(--ink);
   }
-  .split__legend {
+  .split__cash {
+    flex: 1;
+    background: var(--chart-cash);
+  }
+  .split__none {
+    flex: 1;
+    background: var(--oat);
+  }
+  .legend {
+    margin-top: 12px;
     display: flex;
     flex-wrap: wrap;
-    gap: 8px 32px;
-    margin-top: 12px;
+    justify-content: space-between;
+    gap: 8px 24px;
+    font-size: 14px;
   }
-  .split__legend b {
-    font-weight: 500;
+  .legend__i {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .legend b {
+    font-weight: 600;
   }
   .sw {
     display: inline-block;
-    width: 12px;
-    height: 12px;
-    border-radius: 2px;
-    margin-right: 6px;
-    vertical-align: -1px;
+    width: 10px;
+    height: 10px;
+    border-radius: 3px;
   }
-  .sw--online {
+  .sw--on {
     background: var(--ink);
   }
   .sw--cash {
-    background: var(--beige);
-    border: 1px solid var(--line);
+    background: var(--chart-cash);
   }
-  .split .err,
-  .split .note {
-    margin-top: 8px;
+  .minor {
+    margin-top: 12px;
+    font-size: 13px;
+    line-height: 1.6;
+    color: var(--ink2);
   }
-  .statgrid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
-    gap: 0 16px;
+  .best {
+    margin-top: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
   }
-  .hbar {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) 40px;
-    gap: 4px 12px;
-    align-items: center;
-    margin-bottom: 14px;
+  .best__row {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    font-size: 15px;
   }
-  .hbar__n {
-    white-space: nowrap;
+  .best__row span {
     overflow: hidden;
     text-overflow: ellipsis;
+    white-space: nowrap;
   }
-  .hbar__q {
-    text-align: right;
-    font-weight: 500;
-    grid-row: span 2;
+  .best__row b {
+    font-weight: 600;
   }
-  .hbar__t {
+  .best__t {
+    margin-top: 7px;
     height: 8px;
-    background: var(--beige);
-    border-radius: 1px;
+    border-radius: var(--pill);
+    background: var(--oat);
   }
-  .hbar__f {
-    height: 100%;
-    background: var(--kraft);
-    border-radius: 1px;
+  .best__f {
+    height: 8px;
+    border-radius: var(--pill);
+    background: var(--stroke);
+    animation: fill 1s cubic-bezier(0.2, 1, 0.4, 1) both;
+    transform-origin: left;
+  }
+  .hours {
+    margin-top: 32px;
+    padding-top: 24px;
+    border-top: 1px solid var(--line);
+  }
+  .hours__h {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .hours__h span {
+    font-size: 13px;
+  }
+  .vbars,
+  .vlabels {
+    display: grid;
+    grid-template-columns: repeat(var(--n), minmax(0, 1fr));
+    gap: 18px;
   }
   .vbars {
-    display: flex;
-    align-items: flex-end;
-    gap: 6px;
-    height: 160px;
-    border-bottom: 1px solid var(--ink);
+    margin-top: 14px;
+    height: 150px;
+    align-items: end;
+    border-bottom: 1px solid var(--control);
   }
   .vbar {
-    flex: 1;
-    height: 100%;
-    display: flex;
-    align-items: flex-end;
-    justify-content: center;
+    border-radius: 10px 10px 0 0;
+    background: var(--chart);
+    animation: grow 0.9s cubic-bezier(0.2, 1, 0.4, 1) both;
+    transform-origin: bottom;
   }
-  .vbar__f {
-    width: 100%;
-    max-width: 28px;
-    background: var(--kraft);
-    border-radius: 1px 1px 0 0;
-  }
-  .vbar__f.is-now {
+  .vbar.is-top {
     background: var(--ink);
   }
   .vlabels {
-    display: flex;
-    gap: 6px;
-    margin-top: 6px;
+    margin-top: 8px;
+    text-align: center;
   }
   .vlabels span {
-    flex: 1;
-    text-align: center;
     font-size: 13px;
     color: var(--ink2);
+    white-space: nowrap;
+  }
+  .vlabels .is-top {
+    color: var(--ink);
+    font-weight: 600;
+  }
+  @keyframes grow {
+    from {
+      transform: scaleY(0);
+    }
+    to {
+      transform: scaleY(1);
+    }
+  }
+  @keyframes fill {
+    from {
+      transform: scaleX(0);
+    }
+    to {
+      transform: scaleX(1);
+    }
+  }
+  @media (max-width: 900px) {
+    .sgrid {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .vbars,
+    .vlabels {
+      gap: 8px;
+    }
+  }
+  @media (max-width: 640px) {
+    .gross {
+      font-size: 44px;
+    }
+    .kpis {
+      grid-template-columns: 1fr 1fr;
+    }
+    .vlabels span {
+      font-size: 13px;
+      overflow: hidden;
+    }
   }
 </style>
