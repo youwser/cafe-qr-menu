@@ -83,6 +83,8 @@ test('S1 sign in → Start shift → sound on, screen kept awake → sign out en
   // And a reload after sign-out stays signed out.
   await page.getByRole('button', { name: 'Not now' }).click();
   await page.getByRole('button', { name: 'Sign out' }).click();
+  // let the (async) sign-out finish before reloading; reloading mid-way was a test race
+  await expect(page).toHaveURL(/\/staff\/login/);
   await page.reload();
   await expect(page).toHaveURL(/\/staff\/login/);
 });
