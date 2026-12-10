@@ -1,4 +1,6 @@
 # Cloudflare Pages headers (https://developers.cloudflare.com/pages/configuration/headers/)
+# Content-Security-Policy is added to /* at build time by scripts/csp.mjs (it hashes the
+# SPA's inline bootstrap script, which changes every build).
 /*
   X-Content-Type-Options: nosniff
   Referrer-Policy: no-referrer
