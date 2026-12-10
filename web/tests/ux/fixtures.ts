@@ -107,7 +107,15 @@ export interface Backend {
   createOrderBodies: unknown[];
   statusCalls: number[];
   mockPayPosts: number;
+  /** menu_items.image_url per item id (others stay null) */
+  images: Record<string, string>;
 }
+
+/** 1×1 PNG in a coffee colour. */
+const PIXEL_PNG = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNY5JL6HwAE2QJWlwqBSQAAAABJRU5ErkJggg==',
+  'base64'
+);
 
 const json = (route: Route, body: unknown, status = 200) =>
   route.fulfill({
@@ -128,6 +136,7 @@ export async function fakeBackend(page: Page, init: Partial<Backend> = {}): Prom
     createOrderBodies: [],
     statusCalls: [],
     mockPayPosts: 0,
+    images: {},
     ...init
   };
   await page.route(`${API}/**`, async (route) => {
@@ -144,6 +153,16 @@ export async function fakeBackend(page: Page, init: Partial<Backend> = {}): Prom
     if (b.latencyMs) await new Promise((r) => setTimeout(r, b.latencyMs));
     const url = new URL(req.url());
     const p = url.pathname;
+    // item pictures: "missing" in the file name answers 404, anything else a small PNG
+    if (p.startsWith('/storage/v1/object/public/'))
+      return p.includes('missing')
+        ? route.fulfill({ status: 404, body: 'not found' })
+        : route.fulfill({
+            status: 200,
+            contentType: 'image/png',
+            headers: { 'access-control-allow-origin': '*' },
+            body: PIXEL_PNG
+          });
     if (p.startsWith('/rest/v1/') && b.menuFails && !p.includes('/rpc/'))
       return route.abort('internetdisconnected');
     if (p === '/rest/v1/categories') return json(route, CATEGORIES);
@@ -160,6 +179,7 @@ export async function fakeBackend(page: Page, init: Partial<Backend> = {}): Prom
           description: `${i.name} — fixture item.`,
           i18n: {},
           icon: 'cup',
+          image_url: b.images[i.id] ?? null,
           sort: n * 10,
           active: true,
           ...i
