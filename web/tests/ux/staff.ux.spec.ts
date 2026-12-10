@@ -21,6 +21,11 @@ async function signIn(page: Page) {
   await page.getByLabel('Email').fill('owner@demo.test');
   await page.getByLabel('Password').fill('demo');
   await page.getByRole('button', { name: 'Sign in' }).click();
+  // The board opens with the "Start your shift" prompt; these checks run with the shift off.
+  await page
+    .getByRole('dialog', { name: 'Start your shift' })
+    .getByRole('button', { name: 'Not now' })
+    .click();
   await expect(page.getByTestId('conn-state')).toHaveAttribute('data-state', 'live');
   await expect(page.locator('[data-order-no="A010"]')).toBeVisible();
 }
@@ -173,7 +178,7 @@ test('ST-3b double taps on Mark paid, Create order and the sheet × do nothing e
     await page.touchscreen.tap(x, y);
     await page.waitForTimeout(700);
   };
-  // Mark paid on A011: the button disappears and "Start preparing" grows under the finger.
+  // Mark paid on A011: the button disappears and "Cancel order" moves up under the finger.
   const newBefore = await count('new');
   await dbl(card(page, 'A011').getByRole('button', { name: 'Mark paid' }));
   const markPaid = {
@@ -190,9 +195,9 @@ test('ST-3b double taps on Mark paid, Create order and the sheet × do nothing e
     created: after.new === before.new + 1,
     nothingAdvanced: after.preparing === before.preparing
   };
-  // Close ×: the header (Start shift / Sign out) is under it.
+  // Back to orders (top left of the sheet): the nav rail / board header is under it.
   await page.getByTestId('new-cash-order').click();
-  await dbl(page.getByRole('button', { name: 'Close' }).first());
+  await dbl(page.getByRole('button', { name: 'Back to orders' }));
   const close = {
     stillSignedIn: !page.url().includes('/login'),
     shiftNotStarted: await page.getByTestId('start-shift').isVisible()
