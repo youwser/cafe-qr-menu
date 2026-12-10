@@ -75,6 +75,21 @@ export function charLength(s: string): number {
   return n;
 }
 
+/**
+ * First `max` characters (code points) of `s`. Inputs use this instead of the native
+ * `maxlength`, which counts UTF-16 units and would stop an emoji note at half the limit.
+ */
+export function truncateChars(s: string, max: number): string {
+  if (s.length <= max) return s; // fast path: never more code points than UTF-16 units
+  let out = '';
+  let n = 0;
+  for (const ch of s) {
+    if (n++ === max) break;
+    out += ch;
+  }
+  return out;
+}
+
 export type OnlinePaymentMethod = 'tng' | 'fpx';
 export const ONLINE_PAYMENT_METHODS: readonly OnlinePaymentMethod[] = ['tng', 'fpx'];
 

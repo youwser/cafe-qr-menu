@@ -20,6 +20,7 @@
   import Icon from './Icon.svelte';
   import ItemPic from './ItemPic.svelte';
   import Sheet from './Sheet.svelte';
+  import { charLimitUnits, clampInput } from '#lib/customer/textlimit.ts';
   import Stepper from './Stepper.svelte';
 
   let {
@@ -229,7 +230,8 @@
       <input
         type="text"
         bind:value={note}
-        maxlength={LIMITS.maxNote}
+        maxlength={charLimitUnits(LIMITS.maxNote)}
+        oninput={(e) => (note = clampInput(e.currentTarget, LIMITS.maxNote))}
         placeholder={t('opt.notesPlaceholder')}
         autocomplete="off"
         enterkeyhint="done"

@@ -31,6 +31,7 @@
   import Hint from '#lib/customer/components/Hint.svelte';
   import Icon from '#lib/customer/components/Icon.svelte';
   import { firstVisit } from '#lib/customer/hints.ts';
+  import { charLimitUnits, clampInput } from '#lib/customer/textlimit.ts';
   import ItemSheet from '#lib/customer/components/ItemSheet.svelte';
   import PaymentMethods from '#lib/customer/components/PaymentMethods.svelte';
   import Steps from '#lib/customer/components/Steps.svelte';
@@ -397,12 +398,13 @@
           autocomplete="given-name"
           autocapitalize="words"
           enterkeyhint="done"
-          maxlength={LIMITS.maxPickupName}
+          maxlength={charLimitUnits(LIMITS.maxPickupName)}
           required
           aria-required="true"
           aria-invalid={nameError ? 'true' : undefined}
           aria-describedby={nameError ? 'name-err name-hint' : 'name-hint'}
-          oninput={() => {
+          oninput={(e) => {
+            cart.pickupName = clampInput(e.currentTarget, LIMITS.maxPickupName);
             if (nameError && nameOk()) nameError = false;
           }}
           data-testid="pickup-name"
@@ -433,7 +435,8 @@
           bind:this={noteInput}
           bind:value={cart.note}
           rows="2"
-          maxlength={LIMITS.maxNote}
+          maxlength={charLimitUnits(LIMITS.maxNote)}
+          oninput={(e) => (cart.note = clampInput(e.currentTarget, LIMITS.maxNote))}
           placeholder={t('cart.notePlaceholder')}
           data-testid="order-note"
         ></textarea>

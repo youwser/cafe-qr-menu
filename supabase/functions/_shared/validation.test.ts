@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { OrderError, charLength, cleanText, parseCreateOrderRequest } from './validation.ts';
+import {
+  OrderError,
+  charLength,
+  cleanText,
+  parseCreateOrderRequest,
+  truncateChars
+} from './validation.ts';
 
 describe('cleanText', () => {
   it.each([
@@ -21,6 +27,17 @@ describe('charLength', () => {
     expect(charLength('abc')).toBe(3);
     expect(charLength('😀😀')).toBe(2);
     expect(charLength('少冰')).toBe(2);
+  });
+});
+
+describe('truncateChars', () => {
+  it('cuts to N characters (code points), never splitting an emoji', () => {
+    expect(truncateChars('abcdef', 4)).toBe('abcd');
+    expect(truncateChars('abc', 4)).toBe('abc');
+    expect(truncateChars('😀'.repeat(50), 80)).toBe('😀'.repeat(50));
+    expect(truncateChars('😀'.repeat(81), 80)).toBe('😀'.repeat(80));
+    expect(charLength(truncateChars('a😀'.repeat(20), 31))).toBe(31);
+    expect(truncateChars('少冰少冰', 3)).toBe('少冰少');
   });
 });
 
