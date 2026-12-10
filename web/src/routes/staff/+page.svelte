@@ -105,21 +105,22 @@
   {/each}
 </div>
 
-{#if staff.loaded && toMake.length}
-  <section class="tomake" aria-labelledby="tomake-h" data-testid="to-make">
-    <h2 class="tomake__h" id="tomake-h">{t('board.toMake')}</h2>
-    <ul class="tomake__list">
-      {#each toMake as l (l.key)}
-        <li data-testid="to-make-item"><b>{l.qty}</b> {l.label}</li>
-      {/each}
-    </ul>
-  </section>
-{/if}
-
 <div class="ogrid" role="tabpanel" id="board-panel" aria-labelledby="tab-{staff.tab}">
   {#if !staff.loaded}
     <p class="sempty">{staff.loadError ? t('board.loadError') : t('app.loading')}</p>
   {:else}
+    <!-- first full-width row of the grid: appearing with the cards, it moves nothing
+         that was already on screen (no layout shift on load) -->
+    {#if toMake.length}
+      <section class="tomake" aria-labelledby="tomake-h" data-testid="to-make">
+        <h2 class="tomake__h" id="tomake-h">{t('board.toMake')}</h2>
+        <ul class="tomake__list">
+          {#each toMake as l (l.key)}
+            <li data-testid="to-make-item"><b>{l.qty}</b> {l.label}</li>
+          {/each}
+        </ul>
+      </section>
+    {/if}
     {#each list as order (order.id)}
       <OrderCard {order} oncancel={(o) => (cancelling = o)} />
     {:else}
@@ -208,7 +209,7 @@
     font-size: 13px;
   }
   .tomake {
-    margin-top: 20px;
+    grid-column: 1 / -1;
     display: flex;
     align-items: baseline;
     gap: 16px;
