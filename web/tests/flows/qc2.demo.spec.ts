@@ -155,6 +155,9 @@ for (const z of [1.5, 2]) {
       await expect(add).not.toContainText('RM');
       await expect(sheet.getByTestId('item-total')).toBeVisible();
       await expect(sheet.getByTestId('item-total')).toHaveText('RM 12.00');
+      const tb = (await sheet.getByTestId('item-total').boundingBox())!;
+      expect(tb.x + tb.width, 'price not cut off at the edge').toBeLessThanOrEqual(vw - 8);
+      expect(q.x + q.width, 'stepper not cut off').toBeLessThanOrEqual(vw);
       await sheet.getByTestId('item-qty-more').click();
       await expect(sheet.getByTestId('item-total')).toHaveText('RM 24.00');
       await add.click();
