@@ -107,7 +107,7 @@
       {/if}
 
       {#if item.has_sugar}
-        <fieldset class="fs">
+        <fieldset class="fs fs--row">
           <legend class="s-eyebrow">{t('opt.sugar')}</legend>
           <div class="seg">
             {#each SUGARS as v (v)}
@@ -222,6 +222,10 @@
   .fs legend {
     padding: 0;
     margin-bottom: 8px;
+  }
+  /* "Normal sugar / Less sugar / No sugar" need a whole row */
+  .fs--row {
+    grid-column: 1 / -1;
   }
   .seg {
     display: flex;

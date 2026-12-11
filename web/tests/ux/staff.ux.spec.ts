@@ -169,6 +169,9 @@ test('ST-3b double taps on Mark paid, Create order and the sheet × do nothing e
   page
 }, info) => {
   await signIn(page);
+  // On a 3-column landscape board A011's Mark paid sits where "Not now" was: wait out the
+  // tap guard so the first tap below is a fresh tap, not the second of a double tap.
+  await page.waitForTimeout(700);
   const count = async (tab: string) => Number(await page.getByTestId(`count-${tab}`).textContent());
   const dbl = async (l: ReturnType<Page['locator']>) => {
     const b = (await l.boundingBox())!;

@@ -480,7 +480,7 @@ export const en = {
     'Customers will only be able to look at the menu until you turn it back on. Walk-up cash orders still work.',
   'menuMgr.pauseConfirm': 'Pause online orders',
   'menuMgr.pauseKeep': 'Keep taking orders',
-  'staff.menuPaused': 'online orders paused',
+  'staff.menuPaused': 'paused',
 
   // stats
   'stats.title': 'Sales',

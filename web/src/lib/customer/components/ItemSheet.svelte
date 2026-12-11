@@ -268,9 +268,9 @@
           onclick={submit}
           data-testid="item-add"
         >
-          {t(initial ? 'opt.updateLabel' : 'opt.addLabel')}{#if !narrow}{' '}<span
-              class="addbar__price"
-              data-testid="item-add-price">·&nbsp;{lineTotal}</span
+          {t(initial ? 'opt.updateLabel' : 'opt.addLabel')}
+          {#if !narrow}<span class="addbar__price" data-testid="item-add-price"
+              >·&nbsp;{lineTotal}</span
             >{/if}
         </button>
       </div>

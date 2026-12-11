@@ -192,9 +192,11 @@
               aria-controls="tomake-list"
               data-testid="to-make-more"
               onclick={() => (toMakeOpen = !toMakeOpen)}
-              >{toMakeOpen
-                ? t('board.toMakeLess')
-                : t('board.toMakeMore', { n: toMakeHidden })}</button
+              ><span class="tomake__chip"
+                >{toMakeOpen
+                  ? t('board.toMakeLess')
+                  : t('board.toMakeMore', { n: toMakeHidden })}</span
+              ></button
             >
           </li>
         </ul>
@@ -330,31 +332,31 @@
     padding: 0;
     background: none;
   }
-  /* fixed width so "+9 more" and "+12 more" take the same room in row 2 */
+  /* a 48 px tall button (touch target) that takes a chip's 30 px in the row; fixed
+     width so "+9 more" and "+12 more" take the same room in row 2 */
   .tomake__more {
+    display: flex;
+    align-items: center;
+    min-height: 48px;
+    margin: -9px 0;
+    padding: 0;
+    background: none;
+    color: var(--ink);
+  }
+  .tomake__chip {
     min-width: 6.5em;
-    min-height: 30px;
-    padding: 3px 12px;
+    padding: 2px 12px;
     border: 1px solid var(--control);
     border-radius: var(--pill);
     background: var(--surface);
-    color: var(--ink);
     font-size: 15px;
     font-weight: 600;
     line-height: 1.45;
+    text-align: center;
     white-space: nowrap;
   }
-  .tomake__more:active {
+  .tomake__more:active .tomake__chip {
     background: var(--oat);
-  }
-  /* the chip looks 30px tall; its touch target is 46px (it overlaps the row gaps) */
-  .tomake__more {
-    position: relative;
-  }
-  .tomake__more::before {
-    content: '';
-    position: absolute;
-    inset: -8px -4px;
   }
   .pausedbar {
     margin-top: 20px;

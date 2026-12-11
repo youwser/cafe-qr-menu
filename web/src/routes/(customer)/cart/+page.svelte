@@ -79,7 +79,7 @@
   });
 
   function pick(item: MenuItem) {
-    if (blocked()) return;
+    if (paused || blocked()) return;
     const r = cart.add({ item_id: item.id, qty: 1, options: defaultOptions(item), note: null });
     if (!r.ok) return;
     const msg = addedMessage(item.name, 1, {});
@@ -364,7 +364,7 @@
         >{t('cart.browse')}</a
       >
     </div>
-    {#if quickPicks.length}
+    {#if quickPicks.length && !paused}
       <section class="block picks" aria-labelledby="picks-h">
         <h2 class="eyebrow" id="picks-h">{t('cart.quickPicks')}</h2>
         <ul>
