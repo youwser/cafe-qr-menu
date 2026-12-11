@@ -88,6 +88,26 @@ describe('demo staff api', () => {
     expect(await code(api.markCashPaid(r.order_id))).toBe('invalid_transition');
   });
 
+  it('mark paid can be undone within 60 s (same window as advance), then not again', async () => {
+    const api = await signedIn();
+    const base = { pickupName: null, note: null, lines: [{ item_id: 'croissant', qty: 1 }] };
+    const r = await api.createCashOrder({ ...base, cashReceived: false });
+    const pending = async () =>
+      (await api.fetchBoard(today)).find((x) => x.id === r.order_id)!.cash_pending;
+    await api.markCashPaid(r.order_id);
+    expect(await pending()).toBe(false);
+    await api.undoMarkCashPaid(r.order_id);
+    expect(await pending()).toBe(true);
+    expect(await code(api.undoMarkCashPaid(r.order_id))).toBe('stale_status');
+    await api.markCashPaid(r.order_id);
+    now += 61_000;
+    expect(await code(api.undoMarkCashPaid(r.order_id))).toBe('stale_status');
+    expect(await pending()).toBe(false);
+    // cash taken at creation was never "marked paid": nothing to undo
+    const paid = await api.createCashOrder({ ...base, cashReceived: true });
+    expect(await code(api.undoMarkCashPaid(paid.order_id))).toBe('stale_status');
+  });
+
   it('cash order rejects sold-out items and bad options, works while paused', async () => {
     const api = await signedIn();
     await api.setOnlinePaused(true);

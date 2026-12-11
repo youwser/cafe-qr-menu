@@ -212,6 +212,10 @@ export function createSupabaseStaffApi(): StaffApi {
       await rpc<null>('mark_cash_paid', { p_order_id: orderId });
     },
 
+    async undoMarkCashPaid(orderId) {
+      await rpc<null>('undo_mark_cash_paid', { p_order_id: orderId });
+    },
+
     async setSoldOut(itemId, soldOut) {
       await rpc<null>('set_item_sold_out', { p_item_id: itemId, p_sold_out: soldOut });
     },

@@ -228,7 +228,7 @@ test('S5 cash order with options, cash received → numbered A013, paid, on the 
   await sheet.getByTestId('cash-create').click();
 
   await expect(page.getByTestId('toast')).toContainText('#A013 created · RM 25.00');
-  await expect(page.getByTestId('toast')).not.toContainText('Unpaid');
+  await expect(page.getByTestId('toast')).not.toContainText('Not paid');
   const c = card(page, 'A013');
   await expect(c.getByTestId('pay-badge')).toHaveText('Paid · Cash');
   await expect(c).toContainText('Iced · Large');
@@ -245,16 +245,16 @@ test('S5 cash order with options, cash received → numbered A013, paid, on the 
   });
 });
 
-test('S6 cash NOT received → Unpaid badge + outstanding → Mark paid', async ({ page }) => {
+test('S6 cash NOT received → Not paid badge + outstanding → Mark paid', async ({ page }) => {
   await signIn(page);
   await page.getByTestId('new-cash-order').click();
   const sheet = page.getByTestId('cash-sheet');
   await sheet.locator('[data-item-id="croissant"]').click();
   await sheet.getByTestId('cash-received').uncheck();
   await sheet.getByTestId('cash-create').click();
-  await expect(page.getByTestId('toast')).toContainText('#A013 created · RM 8.00 · Unpaid');
+  await expect(page.getByTestId('toast')).toContainText('#A013 created · RM 8.00 · Not paid');
   const c = card(page, 'A013');
-  await expect(c.getByTestId('pay-badge')).toHaveText('Unpaid · Cash');
+  await expect(c.getByTestId('pay-badge')).toHaveText('Not paid · Cash');
 
   // Sales shows it as outstanding (A011's RM is outstanding in the seed too)
   const outstanding = async () => {
@@ -351,6 +351,7 @@ test('S9 pause online ordering → customer blocked; cash orders still work; res
   await page.bringToFront();
   await page.getByRole('link', { name: 'Menu' }).click();
   await page.getByTestId('pause-switch').click();
+  await page.getByRole('button', { name: 'Pause online orders' }).click();
   await expect(page.getByTestId('pause-panel')).toHaveAttribute('data-paused', 'true');
 
   // The customer taps Pay without having seen the change: refused, nothing created.
@@ -489,7 +490,7 @@ test('S10 sales match the orders exactly; another date; CSV sums are correct', a
   await page.getByTestId('cash-sheet').locator('[data-item-id="banana"]').click();
   await page.getByTestId('cash-received').uncheck();
   await page.getByTestId('cash-create').click();
-  await expect(page.getByTestId('toast')).toContainText('#A014 created · RM 7.00 · Unpaid');
+  await expect(page.getByTestId('toast')).toContainText('#A014 created · RM 7.00 · Not paid');
   await page.getByRole('button', { name: 'Simulate online order' }).click();
   await expect(card(page, 'A015')).toBeVisible();
   await card(page, 'A012').getByTestId('card-more').click(); // Cancel lives in More (Q14)

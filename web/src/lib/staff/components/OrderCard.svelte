@@ -154,10 +154,12 @@
   </div>
   <div class="ocard__who">
     <p class="oname">{order.pickup_name}</p>
+    <!-- NOT PAID is a solid dark-red pill with an icon: told apart from the pale Paid pill
+         by lightness and shape, not by hue alone (deuteranopia, glare, arm's length) -->
     <span class="badge" class:badge--unpaid={order.cash_pending} data-testid="pay-badge"
-      >{order.cash_pending ? t('board.unpaid') : t('board.paid')} · {methodShort(
-        order.payment_method
-      )}</span
+      >{#if order.cash_pending}<Icon name="alert" size={16} stroke={2.2} />{/if}{order.cash_pending
+        ? t('board.unpaid')
+        : t('board.paid')} · {methodShort(order.payment_method)}</span
     >
   </div>
 
@@ -284,11 +286,17 @@
     letter-spacing: 0.04em;
     line-height: 1;
   }
+  /* NEW is a tab on the card's top edge: the header row keeps the number, the waiting
+     time and More on one line even on a narrow (3-column / portrait) card */
   .newtag {
+    position: absolute;
+    top: -12px;
+    left: 20px;
     display: inline-grid;
     place-items: center;
     height: 24px;
     padding: 0 9px;
+    box-shadow: 0 0 0 3px var(--bg);
     border-radius: var(--pill);
     background: var(--caramel);
     color: var(--ink3);
@@ -300,6 +308,9 @@
   }
   .ometa {
     margin-left: auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
     font-size: 13px;
     color: var(--ink2);
     white-space: nowrap;
@@ -318,9 +329,11 @@
     position: relative;
   }
   .ocard__top {
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
     padding-right: 40px;
-    row-gap: 6px;
+  }
+  .ono {
+    flex: none;
   }
   .omore {
     position: absolute;
@@ -366,19 +379,26 @@
   .omore__item:active {
     background: var(--accent-bg);
   }
+  /* a long name or the wide NOT PAID pill: the pill moves under the name (never a
+     name broken mid-word beside it) */
   .ocard__who {
     margin-top: 10px;
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    gap: 12px;
+    gap: 8px 12px;
   }
   .oname {
     font-size: 17px;
     font-weight: 500;
     line-height: 1.3;
-    overflow-wrap: anywhere;
+    overflow-wrap: break-word;
     min-width: 0;
+    max-width: 100%;
+  }
+  .badge {
+    margin-left: auto;
   }
   .badge {
     flex: none;
@@ -394,8 +414,17 @@
     white-space: nowrap;
   }
   .badge--unpaid {
-    background: var(--accent-bg);
-    color: var(--accent);
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 32px;
+    padding: 0 12px 0 10px;
+    background: var(--accent);
+    color: #fff;
+    font-size: 14px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
   }
   .olines {
     margin-top: 16px;

@@ -16,6 +16,7 @@
   let cashOpen = $state(false);
   let cancelling = $state<BoardOrder | null>(null);
   let cancelBusy = $state(false);
+  let resuming = $state(false);
 
   const list = $derived(ordersForTab(staff.orders, staff.tab, staff.today));
   // what is still to be made across New + Preparing (Q13)
@@ -48,6 +49,59 @@
   function cancelEyebrow(o: BoardOrder): string {
     const paid = o.cash_pending ? t('board.unpaid') : t('board.paid');
     return `${o.pickup_name} · ${paid} · ${methodShort(o.payment_method)}`;
+  }
+
+  // "To make" strip: at most two rows, the rest behind "+N more" (a busy board must not
+  // push the cards down). Chips that do not fit are hidden, not removed (the strip still
+  // adds up everything). fitToMake() owns the chips' `hidden` flags.
+  const TO_MAKE_ROWS = 2;
+  let toMakeOpen = $state(false);
+  let toMakeList = $state<HTMLElement | null>(null);
+  let toMakeHidden = $state(0);
+
+  function fitToMake() {
+    const ul = toMakeList;
+    if (!ul) return;
+    const chips = [...ul.querySelectorAll<HTMLElement>('[data-testid="to-make-item"]')];
+    const more = ul.querySelector<HTMLElement>('[data-more]')!;
+    for (const c of chips) c.hidden = false;
+    more.hidden = true;
+    const tops = [...new Set(chips.map((c) => c.offsetTop))].sort((a, b) => a - b);
+    const overflow = tops.length > TO_MAKE_ROWS;
+    more.hidden = !overflow;
+    if (!overflow || toMakeOpen) {
+      toMakeHidden = 0;
+      return;
+    }
+    const limit = tops[TO_MAKE_ROWS]!; // top of row 3
+    let n = chips.findIndex((c) => c.offsetTop >= limit);
+    for (const c of chips.slice(n)) c.hidden = true;
+    // "+N more" (fixed width) must end row 2 too
+    while (n > 1 && more.offsetTop >= limit) chips[--n]!.hidden = true;
+    toMakeHidden = chips.length - n;
+  }
+
+  $effect(() => {
+    const ul = toMakeList;
+    void toMake; // re-measure when the items change
+    void toMakeOpen;
+    if (!ul) return;
+    fitToMake();
+    let w = ul.clientWidth;
+    const ro = new ResizeObserver(() => {
+      if (ul.clientWidth === w) return; // only a new width changes what fits
+      w = ul.clientWidth;
+      fitToMake();
+    });
+    ro.observe(ul);
+    return () => ro.disconnect();
+  });
+
+  async function resume(e: MouseEvent) {
+    if (resuming || !staff.acceptTap(e)) return;
+    resuming = true;
+    await staff.setOnlinePaused(false, { toast: true });
+    resuming = false;
   }
 
   async function confirmCancel(e?: MouseEvent) {
@@ -86,6 +140,18 @@
   >
 </StaffHeader>
 
+{#if staff.menu?.onlinePaused}
+  <div class="s-banner pausedbar" data-testid="paused-banner">
+    <span class="pausedbar__ic" aria-hidden="true"><Icon name="pause" size={20} stroke={2} /></span>
+    <span class="pausedbar__t"
+      ><b>{t('board.pausedBanner')}</b><span>{t('board.pausedSub')}</span></span
+    >
+    <button type="button" class="s-btn pausedbar__on" disabled={resuming} onclick={resume}
+      >{t('board.pausedTurnOn')}</button
+    >
+  </div>
+{/if}
+
 <div class="s-seg stabs" role="tablist" aria-label={t('board.tabs')}>
   {#each BOARD_TABS as tab, i (tab)}
     <button
@@ -114,10 +180,23 @@
     {#if toMake.length}
       <section class="tomake" aria-labelledby="tomake-h" data-testid="to-make">
         <h2 class="tomake__h" id="tomake-h">{t('board.toMake')}</h2>
-        <ul class="tomake__list">
+        <ul class="tomake__list" bind:this={toMakeList} id="tomake-list">
           {#each toMake as l (l.key)}
             <li data-testid="to-make-item"><b>{l.qty}</b> {l.label}</li>
           {/each}
+          <li class="tomake__morewrap" data-more hidden>
+            <button
+              type="button"
+              class="tomake__more"
+              aria-expanded={toMakeOpen}
+              aria-controls="tomake-list"
+              data-testid="to-make-more"
+              onclick={() => (toMakeOpen = !toMakeOpen)}
+              >{toMakeOpen
+                ? t('board.toMakeLess')
+                : t('board.toMakeMore', { n: toMakeHidden })}</button
+            >
+          </li>
         </ul>
       </section>
     {/if}
@@ -135,7 +214,7 @@
 
 <ShiftPrompt
   open={!staff.shiftStarted && !staff.shiftPromptDismissed && !cashOpen && !cancelling}
-  ondismiss={() => (staff.shiftPromptDismissed = true)}
+  ondismiss={() => staff.dismissShiftPrompt()}
 />
 
 <ConfirmDialog
@@ -244,10 +323,80 @@
   .tomake__list b {
     font-weight: 700;
   }
+  .tomake__list li[hidden] {
+    display: none;
+  }
+  .tomake__list .tomake__morewrap {
+    padding: 0;
+    background: none;
+  }
+  /* fixed width so "+9 more" and "+12 more" take the same room in row 2 */
+  .tomake__more {
+    min-width: 6.5em;
+    min-height: 30px;
+    padding: 3px 12px;
+    border: 1px solid var(--control);
+    border-radius: var(--pill);
+    background: var(--surface);
+    color: var(--ink);
+    font-size: 15px;
+    font-weight: 600;
+    line-height: 1.45;
+    white-space: nowrap;
+  }
+  .tomake__more:active {
+    background: var(--oat);
+  }
+  /* the chip looks 30px tall; its touch target is 46px (it overlaps the row gaps) */
+  .tomake__more {
+    position: relative;
+  }
+  .tomake__more::before {
+    content: '';
+    position: absolute;
+    inset: -8px -4px;
+  }
+  .pausedbar {
+    margin-top: 20px;
+    gap: 14px;
+    padding: 10px 10px 10px 18px;
+    background: var(--caramel);
+  }
+  .pausedbar__ic {
+    width: 40px;
+    height: 40px;
+    flex: none;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    background: var(--surface);
+    color: var(--stroke);
+  }
+  .pausedbar__t {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    column-gap: 10px;
+  }
+  .pausedbar__t b {
+    font-weight: 600;
+  }
+  .pausedbar__t span {
+    font-size: 14px;
+    color: var(--ink3);
+  }
+  .pausedbar__on {
+    flex: none;
+    min-height: 48px;
+    padding: 0 26px;
+  }
   .ogrid {
     margin-top: 24px;
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+    /* 3 columns on a landscape iPad (1024), 2 in portrait */
+    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
     align-items: start;
     gap: 24px;
   }

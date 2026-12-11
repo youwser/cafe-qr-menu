@@ -85,12 +85,12 @@ test('new cash order with drink options: running total, unpaid, mark paid', asyn
   await sheet.getByTestId('cash-create').click();
 
   await expect(sheet).toBeHidden();
-  await expect(page.getByTestId('toast')).toContainText('#A013 created · RM 42.00 · Unpaid');
+  await expect(page.getByTestId('toast')).toContainText('#A013 created · RM 42.00 · Not paid');
   const c = card(page, 'A013');
   await expect(c).toContainText('Ahmad');
   await expect(c).toContainText('RM 42.00');
   await expect(c).toContainText('“At the window”');
-  await expect(c.getByTestId('pay-badge')).toHaveText('Unpaid · Cash');
+  await expect(c.getByTestId('pay-badge')).toHaveText('Not paid · Cash');
   await c.getByRole('button', { name: 'Mark paid' }).click();
   await expect(c.getByTestId('pay-badge')).toHaveText('Paid · Cash');
   await expect(c.getByRole('button', { name: 'Mark paid' })).toHaveCount(0);
@@ -166,6 +166,10 @@ test('pause online orders switch shows a clear paused state', async ({ page }) =
   await expect(panel).toHaveAttribute('data-paused', 'false');
   await expect(panel).toContainText('Customers can order and pay from the QR menu.');
   await page.getByTestId('pause-switch').click();
+  await page
+    .getByRole('dialog', { name: 'Pause online orders?' })
+    .getByRole('button', { name: 'Pause online orders' })
+    .click();
   await expect(panel).toHaveAttribute('data-paused', 'true');
   await expect(page.getByTestId('pause-switch')).toHaveAttribute('aria-checked', 'false');
   await expect(page.getByTestId('pause-switch')).toHaveText('Paused');

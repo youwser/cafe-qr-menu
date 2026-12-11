@@ -34,7 +34,7 @@
 
   /* staff-only */
   --ink3: #5b4e44; /* secondary text on oat / caramel */
-  --accent-bg: #f3e4e1; /* "Unpaid" badge */
+  --accent-bg: #f3e4e1; /* pressed danger actions */
   --caramel-2: #e9cfa5; /* NEW tag pulse, new-card outline */
   --amber: #875000; /* waiting a while (Q12): 6.5:1 on --surface, never the problem red */
   --caramel-line: #e2cba4; /* divider on caramel panels */

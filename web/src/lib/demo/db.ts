@@ -31,6 +31,8 @@ export interface DemoOrder extends Omit<BoardOrder, 'order_no' | 'business_date'
   expires_at: string | null;
   /** Checkout request id (create-order retries return this order). */
   request_id?: string | null;
+  /** When Mark paid confirmed the cash (undo window), as in the real table. */
+  cash_paid_at?: string | null;
 }
 
 export interface DemoState {

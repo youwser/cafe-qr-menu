@@ -59,6 +59,8 @@ test('review screenshots', async ({ page }, info) => {
   await page.getByTestId('pause-panel').waitFor();
   await shot('7-menu');
   await page.getByTestId('pause-switch').click();
+  await page.getByRole('button', { name: 'Pause online orders' }).click();
+  await page.waitForTimeout(700); // tap guard
   await page.getByTestId('soldout-latte').click();
   await shot('8-menu-paused');
   await page.getByTestId('pause-switch').click();

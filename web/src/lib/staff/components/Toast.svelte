@@ -1,9 +1,11 @@
 <script lang="ts">
+  // The board's toast lives in its own strip under the scrolling page (staff layout):
+  // while it shows, the page above is shorter, so the toast never covers a card's button.
   import { t } from '#lib/i18n/index.svelte.ts';
   import { staff } from '../store.svelte.ts';
 </script>
 
-<div class="toastwrap" aria-live="polite">
+<div class="toastwrap" class:is-on={!!staff.toast} aria-live="polite">
   {#if staff.toast}
     {@const toast = staff.toast}
     <div class="toast" class:is-error={toast.kind === 'error'} role="status" data-testid="toast">
@@ -25,31 +27,35 @@
 
 <style>
   .toastwrap {
-    position: fixed;
-    z-index: 60;
-    left: calc(50% + var(--rail) / 2);
-    bottom: calc(28px + env(safe-area-inset-bottom, 0px));
-    transform: translateX(-50%);
-    width: max-content;
-    max-width: calc(100% - var(--rail) - 32px);
+    flex: none;
+    display: flex;
+    justify-content: center;
+    padding: 0 16px;
+  }
+  .toastwrap.is-on {
+    padding: 12px 16px calc(16px + env(safe-area-inset-bottom, 0px));
+    border-top: 1px solid var(--line);
+    background: var(--bg);
   }
   .toast {
     display: flex;
     align-items: center;
     gap: 8px;
+    max-width: 100%;
     min-height: 60px;
     padding: 6px 6px 6px 22px;
     background: var(--ink);
     color: var(--surface);
     border-radius: var(--pill);
     font-size: 16px;
-    box-shadow: 0 16px 40px rgba(58, 46, 38, 0.28);
+    box-shadow: 0 10px 24px rgba(58, 46, 38, 0.2);
     animation: toast-in 0.4s var(--spring) both;
   }
   .toast.is-error {
     background: var(--accent);
   }
   .toast__undo {
+    flex: none;
     min-height: 48px;
     min-width: 72px;
     padding: 0 18px;
@@ -59,6 +65,7 @@
     font-weight: 600;
   }
   .toast__x {
+    flex: none;
     min-width: 48px;
     min-height: 48px;
     border-radius: 50%;
@@ -74,12 +81,6 @@
     to {
       transform: none;
       opacity: 1;
-    }
-  }
-  @media (max-width: 640px) {
-    .toastwrap {
-      left: 50%;
-      max-width: calc(100% - 32px);
     }
   }
 </style>

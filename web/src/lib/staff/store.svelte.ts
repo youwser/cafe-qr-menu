@@ -52,6 +52,24 @@ export const TAP_GUARD_PX = 80;
 const SAFETY_REFRESH_MS = 60_000;
 /** New orders the owner has opened or acted on, on this iPad (Q15). */
 const SEEN_KEY = 'kopi-staff-seen-v1';
+/** Business date on which the owner chose "Not now" on the start-shift prompt. */
+const SHIFT_DISMISSED_KEY = 'kopi-staff-shift-dismissed-v1';
+
+function readKey(key: string): string | null {
+  try {
+    return typeof localStorage === 'undefined' ? null : localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+function writeKey(key: string, value: string | null): void {
+  try {
+    if (value === null) localStorage.removeItem(key);
+    else localStorage.setItem(key, value);
+  } catch {
+    /* private mode / full: the prompt just comes back after a reload */
+  }
+}
 
 function loadSeen(): Record<string, true> {
   try {
@@ -128,8 +146,12 @@ class StaffStore {
   shiftStarted = $state(false);
   soundOk = $state(false);
   wake = $state<WakeState>('off');
-  /** "Not now" on the start-shift prompt: not shown again until the next sign-in / reload. */
-  shiftPromptDismissed = $state(false);
+  /**
+   * Business date of the last "Not now" on the start-shift prompt (remembered on this
+   * iPad). The prompt stays away for the rest of that business day, across reloads,
+   * until the owner signs out.
+   */
+  shiftDismissedOn = $state<string | null>(readKey(SHIFT_DISMISSED_KEY));
 
   tab = $state<BoardTab>('new');
   busy = $state<Record<string, boolean>>({});
@@ -144,6 +166,7 @@ class StaffStore {
   catalog = $derived<PricingCatalog | null>(
     this.menu ? buildCatalog(this.menu.items, this.menu.options, this.menu.categories) : null
   );
+  shiftPromptDismissed = $derived(this.shiftDismissedOn === this.today);
   counts = $derived(
     Object.fromEntries(
       BOARD_TABS.map((tab) => [tab, ordersForTab(this.orders, tab, this.today).length])
@@ -220,6 +243,8 @@ class StaffStore {
     // a fresh shift (prompt, sound unlock, wake lock).
     this.shiftStarted = false;
     this.wake = 'off';
+    this.shiftDismissedOn = null;
+    writeKey(SHIFT_DISMISSED_KEY, null);
     void releaseWakeLock();
     const api = this.api;
     this.session = null;
@@ -346,6 +371,12 @@ class StaffStore {
     if (this.soundOk) chime();
     this.wake = await requestWakeLock();
     this.shiftStarted = true;
+  }
+
+  /** "Not now" on the start-shift prompt: hidden for the rest of this business day. */
+  dismissShiftPrompt(): void {
+    this.shiftDismissedOn = this.today;
+    writeKey(SHIFT_DISMISSED_KEY, this.today);
   }
 
   // ---- tap guard ------------------------------------------------------------------
@@ -482,7 +513,26 @@ class StaffStore {
     try {
       await this.api.markCashPaid(o.id);
       this.#patch(o.id, { cash_pending: false });
-      this.showToast(t('board.markedPaid', { no: o.order_no }));
+      this.showToast(t('board.markedPaid', { no: o.order_no }), {
+        undo: () => void this.undoMarkPaid(o)
+      });
+    } catch (e) {
+      this.#handle(e);
+      void this.refreshBoard();
+    } finally {
+      this.#setBusy(o.id, false);
+    }
+  }
+
+  /** The Mark paid toast's Undo: back to "not paid" (the server allows 60 s). */
+  async undoMarkPaid(o: BoardOrder): Promise<void> {
+    if (!this.api || this.busy[o.id]) return;
+    if (this.toast?.undo) this.dismissToast();
+    this.#setBusy(o.id, true);
+    try {
+      await this.api.undoMarkCashPaid(o.id);
+      this.#patch(o.id, { cash_pending: true });
+      this.showToast(t('board.unmarkedPaid', { no: o.order_no }));
     } catch (e) {
       this.#handle(e);
       void this.refreshBoard();
@@ -515,10 +565,15 @@ class StaffStore {
     }
   }
 
-  async setSoldOut(itemId: string, soldOut: boolean): Promise<void> {
+  /**
+   * Sold out / back in stock. The owner's own switch gets a toast with Undo (a mis-tap
+   * on a long list is easy); the Undo itself only confirms.
+   */
+  async setSoldOut(itemId: string, soldOut: boolean, opts: { undo?: boolean } = {}): Promise<void> {
     if (!this.api || !this.menu) return;
     const item = this.menu.items.find((i) => i.id === itemId);
     if (!item) return;
+    if (this.toast?.undo) this.dismissToast();
     this.#menuSeq++;
     this.menu = {
       ...this.menu,
@@ -526,18 +581,26 @@ class StaffStore {
     };
     try {
       await this.api.setSoldOut(itemId, soldOut);
+      const msg = t(soldOut ? 'menuMgr.markedSoldOut' : 'menuMgr.backInStock', { name: item.name });
+      this.showToast(
+        msg,
+        opts.undo === false
+          ? {}
+          : { undo: () => void this.setSoldOut(itemId, !soldOut, { undo: false }) }
+      );
     } catch (e) {
       this.#handle(e);
       void this.refreshMenu();
     }
   }
 
-  async setOnlinePaused(paused: boolean): Promise<void> {
+  async setOnlinePaused(paused: boolean, opts: { toast?: boolean } = {}): Promise<void> {
     if (!this.api || !this.menu) return;
     this.#menuSeq++;
     this.menu = { ...this.menu, onlinePaused: paused };
     try {
       await this.api.setOnlinePaused(paused);
+      if (opts.toast) this.showToast(t(paused ? 'menuMgr.pausedToast' : 'menuMgr.resumedToast'));
     } catch (e) {
       this.#handle(e);
       void this.refreshMenu();
@@ -583,7 +646,6 @@ class StaffStore {
     this.toast = null;
     this.lastSync = null;
     this.arrived = {};
-    this.shiftPromptDismissed = false;
     for (const id of [...this.#recentTimers.keys()]) this.#remember(id, null);
   }
 

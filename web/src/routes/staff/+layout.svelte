@@ -3,7 +3,7 @@
   // Each page draws its own top bar with StaffHeader (live state, clock, banners).
   // Owns the live connection so the chime and board keep working on every staff page.
   import { onDestroy, onMount } from 'svelte';
-  import { goto } from '$app/navigation';
+  import { afterNavigate, goto } from '$app/navigation';
   import { resolve } from '$app/paths';
   import { page } from '$app/state';
   import { BRAND_FALLBACK, DEMO, isConfigured } from '#lib/config.ts';
@@ -14,6 +14,13 @@
   import '#lib/staff/staff.css';
 
   let { children } = $props();
+  /** The page scrolls in here, above the toast strip (the toast never covers a control). */
+  let scroller = $state<HTMLElement | null>(null);
+
+  afterNavigate((nav) => {
+    // a new staff page starts at its top (the scroller outlives the page)
+    if (nav.from?.url.pathname !== nav.to?.url.pathname) scroller?.scrollTo({ top: 0 });
+  });
 
   // Demo-only controls: loaded only in `--mode demo` builds (dead code otherwise).
   const demoBar =
@@ -105,6 +112,10 @@
               )}{#if n.icon === 'receipt' && staff.counts.new}<span class="rail__dot"
                   ><span class="sr-only">{t('staff.newOrders', { n: staff.counts.new })}</span
                   ></span
+                >{/if}{#if n.icon === 'cup' && staff.menu?.onlinePaused}<span
+                  class="rail__dot rail__dot--paused"
+                  data-testid="menu-paused-dot"
+                  ><span class="sr-only">{t('staff.menuPaused')}</span></span
                 >{/if}</a
             >
           {/each}
@@ -114,11 +125,13 @@
         >
       </nav>
       <div class="scol">
-        {#if demoBar}{#await demoBar then m}<m.default />{/await}{/if}
-        <main class="smain">{@render children()}</main>
+        <div class="sscroll" bind:this={scroller} data-testid="board-scroll">
+          {#if demoBar}{#await demoBar then m}<m.default />{/await}{/if}
+          <main class="smain">{@render children()}</main>
+        </div>
+        <Toast />
       </div>
     </div>
-    <Toast />
   {/if}
 </div>
 
@@ -127,11 +140,13 @@
     padding: 40px;
     color: var(--ink2);
   }
+  /* One screen tall: the column scrolls inside, and the toast strip (when there is a
+     toast) takes its own row under it instead of floating over the cards. */
   .staff {
     display: grid;
     grid-template-columns: var(--rail) minmax(0, 1fr);
-    min-height: 100vh;
-    min-height: 100dvh;
+    height: 100vh;
+    height: 100dvh;
   }
   .rail {
     position: sticky;
@@ -199,6 +214,15 @@
     border-radius: 50%;
     background: var(--accent);
   }
+  /* online orders paused: a bigger amber ring, not the red "new orders" dot */
+  .rail__dot--paused {
+    top: 9px;
+    right: 15px;
+    width: 12px;
+    height: 12px;
+    border: 3px solid var(--amber);
+    background: var(--surface);
+  }
   .rail__out {
     margin-top: auto;
     width: 56px;
@@ -214,20 +238,29 @@
   }
   .scol {
     min-width: 0;
+    min-height: 0;
     display: flex;
     flex-direction: column;
+  }
+  .sscroll {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+    overscroll-behavior: contain;
   }
   .smain {
     flex: 1;
     min-width: 0;
-    padding: 28px 36px 112px;
+    padding: 28px 36px 48px;
   }
   /* iPad portrait keeps the rail; only very narrow windows (Split View, 200% text)
      move the nav to a bar across the top. */
   @media (max-width: 640px) {
     .staff {
       grid-template-columns: minmax(0, 1fr);
-      grid-template-rows: auto 1fr;
+      grid-template-rows: auto minmax(0, 1fr);
     }
     .rail {
       position: static;

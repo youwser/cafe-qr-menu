@@ -2,6 +2,7 @@
   // Menu manager: prominent "Online ordering" switch (pause) + availability switch per item.
   import { t, tOr } from '#lib/i18n/index.svelte.ts';
   import { formatSen } from '#lib/shared.ts';
+  import ConfirmDialog from '#lib/staff/components/ConfirmDialog.svelte';
   import Icon from '#lib/staff/components/Icon.svelte';
   import StaffHeader from '#lib/staff/components/StaffHeader.svelte';
   import Switch from '#lib/staff/components/Switch.svelte';
@@ -16,6 +17,13 @@
   );
   const total = $derived((menu?.items ?? []).filter((i) => i.active).length);
   const out = $derived((menu?.items ?? []).filter((i) => i.active && i.sold_out).length);
+
+  // Pausing turns customers away, so it asks first; turning back on is one tap.
+  let confirmPause = $state(false);
+  function onOnline(open: boolean) {
+    if (open) void staff.setOnlinePaused(false, { toast: true });
+    else confirmPause = true;
+  }
 </script>
 
 <StaffHeader title={t('staff.menu')}>
@@ -56,7 +64,7 @@
         onLabel={t('menuMgr.open')}
         offLabel={t('menuMgr.paused')}
         testid="pause-switch"
-        onchange={(open) => staff.setOnlinePaused(!open)}
+        onchange={onOnline}
       />
     </div>
     {#if menu.onlinePaused}<p class="pause__more">{t('menuMgr.onlinePausedSub')}</p>{/if}
@@ -94,6 +102,24 @@
     {/each}
   </div>
 {/if}
+
+<ConfirmDialog
+  open={confirmPause}
+  title={t('menuMgr.pauseTitle')}
+  confirmLabel={t('menuMgr.pauseConfirm')}
+  cancelLabel={t('menuMgr.pauseKeep')}
+  onconfirm={(e) => {
+    if (!staff.acceptTap(e)) return;
+    confirmPause = false;
+    void staff.setOnlinePaused(true, { toast: true });
+  }}
+  oncancel={(e) => {
+    staff.acceptTap(e);
+    confirmPause = false;
+  }}
+>
+  <p>{t('menuMgr.pauseBody')}</p>
+</ConfirmDialog>
 
 <style>
   .counts {

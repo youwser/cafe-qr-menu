@@ -68,6 +68,10 @@ test('A11Y-S4 sales (today, another day) and menu (sold out, paused)', async ({ 
   await expect(page.getByTestId('pause-panel')).toBeVisible();
   await scan(page, 'menu page');
   await page.getByTestId('pause-switch').click();
+  const confirm = page.getByRole('dialog', { name: 'Pause online orders?' });
+  await scan(page, 'pause confirmation');
+  await confirm.getByRole('button', { name: 'Pause online orders' }).click();
+  await page.waitForTimeout(700); // tap guard: a separate tap
   await page.getByTestId('soldout-latte').click();
   await expect(page.getByTestId('pause-panel')).toHaveAttribute('data-paused', 'true');
   await scan(page, 'menu page paused + sold out');

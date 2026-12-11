@@ -331,6 +331,25 @@ export function createDemoStaffApi(opts: DemoOptions = {}): StaffApi & { control
           throw new OrderError('invalid_transition', 'mark_paid');
         }
         o.cash_pending = false;
+        o.cash_paid_at = new Date(now()).toISOString();
+        queueMicrotask(notify);
+      }),
+
+    undoMarkCashPaid: (id) =>
+      run((s) => {
+        requireOwner();
+        const o = find(s, id);
+        const at = o.cash_paid_at ? new Date(o.cash_paid_at).getTime() : 0;
+        if (
+          o.payment_method !== 'cash' ||
+          o.cash_pending ||
+          o.status === 'cancelled' ||
+          now() - at >= 60_000
+        ) {
+          throw new OrderError('stale_status', 'undo_mark_paid');
+        }
+        o.cash_pending = true;
+        o.cash_paid_at = null;
         queueMicrotask(notify);
       }),
 
