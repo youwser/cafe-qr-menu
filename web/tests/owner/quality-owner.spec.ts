@@ -63,9 +63,11 @@ test('Q13 "To make" strip adds up New + Preparing by item and key options', asyn
   expect(got).toBe(want);
   // A010: 2 × Kopi Peng (iced only, so no "Iced" word)
   await expect(strip).toContainText(/2\s*Kopi Peng/);
-  // it is the same strip on every tab
-  await page.getByTestId('tab-ready').click();
+  // the same strip on New and Preparing; not on Ready / Done (QC3-6: nothing to make there)
+  await page.getByTestId('tab-preparing').click();
   await expect(strip).toBeVisible();
+  await page.getByTestId('tab-ready').click();
+  await expect(strip).toHaveCount(0);
   // a finished order leaves the strip: move A010 through to Ready
   await page.getByTestId('tab-new').click();
   await card(page, 'A010').getByTestId('advance').click();

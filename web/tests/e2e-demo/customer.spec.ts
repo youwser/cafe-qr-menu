@@ -273,14 +273,18 @@ test('ordering paused: menu browsable with a banner, Pay disabled', async ({ pag
   await expect(page.getByTestId('paused-banner')).toContainText('Online ordering is paused');
   await expect(page.getByTestId('open-pill')).toHaveText('Paused');
   await expect(item(page, 'latte')).toBeVisible();
-  await toCartWithName(page);
+  await page.getByTestId('cart-bar').click();
+  await expect(page).toHaveURL(/\/cart$/);
   await expect(page.getByTestId('paused-banner')).toBeVisible();
   await expect(page.getByTestId('pay')).toBeDisabled();
+  // QC3-5: nothing to fill in while paused
+  await expect(page.getByTestId('pickup-name')).toHaveCount(0);
 
   // reopened: the cart page picks it up when the tab comes back into view
   await editDb(page, 'db.settings.onlinePaused = false;');
   await page.evaluate(() => window.dispatchEvent(new Event('focus')));
   await expect(page.getByTestId('pay')).toBeEnabled();
+  await page.getByTestId('pickup-name').fill('Aiman');
 });
 
 test('refresh keeps the cart, name, note and payment method', async ({ page }) => {

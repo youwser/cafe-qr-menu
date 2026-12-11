@@ -207,7 +207,9 @@ test('QC2-8 paused: the menu is browse-only and the cart cannot be paid', async 
 
   await page.getByTestId('cart-bar').click();
   await expect(page).toHaveURL(/\/cart$/);
-  await fillName(page, 'Mei');
+  // QC3-5: nothing to fill in while paused (no name field, no payment method)
+  await expect(page.getByTestId('pickup-name')).toHaveCount(0);
+  await expect(page.getByTestId('pay-method')).toHaveCount(0);
   const pay = page.getByTestId('pay');
   await expect(pay).toBeDisabled();
   await expect(pay).toContainText('Not taking online orders');

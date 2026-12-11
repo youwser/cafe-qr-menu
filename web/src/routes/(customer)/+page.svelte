@@ -5,7 +5,6 @@
   // and the tabs and featured card step aside. A failed load shows the offline screen,
   // which retries by itself when the connection comes back.
   import { onMount, tick } from 'svelte';
-  import { resolve } from '$app/paths';
   import { BRAND_FALLBACK } from '#lib/config.ts';
   import { loadCustomerApi } from '#lib/customer/api.ts';
   import { cart } from '#lib/customer/cart.svelte.ts';
@@ -31,9 +30,9 @@
   import { firstVisit } from '#lib/customer/hints.ts';
   import OfflineState from '#lib/customer/components/OfflineState.svelte';
   import CategoryTabs from '#lib/customer/components/CategoryTabs.svelte';
-  import Icon from '#lib/customer/components/Icon.svelte';
   import ItemRow from '#lib/customer/components/ItemRow.svelte';
   import ItemSheet from '#lib/customer/components/ItemSheet.svelte';
+  import OrderPill from '#lib/customer/components/OrderPill.svelte';
   import SearchBox from '#lib/customer/components/SearchBox.svelte';
 
   let q = $state('');
@@ -277,7 +276,7 @@
   {:else}
     {#if menuStore.paused}
       <div class="pad">
-        <Banner icon="clock" tone="info" title={t('menu.pausedTitle')} testid="paused-banner">
+        <Banner icon="pause" tone="info" title={t('menu.pausedTitle')} testid="paused-banner">
           {t('menu.paused')}
         </Banner>
       </div>
@@ -291,19 +290,7 @@
       </div>
     {/if}
 
-    {#if pill && !searching}
-      <a
-        class="pill"
-        href={resolve('/(customer)/order/[token]', { token: pill.token })}
-        data-testid="order-pill"
-      >
-        <span class="dot dot--live" aria-hidden="true"></span>
-        <span class="pill__t"
-          >{t('menu.pill', { no: `#${pill.orderNo}`, status: t(`status.${pill.status}`) })}</span
-        >
-        <Icon name="next" size={16} stroke={2} />
-      </a>
-    {/if}
+    {#if pill && !searching}<div class="pillrow"><OrderPill /></div>{/if}
 
     {#if searching && resultCount > 0}
       <p class="results" aria-live="polite" data-testid="result-count">
@@ -444,22 +431,8 @@
     margin: 24px var(--gutter);
     color: var(--ink2);
   }
-  .pill {
+  .pillrow {
     margin: 16px var(--gutter) 0;
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    min-height: 52px;
-    padding: 8px 20px;
-    border-radius: var(--pill);
-    background: var(--surface);
-    box-shadow: var(--shadow-soft);
-    font-size: 0.9375rem;
-    font-weight: 500;
-    text-decoration: none;
-  }
-  .pill__t {
-    flex: 1;
   }
   .results {
     margin: 30px var(--gutter) 0;

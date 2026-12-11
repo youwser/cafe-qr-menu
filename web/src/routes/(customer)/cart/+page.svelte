@@ -3,7 +3,7 @@
   // method, total and Pay. Sends ONLY ids/options/qty/notes + name/note/method; the
   // server prices the order and returns the gateway URL. NO phone/email fields.
   import { onMount, tick, untrack } from 'svelte';
-  import { goto } from '$app/navigation';
+  import { afterNavigate, goto } from '$app/navigation';
   import { resolve } from '$app/paths';
   import { loadCustomerApi } from '#lib/customer/api.ts';
   import { cart } from '#lib/customer/cart.svelte.ts';
@@ -32,6 +32,7 @@
   import DockedToast from '#lib/customer/components/DockedToast.svelte';
   import Hint from '#lib/customer/components/Hint.svelte';
   import Icon from '#lib/customer/components/Icon.svelte';
+  import OrderPill from '#lib/customer/components/OrderPill.svelte';
   import { firstVisit } from '#lib/customer/hints.ts';
   import { charLimitUnits, clampInput } from '#lib/customer/textlimit.ts';
   import ItemSheet from '#lib/customer/components/ItemSheet.svelte';
@@ -51,6 +52,8 @@
   let payBar = $state<HTMLElement>();
   /** The pay bar is too tall to pin (zoomed text): it scrolls with the page instead. */
   let barStatic = $state(false);
+  /** The scrolling pay panel is on screen (the slim pinned bar then steps aside). */
+  let panelInView = $state(false);
   /** First checkout on this phone: the name hint is a highlighted, dismissible tip. */
   let nameTip = $state(cart.lines.length > 0 && firstVisit('cart'));
 
@@ -172,6 +175,33 @@
     };
   });
 
+  // While the pay panel scrolls with the page, watch whether it is on screen.
+  $effect(() => {
+    const el = payBar;
+    if (!el || !barStatic) return;
+    const io = new IntersectionObserver(([e]) => (panelInView = !!e?.isIntersecting));
+    io.observe(el);
+    return () => {
+      io.disconnect();
+      panelInView = false;
+    };
+  });
+
+  /**
+   * The slim pinned "Pay RM x ↓" bar: pays at once when there is nothing left to fill
+   * in, otherwise brings the full pay panel (method, total, Pay) into view.
+   */
+  function slimPay() {
+    if (canPay && nameOk()) {
+      void pay();
+      return;
+    }
+    if (blocked()) return;
+    const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    payBar?.scrollIntoView({ block: 'end', behavior: reduce ? 'auto' : 'smooth' });
+    payBar?.querySelector<HTMLElement>('[data-testid="pay"]')?.focus({ preventScroll: true });
+  }
+
   function saveEdit(line: CartLine) {
     if (editIndex === null) return;
     const r = cart.replace(editIndex, line);
@@ -292,6 +322,27 @@
     }
   }
 
+  /**
+   * Back from the status page of an order just paid lands here with the cart emptied:
+   * nothing to do on an empty cart, so go on to the menu (it shows the order pill).
+   * Only for Back/Forward: an empty cart opened on purpose stays (with the pill too).
+   */
+  function leaveIfOrderPlaced() {
+    cart.reload();
+    recentOrders.reload();
+    if (cart.lines.length === 0 && recentOrders.pill) {
+      void goto(resolve('/(customer)'), { replaceState: true });
+    }
+  }
+
+  afterNavigate((nav) => {
+    const entry = performance.getEntriesByType('navigation')[0] as
+      PerformanceNavigationTiming | undefined;
+    const traversed =
+      nav.type === 'popstate' || (nav.type === 'enter' && entry?.type === 'back_forward');
+    if (traversed) leaveIfOrderPlaced();
+  });
+
   onMount(() => {
     // Always re-check sold-out / paused before paying (the cached menu may be stale).
     void menuStore.load();
@@ -299,6 +350,7 @@
     const reset = (e: PageTransitionEvent) => {
       if (!e.persisted) return;
       submitting = false;
+      leaveIfOrderPlaced();
       void checkPaidOnReturn();
     };
     window.addEventListener('pageshow', reset);
@@ -328,6 +380,8 @@
   <h1 class="head title">{t('cart.title')}</h1>
 
   {#if cart.lines.length === 0}
+    <!-- an order already on its way: the way back to it (e.g. after Back from its page) -->
+    {#if recentOrders.pill}<div class="block"><OrderPill /></div>{/if}
     <div class="empty" data-testid="cart-empty">
       <div class="empty__art" aria-hidden="true">
         <span class="empty__shadow"></span>
@@ -385,8 +439,9 @@
   {:else}
     {#if paused}
       <div class="block">
-        <Banner icon="clock" tone="info" title={t('menu.pausedTitle')} testid="paused-banner">
-          {t('menu.paused')}
+        <!-- nothing to fill in while paused: the name and payment method are hidden -->
+        <Banner icon="pause" tone="info" title={t('menu.pausedTitle')} testid="paused-banner">
+          {t('cart.pausedWhy')}
         </Banner>
       </div>
     {/if}
@@ -420,49 +475,51 @@
     {/if}
 
     <!-- the name comes first: it is the one thing Pay needs from the customer -->
-    <section class="block pickup" aria-labelledby="pickup-h" bind:this={nameBlock}>
-      <h2 class="sr-only" id="pickup-h">{t('cart.pickup')}</h2>
-      <label class="fld">
-        <span class="fld__l">
-          <span class="eyebrow">{t('cart.pickupName')}</span><span class="req"
-            >{t('cart.required')}</span
-          >
-        </span>
-        <input
-          bind:this={nameInput}
-          bind:value={cart.pickupName}
-          type="text"
-          autocomplete="given-name"
-          autocapitalize="words"
-          enterkeyhint="done"
-          maxlength={charLimitUnits(LIMITS.maxPickupName)}
-          required
-          aria-required="true"
-          aria-invalid={nameError ? 'true' : undefined}
-          aria-describedby={nameError ? 'name-err name-hint' : 'name-hint'}
-          oninput={(e) => {
-            cart.pickupName = clampInput(e.currentTarget, LIMITS.maxPickupName);
-            if (nameError && nameOk()) nameError = false;
-          }}
-          data-testid="pickup-name"
-        />
-      </label>
-      {#if nameError}<p class="err" id="name-err" data-testid="name-error">
-          {t('cart.nameError')}
-        </p>{/if}
-      {#if nameTip}
-        <div class="nametip">
-          <Hint
-            id="name-hint"
-            text={t('hint.cart')}
-            testid="hint-cart"
-            ondismiss={() => (nameTip = false)}
+    {#if !paused}
+      <section class="block pickup" aria-labelledby="pickup-h" bind:this={nameBlock}>
+        <h2 class="sr-only" id="pickup-h">{t('cart.pickup')}</h2>
+        <label class="fld">
+          <span class="fld__l">
+            <span class="eyebrow">{t('cart.pickupName')}</span><span class="req"
+              >{t('cart.required')}</span
+            >
+          </span>
+          <input
+            bind:this={nameInput}
+            bind:value={cart.pickupName}
+            type="text"
+            autocomplete="given-name"
+            autocapitalize="words"
+            enterkeyhint="done"
+            maxlength={charLimitUnits(LIMITS.maxPickupName)}
+            required
+            aria-required="true"
+            aria-invalid={nameError ? 'true' : undefined}
+            aria-describedby={nameError ? 'name-err name-hint' : 'name-hint'}
+            oninput={(e) => {
+              cart.pickupName = clampInput(e.currentTarget, LIMITS.maxPickupName);
+              if (nameError && nameOk()) nameError = false;
+            }}
+            data-testid="pickup-name"
           />
-        </div>
-      {:else}
-        <p class="hint" id="name-hint">{t('cart.nameHint')}</p>
-      {/if}
-    </section>
+        </label>
+        {#if nameError}<p class="err" id="name-err" data-testid="name-error">
+            {t('cart.nameError')}
+          </p>{/if}
+        {#if nameTip}
+          <div class="nametip">
+            <Hint
+              id="name-hint"
+              text={t('hint.cart')}
+              testid="hint-cart"
+              ondismiss={() => (nameTip = false)}
+            />
+          </div>
+        {:else}
+          <p class="hint" id="name-hint">{t('cart.nameHint')}</p>
+        {/if}
+      </section>
+    {/if}
 
     <section class="block lines-block" aria-labelledby="items-h">
       <h2 class="sr-only" id="items-h">{t('cart.yourItems')}</h2>
@@ -523,7 +580,7 @@
         >{formatSen(total)}</span
       >
     </div>
-    <div class="method"><PaymentMethods bind:value={cart.method} /></div>
+    {#if !paused}<div class="method"><PaymentMethods bind:value={cart.method} /></div>{/if}
     <button
       type="button"
       class="pbtn pbtn--go pbtn--lg pbtn--block"
@@ -536,7 +593,7 @@
       {#if submitting}
         <span class="busy-spin" aria-hidden="true"></span>{t('app.working')}
       {:else if paused}
-        <Icon name="clock" size={16} stroke={2} />
+        <Icon name="pause" size={16} stroke={2} />
         {t('cart.payPaused')}
       {:else}
         <Icon name="lock" size={16} stroke={2} />
@@ -544,6 +601,23 @@
       {/if}
     </button>
   </div>
+  {#if barStatic && !paused}
+    <!-- the full panel scrolls with the page: one slim pinned line says where Pay is -->
+    <div class="payslim" data-testid="pay-slim" hidden={panelInView}>
+      <button
+        type="button"
+        class="pbtn pbtn--go pbtn--block payslim__btn"
+        disabled={!canPay}
+        aria-busy={submitting}
+        onclick={slimPay}
+        data-testid="pay-slim-go"
+        ><span class="payslim__t" data-testid="pay-slim-label"
+          >{t('cart.paySlim', { price: formatSen(total) })}
+          <span aria-hidden="true">↓</span></span
+        ></button
+      >
+    </div>
+  {/if}
 {/if}
 
 {#if catalog && menu}
@@ -572,7 +646,32 @@
     padding-bottom: 0;
   }
   :global(html:has(.cust.has-pay.bar-static)) {
-    scroll-padding-bottom: 16px;
+    /* clear of the slim pinned bar (44 px button + 2 × 6 px) */
+    scroll-padding-bottom: calc(56px + var(--safe-b) + 16px);
+  }
+  .payslim {
+    position: fixed;
+    z-index: 20;
+    bottom: 0;
+    left: 50%;
+    transform: translateX(-50%);
+    width: min(100%, var(--col));
+    padding: 6px 16px calc(6px + var(--safe-b));
+    background: var(--bg);
+    box-shadow: 0 -1px 0 var(--line);
+  }
+  .payslim[hidden] {
+    display: none;
+  }
+  .payslim__btn {
+    min-height: 44px;
+    padding: 0 12px;
+    box-shadow: none;
+  }
+  .payslim__t {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
   .paybar.is-static {
     position: static;

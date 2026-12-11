@@ -412,6 +412,13 @@ test('ST-9 touch targets ≥ 48 px (board, cash sheet, option panel, toast, menu
   await page.getByTestId('new-cash-order').click();
   found.sheet = await smallTargets(page, 48, '[data-testid="cash-sheet"]');
   await page.getByTestId('cash-sheet').locator('[data-item-id="latte"]').click();
+  // measure the panel at rest, not mid-way through its entrance motion (a scaled
+  // ancestor reads 47.x px under load)
+  await page.waitForFunction(() =>
+    document
+      .getAnimations()
+      .every((a) => a.playState !== 'running' || a.effect?.getTiming().iterations === Infinity)
+  );
   found.optionPanel = await smallTargets(page, 48, '[data-testid="option-panel"]');
   await page.keyboard.press('Escape');
   await page.keyboard.press('Escape');

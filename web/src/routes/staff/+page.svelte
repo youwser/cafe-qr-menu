@@ -19,8 +19,10 @@
   let resuming = $state(false);
 
   const list = $derived(ordersForTab(staff.orders, staff.tab, staff.today));
-  // what is still to be made across New + Preparing (Q13)
+  // what is still to be made across New + Preparing (Q13): shown on those two tabs only,
+  // where it helps plan the drinks (Ready and Done are about handing over)
   const toMake = $derived(batchSummary(staff.orders));
+  const showToMake = $derived(staff.tab === 'new' || staff.tab === 'preparing');
   const label: Record<
     BoardTab,
     'staff.col.new' | 'staff.col.preparing' | 'staff.col.ready' | 'staff.col.done'
@@ -177,7 +179,7 @@
   {:else}
     <!-- first full-width row of the grid: appearing with the cards, it moves nothing
          that was already on screen (no layout shift on load) -->
-    {#if toMake.length}
+    {#if toMake.length && showToMake}
       <section class="tomake" aria-labelledby="tomake-h" data-testid="to-make">
         <h2 class="tomake__h" id="tomake-h">{t('board.toMake')}</h2>
         <ul class="tomake__list" bind:this={toMakeList} id="tomake-list">

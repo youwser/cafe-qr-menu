@@ -4,7 +4,8 @@
   // quantity + "Add · RM x" in the bottom bar, with a live price from the shared pricing
   // mirror. Used to add from the menu and to edit a cart line.
   // Narrow bar (zoomed text, small phones): the quantity gets its own row with the
-  // price, above a full-width button. While online ordering is paused the page is for
+  // price, above a full-width button. If that bar would take over 40 % of the screen
+  // (200 % zoom) it scrolls with the options and a one-line "Add · RM x" stays pinned. While online ordering is paused the page is for
   // reading only: the bar says so instead of offering Add.
   import type { CartLine } from '#lib/cart/cart.ts';
   import type { MenuItem } from '#lib/customer/types.ts';
@@ -102,6 +103,7 @@
   labelledby="item-sheet-title"
   testid="item-sheet"
   heroHeight={item?.image_url ? 230 : 190}
+  slim={paused ? undefined : addSlim}
 >
   {#snippet hero()}
     {#if item}
@@ -241,7 +243,7 @@
   {#snippet footer()}
     {#if paused}
       <p class="paused" role="status" data-testid="sheet-paused">
-        <Icon name="clock" size={18} stroke={1.8} />{t('menu.pausedTitle')}
+        <Icon name="pause" size={18} stroke={1.8} />{t('menu.pausedTitle')}
       </p>
     {:else}
       <div class="addbar" class:is-narrow={narrow} bind:clientWidth={barW}>
@@ -277,6 +279,19 @@
     {/if}
   {/snippet}
 </Sheet>
+
+{#snippet addSlim()}
+  <button
+    type="button"
+    class="pbtn pbtn--go pbtn--block slim"
+    disabled={unit === null}
+    onclick={submit}
+    data-testid="item-add-slim"
+    ><span class="slim__t" data-testid="item-add-slim-label"
+      >{t(initial ? 'opt.updateLabel' : 'opt.addShort')} · {lineTotal}</span
+    ></button
+  >
+{/snippet}
 
 <style>
   .close {
@@ -532,6 +547,16 @@
   .addbar__total {
     font-weight: 600;
     font-size: 1.0625rem;
+    white-space: nowrap;
+  }
+  .slim {
+    min-height: 44px;
+    padding: 0 12px;
+    box-shadow: none;
+  }
+  .slim__t {
+    overflow: hidden;
+    text-overflow: ellipsis;
     white-space: nowrap;
   }
   .paused {

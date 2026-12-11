@@ -141,7 +141,7 @@ test('S3 new online order: chime + New tag within 2 s → Start preparing → Ma
   await expect(c.getByTestId('advance')).toHaveText('Mark ready');
   await c.getByTestId('advance').click();
   await page.getByTestId('tab-ready').click();
-  await expect(c.getByTestId('advance')).toHaveText('Collected');
+  await expect(c.getByTestId('advance')).toHaveText('Mark collected');
   await c.getByTestId('advance').click();
   await page.getByTestId('tab-done').click();
   await expect(c).toContainText('Collected');

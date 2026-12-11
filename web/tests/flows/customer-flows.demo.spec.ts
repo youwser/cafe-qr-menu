@@ -207,15 +207,17 @@ test('C6 ordering paused while browsing → banner, Pay blocked; resumed → Pay
   await expect(item(page, 'latte')).toBeVisible(); // still browsable
 
   await toCart(page);
-  await fillName(page, 'Pause');
   await expect(page.getByTestId('paused-banner')).toBeVisible();
   await expect(page.getByTestId('pay')).toBeDisabled();
+  // QC3-5: nothing to fill in while paused
+  await expect(page.getByTestId('pickup-name')).toHaveCount(0);
 
   // Resumed: the cart page picks it up when the phone comes back into view.
   await editDb(page, 'db.settings.onlinePaused = false;');
   await resume(page);
   await expect(page.getByTestId('paused-banner')).toHaveCount(0);
   await expect(page.getByTestId('pay')).toBeEnabled();
+  await fillName(page, 'Pause');
   await payTng(page);
   expect((await readDb(page)).orders.filter((o) => o.pickup_name === 'Pause')).toHaveLength(1);
 });

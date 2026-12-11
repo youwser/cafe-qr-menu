@@ -2,7 +2,9 @@
   // Full-screen item page on a native modal <dialog>: the rest of the page is inert
   // (focus trap), Escape closes, and focus returns to whatever opened it. A caramel
   // hero (the `hero` snippet) sits behind a white sheet that rises into place; the
-  // `footer` snippet is a bar pinned to the bottom.
+  // `footer` snippet is a bar pinned to the bottom. A footer taller than 40 % of the
+  // sheet (zoomed text) is not pinned: it scrolls with the content, and the `slim`
+  // snippet (one compact line) is pinned instead.
   // It feels like a page, so it gets a history entry (SvelteKit shallow routing): the
   // phone's Back button / swipe-back closes it instead of leaving the site (C12).
   import { untrack, type Snippet } from 'svelte';
@@ -17,6 +19,7 @@
     children,
     hero,
     footer,
+    slim,
     testid,
     returnFocus,
     heroHeight = 250
@@ -27,6 +30,8 @@
     children: Snippet;
     hero?: Snippet;
     footer?: Snippet;
+    /** Compact pinned bar used while the full footer is too tall to pin. */
+    slim?: Snippet;
     testid?: string;
     /** Fallback focus target (selector) when the opener is gone after closing. */
     returnFocus?: string;
@@ -41,6 +46,31 @@
   let nextEntry = Date.now();
   /** Closing because of Back: no finger on the page, so no double-tap guard. */
   let closingByBack = false;
+
+  /** The footer element, pinned or in the scrolling content. */
+  let foot = $state<HTMLElement>();
+  /** Footer too tall to pin (> 40 % of the sheet): it scrolls, `slim` is pinned. */
+  let footStatic = $state(false);
+
+  $effect(() => {
+    const d = dialog;
+    const f = foot;
+    if (!d || !f || !slim) {
+      footStatic = false;
+      return;
+    }
+    const measure = () => {
+      if (!d.clientHeight) return;
+      // a little hysteresis so the footer does not flip between the two at the limit
+      const limit = d.clientHeight * (untrack(() => footStatic) ? 0.38 : 0.4);
+      footStatic = f.offsetHeight > limit;
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(d);
+    ro.observe(f);
+    return () => ro.disconnect();
+  });
 
   $effect(() => {
     const d = dialog;
@@ -112,8 +142,15 @@
     <div class="sheet__scroll">
       {#if hero}<div class="sheet__hero" style:height="{heroHeight}px">{@render hero()}</div>{/if}
       <div class="sheet__body">{@render children()}</div>
+      {#if footer && footStatic && slim}
+        <div class="sheet__foot sheet__foot--inline" bind:this={foot}>{@render footer()}</div>
+      {/if}
     </div>
-    {#if footer}<div class="sheet__foot">{@render footer()}</div>{/if}
+    {#if footer && footStatic && slim}
+      <div class="sheet__foot sheet__foot--slim" data-testid="sheet-pinned">{@render slim()}</div>
+    {:else if footer}
+      <div class="sheet__foot" bind:this={foot} data-testid="sheet-pinned">{@render footer()}</div>
+    {/if}
   {/if}
 </dialog>
 
@@ -170,6 +207,14 @@
     align-items: center;
     padding: 16px var(--gutter) calc(20px + var(--safe-b));
     background: var(--surface);
+  }
+  /* the full footer at the end of the scrolling content */
+  .sheet__foot--inline {
+    padding-bottom: 24px;
+  }
+  .sheet__foot--slim {
+    padding: 6px 16px calc(6px + var(--safe-b));
+    box-shadow: 0 -1px 0 var(--line);
   }
   @keyframes rise {
     from {

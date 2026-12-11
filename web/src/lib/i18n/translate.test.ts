@@ -34,4 +34,12 @@ describe('translate', () => {
       expect(en[`statusMsg.${s}`]).toBeTruthy();
     }
   });
+  it('Ready / collected wording suits hot and iced drinks alike', () => {
+    for (const k of ['order.readyEnjoy', 'now.ready', 'statusMsg.ready', 'now.collected'] as const)
+      expect(en[k]).not.toMatch(/warm|hot|cold|iced/i);
+    expect(en['order.readyEnjoy']).toBe('It’s ready, {name}. Enjoy!');
+  });
+  it('the Ready column button says what it does', () => {
+    expect(en['board.advance.ready']).toBe('Mark collected');
+  });
 });

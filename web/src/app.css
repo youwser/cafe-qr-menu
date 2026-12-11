@@ -105,6 +105,15 @@
 html {
   -webkit-text-size-adjust: 100%;
 }
+/* iPhone Settings → Text Size (Dynamic Type) reaches the page only through the system
+   font keyword: it sets the root size, so every rem follows it. Our own fonts are set
+   again right after (the keyword also sets the family). Other browsers ignore this. */
+@supports (font: -apple-system-body) {
+  html {
+    font: -apple-system-body;
+    font-family: var(--font-body);
+  }
+}
 
 body {
   background: var(--bg);

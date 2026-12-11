@@ -29,25 +29,8 @@
   data-testid={testid}
   tabindex="-1"
 >
-  <span class="banner__ic">
-    {#if icon === 'clock'}
-      <svg
-        width="24"
-        height="24"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="1.5"
-        stroke-linecap="round"
-        aria-hidden="true"
-        ><circle cx="12" cy="12" r="9" /><path class="hand" d="M12 12V7.5" /><path
-          d="M12 12l3 2"
-        /></svg
-      >
-    {:else}
-      <Icon name={icon} size={24} />
-    {/if}
-  </span>
+  <!-- ordering paused: a plain pause sign (a turning clock hand read as a Back arrow) -->
+  <span class="banner__ic" data-icon={icon}><Icon name={icon} size={24} /></span>
   <div class="banner__txt">
     {#if title}<b>{title}</b>{/if}
     {#if children}<div class="banner__body">{@render children()}</div>{/if}
@@ -103,15 +86,6 @@
   }
   b + .banner__body {
     margin-top: 3px;
-  }
-  .hand {
-    transform-origin: 12px 12px;
-    animation: hand 12s linear infinite;
-  }
-  @keyframes hand {
-    to {
-      transform: rotate(360deg);
-    }
   }
   @keyframes drift {
     0%,

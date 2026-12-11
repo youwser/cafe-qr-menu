@@ -9,8 +9,7 @@
   import { BRAND_FALLBACK, STATUS_POLL_MS } from '#lib/config.ts';
   import { loadCustomerApi } from '#lib/customer/api.ts';
   import { cart } from '#lib/customer/cart.svelte.ts';
-  import { optionSummary } from '#lib/customer/labels.ts';
-  import { live } from '#lib/customer/live.svelte.ts';
+  import { optionSummary, statusAnnouncement } from '#lib/customer/labels.ts';
   import { menuStore } from '#lib/customer/menu.svelte.ts';
   import { checkoutSignature } from '#lib/customer/persist.ts';
   import { recentOrders } from '#lib/customer/recent.svelte.ts';
@@ -89,7 +88,6 @@
     if (PAID.includes(o.status) && r && cartIsThisOrder(r.signature)) cart.clearOrder();
 
     if (prev === o.status) return;
-    if (prev !== null) live.announce(`${t(`status.${o.status}`)}. ${t(`statusMsg.${o.status}`)}`);
     if (o.status === 'ready' && prev !== null) {
       // gentle buzz where supported (Android); iOS Safari ignores it
       try {
@@ -199,9 +197,10 @@
   {:else if !order}
     <p class="state" aria-busy="true">{t('app.loading')}</p>
   {:else}
-    <!-- one polite live region for the status (CU-3/CU-5); the visible copy below -->
+    <!-- the ONE live region for the status (CU-3/CU-5): it alone announces a change, so
+         nothing is said twice; the visible copy below -->
     <p class="sr-only" role="status" aria-live="polite" data-testid="status-line">
-      {t(`status.${order.status}`)}. {t(`statusMsg.${order.status}`)}
+      {statusAnnouncement(order.status)}
     </p>
 
     {#if order.status === 'ready'}
