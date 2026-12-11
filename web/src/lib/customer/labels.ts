@@ -1,4 +1,4 @@
-/** Human-readable option summaries ("Iced · Large · Sugar 50% · + Oat milk"). */
+/** Human-readable option summaries ("Iced · Large · Less sugar · + Oat milk"). */
 import { t, tOr } from '#lib/i18n/index.svelte.ts';
 import type { NormalizedOptions } from '#lib/shared.ts';
 import { optionParts, type LineOptions } from './menu.ts';
@@ -6,7 +6,7 @@ import { optionParts, type LineOptions } from './menu.ts';
 export function optionLabel(kind: 'temp' | 'size' | 'sugar' | 'extra', value: string): string {
   if (kind === 'temp') return value === 'iced' ? t('opt.iced') : t('opt.hot');
   if (kind === 'size') return value === 'large' ? t('opt.large') : t('opt.regular');
-  if (kind === 'sugar') return t('optsum.sugar', { n: value });
+  if (kind === 'sugar') return tOr(`opt.sugar${value}`, value);
   return tOr(`opt.${value}`, value);
 }
 

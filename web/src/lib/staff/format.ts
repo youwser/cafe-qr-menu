@@ -88,7 +88,7 @@ export function ageLabel(since: string, now: number): string {
 }
 
 /**
- * Short option summary for tickets and cards, e.g. "Iced · Large · Sugar 50% · + Oat milk".
+ * Short option summary for tickets and cards, e.g. "Iced · Large · Less sugar · + Oat milk".
  * Defaults (hot, regular, 100% sugar) are shown only when `full` is true, except
  * temperature which baristas always need to see.
  */
@@ -103,7 +103,7 @@ export function optionSummary(
   if (o.size === 'large') out.push(t('opt.large'));
   else if (o.size === 'regular' && opts.full) out.push(t('opt.regular'));
   if (o.sugar !== undefined && (o.sugar !== 100 || opts.full)) {
-    out.push(t('optsum.sugar', { n: o.sugar }));
+    out.push(t(`opt.sugar${o.sugar}`));
   }
   for (const code of o.extras ?? []) out.push(`+ ${tOr(`opt.${code}`, code)}`);
   return out.join(' · ');

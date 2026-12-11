@@ -48,7 +48,7 @@ describe('ordersCsv', () => {
       'Business date,Order no,Time,Status,Payment method,Payment,Pickup name,Order note,Item,Options,Item note,Qty,Unit price (RM),Line total (RM),Order total (RM)'
     );
     expect(rows[1]).toBe(
-      '2030-01-02,A001,09:00,Collected,TNG,Paid,Aisyah,,Latte,Iced · Regular · Sugar 100%,,1,13.00,13.00,26.50'
+      '2030-01-02,A001,09:00,Collected,TNG,Paid,Aisyah,,Latte,Iced · Regular · Normal sugar,,1,13.00,13.00,26.50'
     );
     expect(rows[2]).toBe(
       '2030-01-02,A001,09:00,Collected,TNG,Paid,Aisyah,,Kaya Butter Toast,,extra crispy,2,6.75,13.50,26.50'
@@ -69,7 +69,7 @@ describe('ordersCsv', () => {
       })
     ]);
     const rows = csv.trimEnd().split('\r\n');
-    expect(rows[1]).toContain('A003,09:30,Collected,Cash,Unpaid,"\'=HYPERLINK(""http://x"")"');
+    expect(rows[1]).toContain('A003,09:30,Collected,Cash,Not paid,"\'=HYPERLINK(""http://x"")"');
     expect(rows[1]).toContain('"a, ""quoted"" note"');
     expect(rows[3]).toContain('A002');
   });

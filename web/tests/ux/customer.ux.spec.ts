@@ -187,7 +187,7 @@ test('CU-7 online ordering paused: told before choosing anything', async ({ page
   await fakeBackend(page, { paused: true });
   await page.goto('/');
   await expect(
-    page.getByText('Online ordering is paused right now. Please order at the truck.')
+    page.getByText('Not taking online orders right now · order at the truck')
   ).toBeVisible();
   await shot(page, info, 'menu-paused');
 });

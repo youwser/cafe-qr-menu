@@ -14,6 +14,7 @@
     inCart,
     quickAdd,
     q = '',
+    browse = false,
     onopen,
     onadd,
     onless
@@ -24,6 +25,8 @@
     quickAdd: boolean;
     /** Search text to highlight in the name. */
     q?: string;
+    /** Online ordering paused: the row can be read and opened, not added. */
+    browse?: boolean;
     onopen: (item: MenuItem) => void;
     onadd: (item: MenuItem) => void;
     /** "−" on the in-order pill: one less of this item. */
@@ -76,7 +79,9 @@
     </span>
   </button>
 
-  {#if inCart > 0 && !out}
+  {#if browse}
+    <!-- browse-only (paused): no add controls -->
+  {:else if inCart > 0 && !out}
     <div
       class="qty pop"
       role="group"

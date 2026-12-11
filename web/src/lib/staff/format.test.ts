@@ -46,13 +46,13 @@ describe('optionSummary', () => {
   it('shows temperature always, other defaults only in full mode', () => {
     const o = { temp: 'hot', size: 'regular', sugar: 100 } as const;
     expect(optionSummary(o)).toBe('Hot');
-    expect(optionSummary(o, { full: true })).toBe('Hot · Regular · Sugar 100%');
+    expect(optionSummary(o, { full: true })).toBe('Hot · Regular · Normal sugar');
   });
   it('lists changes and extras', () => {
     expect(
       optionSummary({ temp: 'iced', size: 'large', sugar: 50, extras: ['extra_shot', 'oat_milk'] })
-    ).toBe('Iced · Large · Sugar 50% · + Extra shot · + Oat milk');
-    expect(optionSummary({ sugar: 0 }, { icedOnly: true })).toBe('Iced · Sugar 0%');
+    ).toBe('Iced · Large · Less sugar · + Extra shot · + Oat milk');
+    expect(optionSummary({ sugar: 0 }, { icedOnly: true })).toBe('Iced · No sugar');
     expect(optionSummary({})).toBe('');
     expect(optionSummary({ extras: ['mystery'] })).toBe('+ mystery');
   });

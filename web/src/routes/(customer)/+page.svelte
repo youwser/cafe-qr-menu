@@ -174,7 +174,7 @@
   }
 
   function quickAdd(item: MenuItem) {
-    if (item.sold_out || blocked()) return;
+    if (item.sold_out || menuStore.paused || blocked()) return;
     if (addLine({ item_id: item.id, qty: 1, options: defaultOptions(item), note: null }, item.name))
       void keepRowClear(item.id);
   }
@@ -200,7 +200,7 @@
 
   async function submitSheet(line: CartLine) {
     const item = sheetItem;
-    if (!item) return;
+    if (!item || menuStore.paused) return;
     if (addLine(line, item.name)) sheetItem = null;
     await tick();
   }
@@ -285,7 +285,7 @@
 
     <SearchBox bind:value={q} />
 
-    {#if menuTip && !searching}
+    {#if menuTip && !searching && !menuStore.paused}
       <div class="tip">
         <Hint text={t('hint.menu')} testid="hint-menu" ondismiss={() => (menuTip = false)} />
       </div>
@@ -318,6 +318,7 @@
     {#if featured}
       <FeaturedCard
         item={featured}
+        browse={menuStore.paused}
         quickAdd={!needsOptions(featured)}
         onopen={open}
         onadd={quickAdd}
@@ -341,6 +342,7 @@
               {item}
               {q}
               inCart={cart.qtyOf(item.id)}
+              browse={menuStore.paused}
               quickAdd={!needsOptions(item)}
               onopen={open}
               onadd={quickAdd}
@@ -425,6 +427,7 @@
     item={sheetItem}
     catalog={menuStore.catalog}
     options={menu.options}
+    paused={menuStore.paused}
     onclose={() => (sheetItem = null)}
     onsubmit={submitSheet}
   />

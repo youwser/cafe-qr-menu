@@ -62,7 +62,7 @@ test('new cash order with drink options: running total, unpaid, mark paid', asyn
   const panel = sheet.getByTestId('option-panel');
   await panel.getByRole('radio', { name: /^Iced/ }).check();
   await panel.getByRole('radio', { name: /^Large/ }).check();
-  await panel.getByRole('radio', { name: /^50%/ }).check();
+  await panel.getByRole('radio', { name: 'Less sugar' }).check();
   await panel.getByRole('checkbox', { name: /^Oat milk/ }).check();
   await panel.getByPlaceholder('e.g. Less ice').fill('less ice');
   await panel.getByRole('button', { name: 'One more Latte' }).click();
@@ -75,7 +75,7 @@ test('new cash order with drink options: running total, unpaid, mark paid', asyn
   await expect(sheet.getByTestId('option-panel')).toHaveCount(0);
 
   const lines = sheet.getByTestId('ticket-lines');
-  await expect(lines).toContainText('Iced · Large · Sugar 50% · + Oat milk');
+  await expect(lines).toContainText('Iced · Large · Less sugar · + Oat milk');
   await expect(lines).toContainText('“less ice”');
   await expect(sheet.getByTestId('cash-total')).toHaveText('RM 42.00');
 

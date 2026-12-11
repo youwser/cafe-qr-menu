@@ -91,7 +91,7 @@ export function optionChoices(item: PricingItem, options: readonly PricingOption
   return { temps, sizes, sugars, extras };
 }
 
-/** Option summary parts, e.g. ["Iced", "Large", "Sugar 50%", "+ Oat milk"]. */
+/** Option summary parts, e.g. ["Iced", "Large", "Less sugar", "+ Oat milk"]. */
 export function optionParts(
   o: NormalizedOptions | LineOptions,
   label: (kind: 'temp' | 'size' | 'sugar' | 'extra', value: string) => string,

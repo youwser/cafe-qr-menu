@@ -45,8 +45,6 @@
       return item.price_sen;
     }
   });
-  const sugarKey = (v: number) =>
-    v === 100 ? 'opt.sugar100' : v === 50 ? 'opt.sugar50' : 'opt.sugar0';
 
   function toggleExtra(code: string, on: boolean) {
     sel.extras = on ? [...sel.extras, code] : sel.extras.filter((c) => c !== code);
@@ -115,7 +113,7 @@
             {#each SUGARS as v (v)}
               <label class="opt"
                 ><input type="radio" name="sugar" value={v} bind:group={sel.sugar} /><span
-                  >{v}%<small class="sr-only">{t(sugarKey(v))}</small></span
+                  >{t(`opt.sugar${v}`)}</span
                 ></label
               >
             {/each}

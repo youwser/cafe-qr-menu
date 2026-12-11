@@ -90,6 +90,21 @@ export class CartStore {
     this.lines = this.lines.filter((_, i) => i !== index);
   }
 
+  /**
+   * Put a removed line back where it was (Undo). Merges into an identical line if one
+   * was added since; refused (false) if the order is full by now.
+   */
+  restore(index: number, line: CartLine): boolean {
+    const r = addLine(this.lines, line);
+    if (!r.ok) return false;
+    if (r.cart.length > this.lines.length) {
+      const back = r.cart.pop()!;
+      r.cart.splice(Math.min(index, r.cart.length), 0, back);
+    }
+    this.lines = r.cart;
+    return true;
+  }
+
   removeItem(itemId: string): void {
     this.lines = this.lines.filter((l) => l.item_id !== itemId);
   }

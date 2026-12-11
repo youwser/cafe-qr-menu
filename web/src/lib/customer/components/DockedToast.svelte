@@ -10,9 +10,22 @@
 </script>
 
 {#if live.toast}
-  {#key live.toast.id}
-    <div class="dtoast" aria-hidden="true" data-testid="toast">
-      <span class="dtoast__t">{live.toast.text}</span>
+  {@const toast = live.toast}
+  {#key toast.id}
+    <!-- the text is announced by the live region; a toast with an action (Undo) is
+         reachable like any other control -->
+    <div class="dtoast" aria-hidden={toast.action ? undefined : 'true'} data-testid="toast">
+      <span class="dtoast__t" class:has-action={!!toast.action}
+        >{toast.text}{#if toast.action}<button
+            type="button"
+            class="dtoast__act"
+            onclick={() => {
+              const run = toast.action!.run;
+              live.hideToast();
+              run();
+            }}>{toast.action.label}</button
+          >{/if}</span
+      >
     </div>
   {/key}
 {/if}
@@ -37,6 +50,21 @@
     line-height: 1.35;
     overflow-wrap: anywhere;
     animation: dtoast-in 0.18s ease-out;
+  }
+  .dtoast__t.has-action {
+    gap: 12px;
+    padding: 4px 4px 4px 18px;
+    min-height: 52px;
+  }
+  .dtoast__act {
+    flex: none;
+    min-width: 72px;
+    min-height: 44px;
+    padding: 0 16px;
+    border-radius: var(--pill);
+    background: var(--surface);
+    color: var(--ink);
+    font-weight: 600;
   }
   @keyframes dtoast-in {
     from {

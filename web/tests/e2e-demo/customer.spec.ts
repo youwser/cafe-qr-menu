@@ -108,7 +108,7 @@ test('happy path: search, options, cart, TNG success, live status from the staff
   await expect(sheet.getByRole('button', { name: 'Close' })).toBeFocused();
   await sheet.getByRole('radio', { name: /^Iced/ }).check();
   await sheet.getByRole('radio', { name: /^Large/ }).check();
-  await sheet.getByRole('radio', { name: /^Less/ }).check(); // sweetness 50%
+  await sheet.getByRole('radio', { name: 'Less sugar' }).check(); // sugar 50%
   // extras are chips on the page (Q3: no extra tap to reveal them)
   await sheet.getByRole('checkbox', { name: /^Oat milk/ }).check();
   await sheet.getByTestId('item-note').fill('less ice');
@@ -138,7 +138,7 @@ test('happy path: search, options, cart, TNG success, live status from the staff
   await page.getByTestId('cart-bar').click();
   await expect(page.getByTestId('cart-line')).toHaveCount(2);
   await expect(page.getByTestId('cart-line').first()).toContainText(
-    'Iced · Large · Sugar 50% · + Oat milk'
+    'Iced · Large · Less sugar · + Oat milk'
   );
   await page.getByTestId('pay').click();
   await expect(page.getByTestId('name-error')).toBeVisible();

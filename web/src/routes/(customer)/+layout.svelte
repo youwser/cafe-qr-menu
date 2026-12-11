@@ -2,6 +2,7 @@
   // Shell for the customer pages (menu, cart, status, mock gateway): one polite live
   // region + toast, and the DEMO bar in demo builds only.
   import { onMount } from 'svelte';
+  import { afterNavigate } from '$app/navigation';
   import { live } from '#lib/customer/live.svelte.ts';
 
   let { children } = $props();
@@ -12,6 +13,12 @@
     const noop = () => {};
     document.addEventListener('touchstart', noop, { passive: true });
     return () => document.removeEventListener('touchstart', noop);
+  });
+
+  // A toast belongs to the page it was shown on: the "Added …" toast must not follow
+  // the customer onto the cart, over the name field (shallow sheet routes keep it).
+  afterNavigate((nav) => {
+    if (nav.from && nav.from.url.pathname !== nav.to?.url.pathname) live.hideToast();
   });
 
   // Inline MODE check so production builds drop the demo bar and its import entirely.
@@ -29,8 +36,24 @@
 <div class="sr-only" aria-live="polite" aria-atomic="true" data-testid="live">{live.message}</div>
 <!-- floating only where no bottom bar shows it docked (DockedToast) -->
 {#if live.toast && live.docks === 0}
-  {#key live.toast.id}
-    <div class="toast" aria-hidden="true" data-testid="toast">{live.toast.text}</div>
+  {@const toast = live.toast}
+  {#key toast.id}
+    <div
+      class="toast"
+      class:has-action={!!toast.action}
+      aria-hidden={toast.action ? undefined : 'true'}
+      data-testid="toast"
+    >
+      {toast.text}{#if toast.action}<button
+          type="button"
+          class="toast__act"
+          onclick={() => {
+            const run = toast.action!.run;
+            live.hideToast();
+            run();
+          }}>{toast.action.label}</button
+        >{/if}
+    </div>
   {/key}
 {/if}
 
@@ -57,6 +80,21 @@
     font-size: 15px;
     pointer-events: none;
     animation: toast-in 0.18s ease-out;
+  }
+  .toast.has-action {
+    gap: 12px;
+    padding: 4px 4px 4px 20px;
+    pointer-events: auto;
+  }
+  .toast__act {
+    flex: none;
+    min-width: 72px;
+    min-height: 44px;
+    padding: 0 16px;
+    border-radius: var(--pill);
+    background: var(--surface);
+    color: var(--ink);
+    font-weight: 600;
   }
   @keyframes toast-in {
     from {

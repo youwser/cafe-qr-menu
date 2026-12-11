@@ -1,8 +1,11 @@
 <script lang="ts">
-  // Item options page: served (hot/iced) and size side by side, sweetness, extras as
-  // chips you can see without scrolling (Q3: all of it fits a 390×844 phone), a note, and quantity + "Add · RM x" in the bottom bar, with a live
-  // price from the shared pricing mirror. Used to add from the menu and to edit a cart
-  // line.
+  // Item options page: served (hot/iced) and size side by side, sugar, extras as chips
+  // you can see without scrolling (Q3: all of it fits a 390×844 phone), a note, and
+  // quantity + "Add · RM x" in the bottom bar, with a live price from the shared pricing
+  // mirror. Used to add from the menu and to edit a cart line.
+  // Narrow bar (zoomed text, small phones): the quantity gets its own row with the
+  // price, above a full-width button. While online ordering is paused the page is for
+  // reading only: the bar says so instead of offering Add.
   import type { CartLine } from '#lib/cart/cart.ts';
   import type { MenuItem } from '#lib/customer/types.ts';
   import { t, tOr } from '#lib/i18n/index.svelte.ts';
@@ -29,6 +32,7 @@
     catalog,
     options,
     initial = null,
+    paused = false,
     onclose,
     onsubmit
   }: {
@@ -37,6 +41,8 @@
     options: readonly PricingOption[];
     /** Editing an existing cart line. */
     initial?: CartLine | null;
+    /** Online ordering paused: browse only. */
+    paused?: boolean;
     onclose: () => void;
     onsubmit: (line: CartLine) => void;
   } = $props();
@@ -77,8 +83,13 @@
   const unit = $derived(line ? unitPrice(catalog, line) : null);
   const noteLen = $derived(charLength(note));
 
-  const sugarLabel = (s: Sugar) =>
-    s === 100 ? t('opt.sugar100') : s === 50 ? t('opt.sugar50') : t('opt.sugar0');
+  const sugarLabel = (s: Sugar) => t(`opt.sugar${s}`);
+  const lineTotal = $derived(formatSen((unit ?? 0) * qty));
+
+  /** Width of the bottom bar's content box. Below ~340 px of usable width (292 + the
+   *  bar's margins) the stepper and the button no longer fit side by side. */
+  let barW = $state(0);
+  const narrow = $derived(barW > 0 && barW < 292);
 
   function submit() {
     if (line && unit !== null) onsubmit(line);
@@ -172,7 +183,7 @@
 
     {#if choices.sugars.length}
       <fieldset class="fs sugar">
-        <legend class="eyebrow">{t('opt.sweetness')}</legend>
+        <legend class="eyebrow">{t('opt.sugar')}</legend>
         <div class="seg">
           {#each choices.sugars as c (c.value)}
             <label class="seg__opt">
@@ -198,8 +209,10 @@
                       size={14}
                       stroke={2.2}
                     />{:else}<Icon name="plus" size={14} stroke={2} />{/if}</span
-                >{tOr(`opt.${c.value}`, c.value)}
-                <small>{t('opt.surcharge', { price: formatSen(c.price_sen) })}</small></span
+                ><span class="chip__t"
+                  >{tOr(`opt.${c.value}`, c.value)}
+                  <small>{t('opt.surcharge', { price: formatSen(c.price_sen) })}</small></span
+                ></span
               >
             </label>
           {/each}
@@ -226,24 +239,42 @@
   {/if}
 
   {#snippet footer()}
-    <Stepper
-      value={qty}
-      max={LIMITS.maxQty}
-      label={t('opt.qty')}
-      lessLabel={t('opt.less')}
-      moreLabel={t('opt.more')}
-      onchange={(d) => (qty = Math.min(LIMITS.maxQty, Math.max(1, qty + d)))}
-      testid="item-qty"
-    />
-    <button
-      type="button"
-      class="pbtn pbtn--go pbtn--lg grow"
-      disabled={unit === null}
-      onclick={submit}
-      data-testid="item-add"
-    >
-      {t(initial ? 'opt.update' : 'opt.add', { price: formatSen((unit ?? 0) * qty) })}
-    </button>
+    {#if paused}
+      <p class="paused" role="status" data-testid="sheet-paused">
+        <Icon name="clock" size={18} stroke={1.8} />{t('menu.pausedTitle')}
+      </p>
+    {:else}
+      <div class="addbar" class:is-narrow={narrow} bind:clientWidth={barW}>
+        <div class="addbar__qty">
+          <Stepper
+            value={qty}
+            max={LIMITS.maxQty}
+            label={t('opt.qty')}
+            lessLabel={t('opt.less')}
+            moreLabel={t('opt.more')}
+            onchange={(d) => (qty = Math.min(LIMITS.maxQty, Math.max(1, qty + d)))}
+            testid="item-qty"
+          />
+          {#if narrow}
+            <span class="addbar__total" aria-live="polite" data-testid="item-total"
+              >{lineTotal}</span
+            >
+          {/if}
+        </div>
+        <button
+          type="button"
+          class="pbtn pbtn--go pbtn--lg addbar__btn"
+          disabled={unit === null}
+          onclick={submit}
+          data-testid="item-add"
+        >
+          {t(initial ? 'opt.updateLabel' : 'opt.addLabel')}{#if !narrow}{' '}<span
+              class="addbar__price"
+              data-testid="item-add-price">·&nbsp;{lineTotal}</span
+            >{/if}
+        </button>
+      </div>
+    {/if}
   {/snippet}
 </Sheet>
 
@@ -369,9 +400,10 @@
   .extras {
     margin-top: 22px;
   }
+  /* two (or more) chips side by side: name over price, never one chip per row */
   .chips {
-    display: flex;
-    flex-wrap: wrap;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 128px), 1fr));
     gap: 8px;
   }
   .chip {
@@ -388,11 +420,12 @@
     cursor: pointer;
   }
   .chip > span {
-    display: inline-flex;
+    display: flex;
     align-items: center;
-    gap: 6px;
-    min-height: 44px;
-    padding: 0 14px 0 11px;
+    gap: 8px;
+    height: 100%;
+    min-height: 52px;
+    padding: 6px 12px 6px 11px;
     border: 1px solid var(--control);
     border-radius: var(--pill);
     background: var(--surface);
@@ -404,9 +437,16 @@
   }
   /* "+" to add, a tick once chosen (same 14 px slot: nothing moves) */
   .chip__ic {
+    flex: none;
     display: inline-grid;
   }
+  .chip__t {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+  }
   .chip small {
+    display: block;
     font-size: 13px;
     color: var(--ink2);
   }
@@ -454,11 +494,58 @@
   .note input:focus {
     border-color: var(--ink);
   }
-  .grow {
+  .addbar {
     flex: 1;
     min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .addbar__qty {
+    flex: none;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .addbar__btn {
+    flex: 1;
+    min-width: 0;
+    flex-wrap: wrap;
+    gap: 0 0.3em;
     padding: 0 16px;
     text-wrap: balance;
+  }
+  /* "·" and the price never part: they wrap together or not at all */
+  .addbar__price {
+    white-space: nowrap;
+  }
+  .addbar.is-narrow {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .addbar.is-narrow .addbar__btn {
+    flex: none;
+    width: 100%;
+  }
+  .addbar__total {
+    font-weight: 600;
+    font-size: 17px;
+    white-space: nowrap;
+  }
+  .paused {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    min-height: 58px;
+    padding: 8px 16px;
+    border-radius: var(--pill);
+    background: var(--caramel);
+    font-size: 15px;
+    font-weight: 500;
+    text-align: center;
   }
   @media (prefers-reduced-motion: reduce) {
     .seg__opt span,

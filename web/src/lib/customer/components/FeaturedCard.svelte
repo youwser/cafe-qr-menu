@@ -10,11 +10,14 @@
   let {
     item,
     quickAdd,
+    browse = false,
     onopen,
     onadd
   }: {
     item: MenuItem;
     quickAdd: boolean;
+    /** Online ordering paused: no add / choose button. */
+    browse?: boolean;
     onopen: (item: MenuItem) => void;
     onadd: (item: MenuItem) => void;
   } = $props();
@@ -26,13 +29,15 @@
     <h2 class="head name" id="feat-h">{item.name}</h2>
     <p class="price">{formatSen(item.price_sen)}</p>
   </div>
-  <button
-    type="button"
-    class="pbtn pbtn--go add"
-    aria-describedby="feat-h"
-    onclick={() => (quickAdd ? onadd(item) : onopen(item))}
-    >{quickAdd ? t('menu.addToOrder') : t('menu.chooseOptions')}</button
-  >
+  {#if !browse}
+    <button
+      type="button"
+      class="pbtn pbtn--go add"
+      aria-describedby="feat-h"
+      onclick={() => (quickAdd ? onadd(item) : onopen(item))}
+      >{quickAdd ? t('menu.addToOrder') : t('menu.chooseOptions')}</button
+    >
+  {/if}
   <div class="art" aria-hidden="true">
     {#if !item.image_url && item.has_temp && !item.iced_only && item.icon !== 'cup'}
       <svg

@@ -46,7 +46,11 @@
   let editIndex = $state<number | null>(null);
   let nameInput = $state<HTMLInputElement>();
   let noteInput = $state<HTMLTextAreaElement>();
+  let nameBlock = $state<HTMLElement>();
   let problemBox = $state<HTMLElement>();
+  let payBar = $state<HTMLElement>();
+  /** The pay bar is too tall to pin (zoomed text): it scrolls with the page instead. */
+  let barStatic = $state(false);
   /** First checkout on this phone: the name hint is a highlighted, dismissible tip. */
   let nameTip = $state(cart.lines.length > 0 && firstVisit('cart'));
 
@@ -100,23 +104,73 @@
     );
   }
 
+  /** A line left the order: say so, with Undo (minus at 1 is easy to tap by mistake). */
+  function removed(i: number, line: CartLine) {
+    const name = itemName(line.item_id);
+    const msg = t('cart.removed', { name });
+    settle(); // the next line slides under the finger
+    live.showToast(msg, undefined, {
+      label: t('cart.undo'),
+      run: () => {
+        if (cart.restore(i, line)) announceCart();
+      }
+    });
+    live.announce(msg);
+  }
+
   function change(i: number, delta: -1 | 1) {
     if (blocked()) return;
-    const name = itemName(cart.lines[i]!.item_id);
-    const removing = cart.lines[i]!.qty + delta <= 0;
+    const line = $state.snapshot(cart.lines[i]!);
+    const removing = line.qty + delta <= 0;
     cart.change(i, delta);
-    if (removing) settle(); // the next line slides under the finger
-    if (removing) live.announce(t('cart.removed', { name }));
+    if (removing) removed(i, line);
     else announceCart();
   }
 
   function remove(i: number) {
     if (blocked()) return;
-    const name = itemName(cart.lines[i]!.item_id);
+    const line = $state.snapshot(cart.lines[i]!);
     cart.remove(i);
-    settle();
-    live.announce(t('cart.removed', { name }));
+    removed(i, line);
   }
+
+  /**
+   * Missing name: bring the whole field (label, box, message) into view above the pay
+   * bar and put the cursor in it, so the message is read, not just a red box.
+   */
+  async function showNameError() {
+    nameError = true;
+    await tick();
+    const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    nameBlock?.scrollIntoView({ block: 'nearest', behavior: reduce ? 'auto' : 'smooth' });
+    nameInput?.focus({ preventScroll: true });
+  }
+
+  // Measure the pay bar (without a toast docked on it) into --bar-h: the page reserves
+  // exactly that much at the bottom, and focused fields scroll clear of it. A bar taller
+  // than 40 % of the screen is not pinned at all.
+  $effect(() => {
+    const el = payBar;
+    if (!el) return;
+    const root = document.documentElement;
+    const measure = () => {
+      const toast = el.querySelector<HTMLElement>('[data-testid="toast"]');
+      const h = Math.ceil(el.offsetHeight - (toast?.offsetHeight ?? 0));
+      root.style.setProperty('--bar-h', `${h}px`);
+      // a little hysteresis so the bar does not flip between the two at the limit
+      const limit = window.innerHeight * (barStatic ? 0.38 : 0.4);
+      barStatic = h > limit;
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    window.addEventListener('resize', measure);
+    return () => {
+      ro.disconnect();
+      window.removeEventListener('resize', measure);
+      root.style.removeProperty('--bar-h');
+    };
+  });
 
   function saveEdit(line: CartLine) {
     if (editIndex === null) return;
@@ -133,10 +187,9 @@
     problem = p;
     problemItem =
       p.itemId ?? (p.lineIndex !== undefined ? cart.lines[p.lineIndex]?.item_id : null) ?? null;
-    if (p.field === 'name') nameError = true;
     if (p.refreshMenu) await menuStore.load();
     await tick();
-    if (p.field === 'name') nameInput?.focus();
+    if (p.field === 'name') await showNameError();
     else if (p.field === 'note') noteInput?.focus();
     else problemBox?.focus();
   }
@@ -152,9 +205,7 @@
     if (submitting || blocked()) return; // a double tap never sends twice
     const name = cleanText(cart.pickupName);
     if (!nameOk()) {
-      nameError = true;
-      await tick();
-      nameInput?.focus();
+      await showNameError();
       return;
     }
     if (!canPay || !name) return;
@@ -267,7 +318,7 @@
 
 <svelte:head><title>{t('cart.title')}</title></svelte:head>
 
-<main class="cust" class:has-pay={cart.lines.length > 0}>
+<main class="cust" class:has-pay={cart.lines.length > 0} class:bar-static={barStatic}>
   <TopBar
     backHref={resolve('/(customer)')}
     backLabel={t('menu.backToMenu')}
@@ -368,30 +419,8 @@
       </div>
     {/if}
 
-    <section class="block lines-block" aria-labelledby="items-h">
-      <h2 class="sr-only" id="items-h">{t('cart.yourItems')}</h2>
-      <ul>
-        {#each cart.lines as line, i (i + '|' + line.item_id)}
-          {@const item = menuStore.byId.get(line.item_id)}
-          <CartLineRow
-            {line}
-            name={item?.name ?? line.item_id}
-            unitSen={catalog ? unitPrice(catalog, line) : null}
-            issue={issueAt.get(i) ?? null}
-            flagged={problemItem === line.item_id}
-            canEdit={!!item}
-            onchange={(d) => change(i, d)}
-            onedit={() => (editIndex = i)}
-            onremove={() => remove(i)}
-          />
-        {/each}
-      </ul>
-      <a class="tlink more" href={resolve('/(customer)')}
-        ><Icon name="plus" size={14} stroke={2} />{t('cart.addMore')}</a
-      >
-    </section>
-
-    <section class="block" aria-labelledby="pickup-h">
+    <!-- the name comes first: it is the one thing Pay needs from the customer -->
+    <section class="block pickup" aria-labelledby="pickup-h" bind:this={nameBlock}>
       <h2 class="sr-only" id="pickup-h">{t('cart.pickup')}</h2>
       <label class="fld">
         <span class="fld__l">
@@ -433,8 +462,33 @@
       {:else}
         <p class="hint" id="name-hint">{t('cart.nameHint')}</p>
       {/if}
+    </section>
 
-      <label class="fld fld--note">
+    <section class="block lines-block" aria-labelledby="items-h">
+      <h2 class="sr-only" id="items-h">{t('cart.yourItems')}</h2>
+      <ul>
+        {#each cart.lines as line, i (i + '|' + line.item_id)}
+          {@const item = menuStore.byId.get(line.item_id)}
+          <CartLineRow
+            {line}
+            name={item?.name ?? line.item_id}
+            unitSen={catalog ? unitPrice(catalog, line) : null}
+            issue={issueAt.get(i) ?? null}
+            flagged={problemItem === line.item_id}
+            canEdit={!!item}
+            onchange={(d) => change(i, d)}
+            onedit={() => (editIndex = i)}
+            onremove={() => remove(i)}
+          />
+        {/each}
+      </ul>
+      <a class="tlink more" href={resolve('/(customer)')}
+        ><Icon name="plus" size={14} stroke={2} />{t('cart.addMore')}</a
+      >
+    </section>
+
+    <div class="block">
+      <label class="fld">
         <span class="fld__l">
           <span class="eyebrow">{t('cart.baristaNote')}</span>
           <span class="req" aria-hidden="true">{charLength(cart.note)}/{LIMITS.maxNote}</span>
@@ -449,14 +503,19 @@
           data-testid="order-note"
         ></textarea>
       </label>
-    </section>
+    </div>
 
     <p class="block hint">{t('cart.priceNote')}</p>
   {/if}
 </main>
 
 {#if cart.lines.length > 0}
-  <div class="bottombar paybar" data-testid="bottom-bar">
+  <div
+    class="bottombar paybar"
+    class:is-static={barStatic}
+    bind:this={payBar}
+    data-testid="bottom-bar"
+  >
     <DockedToast />
     <div class="totals">
       <span>{t('cart.total')}</span>
@@ -476,6 +535,9 @@
     >
       {#if submitting}
         <span class="busy-spin" aria-hidden="true"></span>{t('app.working')}
+      {:else if paused}
+        <Icon name="clock" size={16} stroke={2} />
+        {t('cart.payPaused')}
       {:else}
         <Icon name="lock" size={16} stroke={2} />
         {t('cart.pay', { price: formatSen(total), method: t(`cart.payWith.${cart.method}`) })}
@@ -496,12 +558,28 @@
 {/if}
 
 <style>
+  /* --bar-h: the pay bar's measured height (script). The page ends above it and focused
+     or scrolled-to fields stop clear of it; the fallbacks cover the first frame. */
   .cust.has-pay {
-    padding-bottom: calc(230px + var(--safe-b));
+    padding-bottom: calc(var(--bar-h, 260px) + 16px);
   }
-  /* focused fields stay clear of the taller pay bar (payment switch + Pay) */
   :global(html:has(.cust.has-pay)) {
-    scroll-padding-bottom: calc(220px + var(--safe-b));
+    scroll-padding-bottom: calc(var(--bar-h, 260px) + 16px);
+  }
+  /* too tall to pin (large text / zoom): the bar follows the page instead */
+  .cust.has-pay.bar-static {
+    min-height: 0;
+    padding-bottom: 0;
+  }
+  :global(html:has(.cust.has-pay.bar-static)) {
+    scroll-padding-bottom: 16px;
+  }
+  .paybar.is-static {
+    position: static;
+    transform: none;
+    margin: 0 auto;
+    padding-top: 28px;
+    background: none;
   }
   .title {
     margin: 18px var(--gutter) 0;
@@ -523,9 +601,6 @@
   }
   .fld {
     display: block;
-  }
-  .fld--note {
-    margin-top: 22px;
   }
   .fld__l {
     display: flex;

@@ -9,7 +9,7 @@ describe('addedMessage (toast after adding to the order)', () => {
   });
   it('shows the quantity when more than one', () => {
     expect(addedMessage('Latte', 2, { temp: 'hot', size: 'regular', sugar: 50 })).toBe(
-      'Added 2 × Latte · Hot, Sugar 50%'
+      'Added 2 × Latte · Hot, Less sugar'
     );
   });
   it('is just the name for items without options', () => {
