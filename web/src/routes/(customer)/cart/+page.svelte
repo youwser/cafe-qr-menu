@@ -2,7 +2,7 @@
   // Cart + checkout: lines (steppers, edit, remove), pickup name, barista note, payment
   // method, total and Pay. Sends ONLY ids/options/qty/notes + name/note/method; the
   // server prices the order and returns the gateway URL. NO phone/email fields.
-  import { onMount, tick } from 'svelte';
+  import { onMount, tick, untrack } from 'svelte';
   import { goto } from '$app/navigation';
   import { resolve } from '$app/paths';
   import { loadCustomerApi } from '#lib/customer/api.ts';
@@ -161,7 +161,7 @@
       const limit = window.innerHeight * (barStatic ? 0.38 : 0.4);
       barStatic = h > limit;
     };
-    measure();
+    untrack(measure); // barStatic is read in measure(): not a dependency of this effect
     const ro = new ResizeObserver(measure);
     ro.observe(el);
     window.addEventListener('resize', measure);

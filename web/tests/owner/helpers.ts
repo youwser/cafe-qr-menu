@@ -9,6 +9,7 @@
 import { expect, test as base, type BrowserContext, type Page } from '@playwright/test';
 
 export const DEMO_DB_KEY = 'kopi-demo-db-v1';
+export const SHIFT_DISMISSED_KEY = 'kopi-staff-shift-dismissed-v1';
 export const DEMO_URL = `http://localhost:${process.env.T2_DEMO_PORT ?? 4450}`;
 export const PROD_URL = `http://localhost:${process.env.T2_PROD_PORT ?? 4451}`;
 
@@ -56,6 +57,18 @@ export async function signIn(page: Page, opts: { shift?: 'skip' | 'keep'; path?:
   await expect(page).not.toHaveURL(/\/staff\/login/);
   if ((opts.path ?? '/staff') !== '/staff') return;
   const prompt = page.getByRole('dialog', { name: 'Start your shift' });
+  // "Not now" is remembered on this device for the business day (qc2 #12): a second
+  // sign-in in the same browser the same day shows no prompt.
+  const dismissedToday = await page.evaluate(
+    (key) => localStorage.getItem(key) !== null,
+    SHIFT_DISMISSED_KEY
+  );
+  if (dismissedToday) {
+    await expect(page.getByTestId('conn-state')).toHaveAttribute('data-state', 'live');
+    await expect(prompt).toBeHidden();
+    await expect(page.getByTestId('start-shift')).toBeVisible();
+    return;
+  }
   await expect(prompt).toBeVisible();
   if ((opts.shift ?? 'skip') === 'skip') {
     await prompt.getByRole('button', { name: 'Not now' }).click();

@@ -49,7 +49,7 @@
     border-radius: var(--pill);
     font-size: 1rem;
     box-shadow: 0 10px 24px rgba(58, 46, 38, 0.2);
-    animation: toast-in 0.4s var(--spring) both;
+    animation: toast-in 0.2s ease-out both;
   }
   .toast.is-error {
     background: var(--accent);
@@ -73,14 +73,11 @@
     font-size: 1.5rem;
     line-height: 1;
   }
+  /* fade only: the strip below the page already makes room, and a sliding toast would
+     sit between pixels (and between hit targets) while it moves */
   @keyframes toast-in {
     from {
-      transform: translateY(12px);
       opacity: 0;
-    }
-    to {
-      transform: none;
-      opacity: 1;
     }
   }
 </style>

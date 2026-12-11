@@ -106,7 +106,10 @@ test('S2 session expires mid-shift → sign-in page with a message → back to t
   await page.getByLabel('Password').fill('demo');
   await page.getByRole('button', { name: 'Sign in' }).click();
   await expect(page).toHaveURL(/\/staff$/);
-  await page.getByRole('button', { name: 'Not now' }).click();
+  // "Not now" from earlier today is remembered (qc2 #12): no prompt after an expiry
+  await expect(page.getByTestId('conn-state')).toHaveAttribute('data-state', 'live');
+  await expect(page.getByRole('dialog', { name: 'Start your shift' })).toBeHidden();
+  await expect(page.getByTestId('start-shift')).toBeVisible();
   // nothing lost: same orders, A010 still preparing
   expect((await readDb(page)).orders).toEqual(before.orders);
   await page.getByTestId('tab-preparing').click();

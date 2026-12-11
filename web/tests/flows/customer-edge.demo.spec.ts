@@ -103,6 +103,9 @@ test('C14 large text (200 % zoom): no sideways scroll, the whole order can still
   await toCart(page);
   await noSideways(page);
   await fillName(page, 'Big');
+  // At 200 % the pay bar is taller than 40 % of the screen, so it is not pinned (qc2 #2):
+  // Pay is at the end of the page, one scroll away.
+  await page.getByTestId('pay').scrollIntoViewIfNeeded();
   await expect(page.getByTestId('pay')).toBeInViewport();
   await page.getByTestId('pay').click();
   // The demo's mock gateway page fits 200 % too now (Q11): a real tap on its Pay button.
