@@ -110,7 +110,8 @@ describe('privilege matrix', () => {
       'mark_cash_paid',
       'set_item_sold_out',
       'set_online_paused',
-      'undo_advance_order'
+      'undo_advance_order',
+      'undo_mark_cash_paid'
     ];
     const SERVICE_RPCS = [
       'apply_payment_event',
@@ -150,7 +151,7 @@ describe('privilege matrix', () => {
       expect(r.fn.startsWith('public.'), r.fn).toBe(true);
       // owner RPCs call require_owner(); service/status RPCs are gated by grants above
       if (
-        /advance_order|cancel_order|create_cash_order|get_today_stats|mark_cash_paid|set_item_sold_out|set_online_paused|undo_advance_order/.test(
+        /advance_order|cancel_order|create_cash_order|get_today_stats|mark_cash_paid|set_item_sold_out|set_online_paused|undo_advance_order|undo_mark_cash_paid/.test(
           r.fn
         )
       ) {
@@ -283,6 +284,10 @@ describe('row visibility per role (paid, unpaid, expired, cash orders; inactive 
     const [paid] = await asAdmin<{ id: string }>(
       `select id from public.orders where payment_method = 'tng' and paid_at is not null`
     );
+    const unpaidCash = await rpc<{ order_id: string }>(OWNER, 'create_cash_order', {
+      p_lines: [LATTE_LINE],
+      p_cash_received: false
+    });
     const calls: [string, Record<string, unknown>][] = [
       ['set_item_sold_out', { p_item_id: 'croissant', p_sold_out: true }],
       ['set_online_paused', { p_paused: false }],
@@ -290,6 +295,8 @@ describe('row visibility per role (paid, unpaid, expired, cash orders; inactive 
       ['advance_order', { p_order_id: paid!.id, p_from: 'received' }],
       ['undo_advance_order', { p_order_id: paid!.id, p_from: 'preparing' }],
       ['create_cash_order', { p_lines: [LATTE_LINE] }],
+      ['mark_cash_paid', { p_order_id: unpaidCash.order_id }],
+      ['undo_mark_cash_paid', { p_order_id: unpaidCash.order_id }],
       ['cancel_order', { p_order_id: paid!.id }]
     ];
     for (const [fn, args] of calls) {

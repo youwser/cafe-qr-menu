@@ -1,6 +1,6 @@
 /**
- * Staff app RPCs: unpaid walk-up cash orders + mark_cash_paid, the board's undo
- * (undo_advance_order), and outstanding cash in get_today_stats.
+ * Staff app RPCs: unpaid walk-up cash orders + mark_cash_paid (and its undo,
+ * undo_mark_cash_paid), the board's undo (undo_advance_order), and outstanding cash in get_today_stats.
  * Each RPC is exercised as anon, as an authenticated non-owner and as the owner.
  */
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -259,6 +259,83 @@ describe('undo_advance_order', () => {
       message: 'forbidden'
     });
     expect(await row(o.order_id)).toMatchObject({ status: 'preparing' });
+  });
+});
+
+describe('undo_mark_cash_paid', () => {
+  it('puts a just-marked cash order back to not paid, once', async () => {
+    const o = await cash({ p_cash_received: false });
+    await rpc(OWNER, 'mark_cash_paid', { p_order_id: o.order_id });
+    expect(await row(o.order_id)).toMatchObject({ cash_pending: false });
+    await rpc(OWNER, 'undo_mark_cash_paid', { p_order_id: o.order_id });
+    expect(await row(o.order_id)).toEqual({ status: 'received', cash_pending: true, paid: true });
+    expect(await codeOf(rpc(OWNER, 'undo_mark_cash_paid', { p_order_id: o.order_id }))).toBe(
+      'stale_status'
+    );
+    // and it can be marked paid again afterwards
+    await rpc(OWNER, 'mark_cash_paid', { p_order_id: o.order_id });
+    expect(await row(o.order_id)).toMatchObject({ cash_pending: false });
+    const s = await rpc<Record<string, number>>(OWNER, 'get_today_stats', {});
+    expect(s).toMatchObject({ cash_pending_count: 0, cash_pending_sen: 0 });
+  });
+
+  it('only within 60 s of mark_cash_paid (same window as undo_advance_order)', async () => {
+    const o = await cash({ p_cash_received: false });
+    await rpc(OWNER, 'mark_cash_paid', { p_order_id: o.order_id });
+    await asAdmin(
+      `update public.orders set cash_paid_at = now() - interval '61 seconds' where id = $1`,
+      [o.order_id]
+    );
+    expect(await codeOf(rpc(OWNER, 'undo_mark_cash_paid', { p_order_id: o.order_id }))).toBe(
+      'stale_status'
+    );
+    expect(await row(o.order_id)).toMatchObject({ cash_pending: false });
+  });
+
+  it('refuses cash paid at creation, online orders, cancelled orders and unknown ids', async () => {
+    const online = await paidOnlineOrder();
+    const paidCash = await cash();
+    const cancelled = await cash({ p_cash_received: false });
+    await rpc(OWNER, 'mark_cash_paid', { p_order_id: cancelled.order_id });
+    await rpc(OWNER, 'cancel_order', { p_order_id: cancelled.order_id });
+    for (const id of [
+      online.order_id,
+      paidCash.order_id,
+      cancelled.order_id,
+      '00000000-0000-4000-8000-00000000ffff'
+    ]) {
+      expect(await codeOf(rpc(OWNER, 'undo_mark_cash_paid', { p_order_id: id })), id).toBe(
+        'stale_status'
+      );
+    }
+    expect(await row(paidCash.order_id)).toMatchObject({ cash_pending: false });
+    expect(await row(cancelled.order_id)).toMatchObject({
+      status: 'cancelled',
+      cash_pending: false
+    });
+  });
+
+  it('is owner-only (anon: no privilege; non-owner: forbidden) and changes nothing', async () => {
+    const o = await cash({ p_cash_received: false });
+    await rpc(OWNER, 'mark_cash_paid', { p_order_id: o.order_id });
+    const args = { p_order_id: o.order_id };
+    expect((await errorOf(rpc(ANON, 'undo_mark_cash_paid', args)))?.code).toBe('42501');
+    expect(await errorOf(rpc(STRANGER, 'undo_mark_cash_paid', args))).toMatchObject({
+      code: '42501',
+      message: 'forbidden'
+    });
+    expect(await row(o.order_id)).toMatchObject({ cash_pending: false });
+  });
+
+  it('cash_paid_at can never be set on an online order or an unpaid cash order', async () => {
+    const online = await paidOnlineOrder();
+    const unpaid = await cash({ p_cash_received: false });
+    for (const id of [online.order_id, unpaid.order_id]) {
+      const err = await errorOf(
+        asAdmin(`update public.orders set cash_paid_at = now() where id = $1`, [id])
+      );
+      expect(err?.message, id).toMatch(/orders_cash_paid_at_only_cash/);
+    }
   });
 });
 

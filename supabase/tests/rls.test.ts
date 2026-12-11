@@ -88,7 +88,8 @@ describe('structural guarantees', () => {
       'mark_cash_paid',
       'set_item_sold_out',
       'set_online_paused',
-      'undo_advance_order'
+      'undo_advance_order',
+      'undo_mark_cash_paid'
     ]);
   });
 
@@ -313,7 +314,8 @@ describe('authenticated non-owner', () => {
       ['set_online_paused', { p_paused: true }],
       ['get_today_stats', {}],
       ['mark_cash_paid', { p_order_id: order.order_id }],
-      ['undo_advance_order', { p_order_id: order.order_id, p_from: 'preparing' }]
+      ['undo_advance_order', { p_order_id: order.order_id, p_from: 'preparing' }],
+      ['undo_mark_cash_paid', { p_order_id: order.order_id }]
     ];
     for (const [fn, args] of calls) {
       const err = await errorOf(rpc(STRANGER, fn, args));
