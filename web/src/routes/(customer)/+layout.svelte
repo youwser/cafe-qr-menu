@@ -89,7 +89,7 @@
   .toast__act {
     flex: none;
     min-width: 72px;
-    min-height: 44px;
+    min-height: 48px;
     padding: 0 16px;
     border-radius: var(--pill);
     background: var(--surface);

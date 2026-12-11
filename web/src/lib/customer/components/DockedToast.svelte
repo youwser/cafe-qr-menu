@@ -54,12 +54,12 @@
   .dtoast__t.has-action {
     gap: 12px;
     padding: 4px 4px 4px 18px;
-    min-height: 52px;
+    min-height: 56px;
   }
   .dtoast__act {
     flex: none;
     min-width: 72px;
-    min-height: 44px;
+    min-height: 48px;
     padding: 0 16px;
     border-radius: var(--pill);
     background: var(--surface);

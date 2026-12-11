@@ -186,18 +186,20 @@ test('QC2-7 busy board: To make capped at 2 rows with "+N more"; 3 columns in la
   await more.click();
   expect(await rows()).toBeLessThanOrEqual(2);
 
-  const vw = page.viewportSize()!.width;
-  test.skip(vw < 1024, 'landscape only: portrait keeps 2 columns');
+  // 3 columns in landscape (1024), 2 in portrait; landscape shows >= 3 primary buttons
+  const landscape = page.viewportSize()!.width >= 1024;
   const cols = await page
     .getByTestId('order-card')
     .evaluateAll((els) => new Set(els.map((e) => (e as HTMLElement).offsetLeft)).size);
-  expect(cols).toBe(3);
-  const fullyVisible = await page
-    .getByTestId('advance')
-    .evaluateAll(
-      (els) => els.filter((e) => e.getBoundingClientRect().bottom <= window.innerHeight).length
-    );
-  expect(fullyVisible).toBeGreaterThanOrEqual(3);
+  expect(cols).toBe(landscape ? 3 : 2);
+  if (landscape) {
+    const fullyVisible = await page
+      .getByTestId('advance')
+      .evaluateAll(
+        (els) => els.filter((e) => e.getBoundingClientRect().bottom <= window.innerHeight).length
+      );
+    expect(fullyVisible).toBeGreaterThanOrEqual(3);
+  }
 });
 
 test('QC2-9 Menu: pausing asks first; sold out / back in stock can be undone', async ({ page }) => {
