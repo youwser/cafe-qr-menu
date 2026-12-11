@@ -290,7 +290,7 @@
     gap: 8px;
     min-height: 48px;
     padding: 0 8px;
-    font-size: 15px;
+    font-size: 0.9375rem;
     font-weight: 600;
     white-space: nowrap;
     color: var(--ink);
@@ -325,7 +325,7 @@
   .gross {
     margin-top: 8px;
     font-family: var(--font-head);
-    font-size: 64px;
+    font-size: 4rem;
     font-weight: 500;
     line-height: 1.1;
     letter-spacing: 0.01em;
@@ -337,16 +337,16 @@
     gap: 20px;
   }
   .kpi__l {
-    font-size: 13px;
+    font-size: 0.8125rem;
     color: var(--ink2);
   }
   .kpi__v {
     margin-top: 4px;
-    font-size: 24px;
+    font-size: 1.5rem;
     font-weight: 500;
   }
   .kpi__s {
-    font-size: 13px;
+    font-size: 0.8125rem;
     color: var(--ink2);
   }
   .is-owed .kpi__l,
@@ -392,7 +392,7 @@
     flex-wrap: wrap;
     justify-content: space-between;
     gap: 8px 24px;
-    font-size: 14px;
+    font-size: 0.875rem;
   }
   .legend__i {
     display: flex;
@@ -416,7 +416,7 @@
   }
   .minor {
     margin-top: 12px;
-    font-size: 13px;
+    font-size: 0.8125rem;
     line-height: 1.6;
     color: var(--ink2);
   }
@@ -430,7 +430,7 @@
     display: flex;
     justify-content: space-between;
     gap: 12px;
-    font-size: 15px;
+    font-size: 0.9375rem;
   }
   .best__row span {
     overflow: hidden;
@@ -466,7 +466,7 @@
     flex-wrap: wrap;
   }
   .hours__h span {
-    font-size: 13px;
+    font-size: 0.8125rem;
   }
   .vbars,
   .vlabels {
@@ -494,7 +494,7 @@
     text-align: center;
   }
   .vlabels span {
-    font-size: 13px;
+    font-size: 0.8125rem;
     color: var(--ink2);
     white-space: nowrap;
   }
@@ -529,13 +529,13 @@
   }
   @media (max-width: 640px) {
     .gross {
-      font-size: 44px;
+      font-size: 2.75rem;
     }
     .kpis {
       grid-template-columns: 1fr 1fr;
     }
     .vlabels span {
-      font-size: 13px;
+      font-size: 0.8125rem;
       overflow: hidden;
     }
   }

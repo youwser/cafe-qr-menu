@@ -107,7 +107,7 @@
   }
   .shift__lead {
     margin-top: 10px;
-    font-size: 16px;
+    font-size: 1rem;
     line-height: 1.6;
     color: var(--ink2);
   }
@@ -120,7 +120,7 @@
     align-items: flex-start;
     padding: 16px 0;
     border-top: 1px solid var(--line-soft);
-    font-size: 15px;
+    font-size: 0.9375rem;
     line-height: 1.5;
   }
   .shift__list li:last-child {
@@ -148,7 +148,7 @@
     margin-top: 6px;
     min-height: 48px;
     border-radius: var(--pill);
-    font-size: 15px;
+    font-size: 0.9375rem;
     font-weight: 600;
     color: var(--label);
   }

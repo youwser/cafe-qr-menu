@@ -576,7 +576,7 @@
   }
   .no {
     margin-top: 6px;
-    font-size: 72px;
+    font-size: 4.5rem;
     line-height: 1;
     letter-spacing: 0.06em;
   }
@@ -589,31 +589,31 @@
     max-width: 320px;
     margin: 20px auto 0;
     font-family: var(--font-head);
-    font-size: 22px;
+    font-size: 1.375rem;
     font-weight: 700;
     line-height: 1.3;
     text-wrap: balance;
   }
   .now--sm {
     margin-top: 14px;
-    font-size: 19px;
+    font-size: 1.1875rem;
   }
   .sub {
     max-width: 280px;
     margin: 6px auto 0;
-    font-size: 14px;
+    font-size: 0.875rem;
     line-height: 1.55;
     color: var(--ink2);
   }
   .sub--wide {
     max-width: 300px;
     margin-top: 12px;
-    font-size: 15px;
+    font-size: 0.9375rem;
     line-height: 1.6;
   }
   .title {
     margin-top: 44px;
-    font-size: 28px;
+    font-size: 1.75rem;
     line-height: 1.3;
   }
   .cancel__l {
@@ -690,12 +690,12 @@
     display: flex;
     justify-content: space-between;
     gap: 12px;
-    font-size: 15px;
+    font-size: 0.9375rem;
     font-weight: 600;
   }
   .card p {
     margin-top: 4px;
-    font-size: 14px;
+    font-size: 0.875rem;
     line-height: 1.5;
     color: var(--ink2);
   }
@@ -710,20 +710,20 @@
     display: flex;
     justify-content: space-between;
     gap: 12px;
-    font-size: 14px;
+    font-size: 0.875rem;
   }
   .items__row b {
     font-weight: 600;
   }
   .items p {
     margin-top: 4px;
-    font-size: 13px;
+    font-size: 0.8125rem;
     color: var(--ink2);
   }
   .fine {
     max-width: 300px;
     margin: 24px auto 0;
-    font-size: 13px;
+    font-size: 0.8125rem;
     line-height: 1.55;
     color: var(--ink2);
     text-align: center;
@@ -788,16 +788,16 @@
   }
   .no--big {
     margin-top: 8px;
-    font-size: 88px;
+    font-size: 5.5rem;
   }
   .is-ready .now {
     margin-top: 22px;
-    font-size: 24px;
+    font-size: 1.5rem;
   }
   .is-ready .sub {
     max-width: 270px;
     margin-top: 8px;
-    font-size: 15px;
+    font-size: 0.9375rem;
     color: var(--moss-2);
   }
   .up2 {
@@ -821,7 +821,7 @@
     padding: 0 4px;
     border-top: 1px solid var(--line);
     border-bottom: 1px solid var(--line);
-    font-size: 14px;
+    font-size: 0.875rem;
     text-align: left;
   }
   .is-ready .sumrow {
@@ -845,12 +845,12 @@
     justify-content: space-between;
     gap: 12px;
     padding: 10px 4px;
-    font-size: 14px;
+    font-size: 0.875rem;
     border-bottom: 1px solid var(--line);
   }
   .lines small {
     display: block;
-    font-size: 13px;
+    font-size: 0.8125rem;
     color: var(--ink2);
   }
   .is-ready .pbtn--text {

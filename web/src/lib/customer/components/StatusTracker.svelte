@@ -85,7 +85,7 @@
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
     margin: 12px var(--gutter) 0;
-    font-size: 13px;
+    font-size: 0.8125rem;
     color: var(--ink2);
   }
   li:first-child {

@@ -357,7 +357,7 @@
     border-radius: var(--pill);
     background: var(--caramel);
     color: var(--ink);
-    font-size: 14px;
+    font-size: 0.875rem;
     font-weight: 500;
   }
   .search {
@@ -383,7 +383,7 @@
     min-height: 50px;
     border: 0;
     background: transparent;
-    font-size: 16px;
+    font-size: 1rem;
     color: var(--ink);
     outline: none;
   }
@@ -440,13 +440,13 @@
     font-weight: 600;
   }
   .tile__name {
-    font-size: 16px;
+    font-size: 1rem;
     font-weight: 500;
     line-height: 1.3;
     padding-right: 22px; /* room for the quantity badge */
   }
   .tile__price {
-    font-size: 14px;
+    font-size: 0.875rem;
     color: var(--ink2);
   }
   .tile.is-out {
@@ -462,7 +462,7 @@
     border-radius: var(--pill);
     background: var(--line);
     color: var(--ink3);
-    font-size: 13px;
+    font-size: 0.8125rem;
     font-weight: 600;
     letter-spacing: 0.08em;
     text-transform: uppercase;
@@ -477,7 +477,7 @@
     border-radius: var(--pill);
     background: var(--ink);
     color: var(--surface);
-    font-size: 13px;
+    font-size: 0.8125rem;
     font-weight: 600;
     display: grid;
     place-items: center;
@@ -511,11 +511,11 @@
   }
   .ticket__head h3 {
     font-family: var(--font-head);
-    font-size: 24px;
+    font-size: 1.5rem;
     font-weight: 500;
   }
   .ticket__head span {
-    font-size: 13px;
+    font-size: 0.8125rem;
   }
   .tlines {
     margin-top: 14px;
@@ -529,7 +529,7 @@
   }
   .tline__q {
     min-width: 26px;
-    font-size: 15px;
+    font-size: 0.9375rem;
     font-weight: 600;
   }
   .tline__t {
@@ -539,13 +539,13 @@
   }
   .tline__t b {
     display: block;
-    font-size: 15px;
+    font-size: 0.9375rem;
     font-weight: 500;
   }
   .tline__t small {
     display: block;
     margin-top: 2px;
-    font-size: 13px;
+    font-size: 0.8125rem;
     color: var(--ink2);
   }
   .tline__t small.s-err {
@@ -574,7 +574,7 @@
   .tempty {
     padding: 16px 0;
     color: var(--ink2);
-    font-size: 15px;
+    font-size: 0.9375rem;
     border-bottom: 1px solid var(--line-soft);
   }
   .tfield {
@@ -595,7 +595,7 @@
     padding: 14px 16px;
     border-radius: 18px;
     background: var(--bg);
-    font-size: 15px;
+    font-size: 0.9375rem;
     line-height: 1.45;
     cursor: pointer;
   }
@@ -612,7 +612,7 @@
   }
   .check b + span {
     display: block;
-    font-size: 13px;
+    font-size: 0.8125rem;
     color: var(--ink2);
   }
   .tfoot {
@@ -626,17 +626,17 @@
     padding-bottom: 14px;
   }
   .ttotal span {
-    font-size: 15px;
+    font-size: 0.9375rem;
     color: var(--ink2);
   }
   .ttotal b {
     font-family: var(--font-head);
-    font-size: 28px;
+    font-size: 1.75rem;
     font-weight: 500;
   }
   .tmsg {
     margin-bottom: 12px;
-    font-size: 14px;
+    font-size: 0.875rem;
   }
   @keyframes pop {
     0% {

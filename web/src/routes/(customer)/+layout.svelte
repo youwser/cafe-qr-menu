@@ -77,7 +77,7 @@
     background: var(--ink);
     color: var(--surface);
     box-shadow: var(--shadow-btn);
-    font-size: 15px;
+    font-size: 0.9375rem;
     pointer-events: none;
     animation: toast-in 0.18s ease-out;
   }

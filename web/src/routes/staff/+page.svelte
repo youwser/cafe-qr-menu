@@ -257,7 +257,7 @@
     border: 1px solid var(--control);
     border-radius: var(--pill);
     background: transparent;
-    font-size: 14px;
+    font-size: 0.875rem;
     color: var(--ink2);
     white-space: nowrap;
   }
@@ -275,7 +275,7 @@
     margin-top: 28px;
   }
   .stabs .n {
-    font-size: 14px;
+    font-size: 0.875rem;
     font-weight: 600;
   }
   .stabs [aria-selected='true'] .n {
@@ -287,7 +287,7 @@
     border-radius: var(--pill);
     background: var(--ink);
     color: var(--surface);
-    font-size: 13px;
+    font-size: 0.8125rem;
   }
   .tomake {
     grid-column: 1 / -1;
@@ -297,7 +297,7 @@
   }
   .tomake__h {
     flex: none;
-    font-size: 13px;
+    font-size: 0.8125rem;
     font-weight: 700;
     letter-spacing: 0.14em;
     text-transform: uppercase;
@@ -319,7 +319,7 @@
     padding: 3px 12px;
     border-radius: var(--pill);
     background: var(--oat);
-    font-size: 15px;
+    font-size: 0.9375rem;
     line-height: 1.45;
   }
   .tomake__list b {
@@ -349,7 +349,7 @@
     border: 1px solid var(--control);
     border-radius: var(--pill);
     background: var(--surface);
-    font-size: 15px;
+    font-size: 0.9375rem;
     font-weight: 600;
     line-height: 1.45;
     text-align: center;
@@ -386,7 +386,7 @@
     font-weight: 600;
   }
   .pausedbar__t span {
-    font-size: 14px;
+    font-size: 0.875rem;
     color: var(--ink3);
   }
   .pausedbar__on {
@@ -407,13 +407,13 @@
     padding: 120px 24px;
     text-align: center;
     color: var(--ink2);
-    font-size: 16px;
+    font-size: 1rem;
   }
   .sempty b {
     display: block;
     margin-bottom: 4px;
     font-family: var(--font-head);
-    font-size: 22px;
+    font-size: 1.375rem;
     font-weight: 500;
     color: var(--ink);
   }

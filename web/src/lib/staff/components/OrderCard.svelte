@@ -281,7 +281,7 @@
   }
   .ono {
     font-family: var(--font-head);
-    font-size: 34px;
+    font-size: 2.125rem;
     font-weight: 500;
     letter-spacing: 0.04em;
     line-height: 1;
@@ -300,7 +300,7 @@
     border-radius: var(--pill);
     background: var(--caramel);
     color: var(--ink3);
-    font-size: 13px;
+    font-size: 0.8125rem;
     font-weight: 700;
     letter-spacing: 0.12em;
     text-transform: uppercase;
@@ -311,7 +311,7 @@
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
-    font-size: 13px;
+    font-size: 0.8125rem;
     color: var(--ink2);
     white-space: nowrap;
   }
@@ -371,7 +371,7 @@
     gap: 10px;
     padding: 0 14px;
     border-radius: 10px;
-    font-size: 16px;
+    font-size: 1rem;
     font-weight: 500;
     color: var(--accent);
     text-align: left;
@@ -390,7 +390,7 @@
     gap: 8px 12px;
   }
   .oname {
-    font-size: 17px;
+    font-size: 1.0625rem;
     font-weight: 500;
     line-height: 1.3;
     overflow-wrap: break-word;
@@ -409,7 +409,7 @@
     border-radius: var(--pill);
     background: var(--sage);
     color: var(--moss-2);
-    font-size: 13px;
+    font-size: 0.8125rem;
     font-weight: 600;
     white-space: nowrap;
   }
@@ -421,7 +421,7 @@
     padding: 0 12px 0 10px;
     background: var(--accent);
     color: #fff;
-    font-size: 14px;
+    font-size: 0.875rem;
     font-weight: 700;
     letter-spacing: 0.04em;
     text-transform: uppercase;
@@ -435,7 +435,7 @@
     gap: 12px;
   }
   .olines li {
-    font-size: 16px;
+    font-size: 1rem;
     line-height: 1.4;
     overflow-wrap: anywhere;
   }
@@ -445,7 +445,7 @@
   .olines small {
     display: block;
     margin-top: 2px;
-    font-size: 13px;
+    font-size: 0.8125rem;
     color: var(--ink2);
   }
   .onote {
@@ -453,7 +453,7 @@
     padding: 10px 14px;
     border-radius: var(--radius-sm);
     background: var(--bg);
-    font-size: 14px;
+    font-size: 0.875rem;
     line-height: 1.45;
     overflow-wrap: anywhere;
   }
@@ -461,7 +461,7 @@
     margin-top: 16px;
     display: flex;
     justify-content: space-between;
-    font-size: 15px;
+    font-size: 0.9375rem;
   }
   .ofoot span {
     color: var(--ink2);
@@ -500,7 +500,7 @@
     flex-direction: column;
     gap: 8px;
     color: var(--ink2);
-    font-size: 15px;
+    font-size: 0.9375rem;
   }
   .odone__st {
     display: flex;

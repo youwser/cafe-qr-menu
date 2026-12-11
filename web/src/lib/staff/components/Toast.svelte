@@ -47,7 +47,7 @@
     background: var(--ink);
     color: var(--surface);
     border-radius: var(--pill);
-    font-size: 16px;
+    font-size: 1rem;
     box-shadow: 0 10px 24px rgba(58, 46, 38, 0.2);
     animation: toast-in 0.4s var(--spring) both;
   }
@@ -70,7 +70,7 @@
     min-height: 48px;
     border-radius: 50%;
     color: var(--surface);
-    font-size: 24px;
+    font-size: 1.5rem;
     line-height: 1;
   }
   @keyframes toast-in {

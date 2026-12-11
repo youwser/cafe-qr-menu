@@ -147,7 +147,7 @@
     left: 44px;
     font-family: var(--font-head);
     font-weight: 700;
-    font-size: 15px;
+    font-size: 0.9375rem;
     letter-spacing: 0.18em;
     text-transform: uppercase;
   }
@@ -177,7 +177,7 @@
   }
   .login__tag {
     margin-top: 24px;
-    font-size: 15px;
+    font-size: 0.9375rem;
     color: var(--ink3);
     text-align: center;
   }
@@ -201,19 +201,19 @@
   .login__h {
     margin-top: 10px;
     font-family: var(--font-head);
-    font-size: 40px;
+    font-size: 2.5rem;
     font-weight: 500;
     line-height: 1.2;
   }
   .login__sub {
     margin-top: 10px;
-    font-size: 16px;
+    font-size: 1rem;
     line-height: 1.6;
     color: var(--ink2);
   }
   .login__note {
     margin-top: 10px;
-    font-size: 14px;
+    font-size: 0.875rem;
     color: var(--ink2);
   }
   .login__msg {
@@ -222,7 +222,7 @@
   .login__lbl {
     display: block;
     margin-top: 24px;
-    font-size: 14px;
+    font-size: 0.875rem;
     font-weight: 600;
   }
   .login__lbl:first-of-type {
@@ -232,7 +232,7 @@
     margin-top: 10px;
     min-height: 56px;
     padding: 0 18px;
-    font-size: 17px;
+    font-size: 1.0625rem;
   }
   .login__pw {
     position: relative;
@@ -252,7 +252,7 @@
   }
   .login__foot {
     margin-top: 22px;
-    font-size: 14px;
+    font-size: 0.875rem;
     color: var(--ink2);
     text-align: center;
   }

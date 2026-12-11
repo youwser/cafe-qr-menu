@@ -319,7 +319,7 @@
     padding: 0 6px;
     border: 1px solid var(--control);
     border-radius: var(--pill);
-    font-size: 13px;
+    font-size: 0.8125rem;
     letter-spacing: 0.08em;
     text-transform: uppercase;
   }
@@ -370,28 +370,28 @@
   }
   .amount {
     margin-top: 6px;
-    font-size: 44px;
+    font-size: 2.75rem;
     line-height: 1.1;
   }
   .h {
     margin-top: 44px;
-    font-size: 28px;
+    font-size: 1.75rem;
     line-height: 1.3;
   }
   .h--sm {
     margin-top: 24px;
-    font-size: 21px;
+    font-size: 1.3125rem;
   }
   .sub {
     max-width: 290px;
     margin: 10px auto 0;
-    font-size: 15px;
+    font-size: 0.9375rem;
     line-height: 1.6;
     color: var(--ink2);
   }
   .strong {
     margin-top: 14px;
-    font-size: 17px;
+    font-size: 1.0625rem;
     font-weight: 600;
   }
   [role='alert'] + .sub {
@@ -403,7 +403,7 @@
     align-items: center;
     gap: 4px;
     margin-top: 28px;
-    font-size: 14px;
+    font-size: 0.875rem;
     color: var(--ink2);
   }
   .again .tlink {
@@ -444,7 +444,7 @@
     padding: 0 4px;
     border-top: 1px solid var(--line);
     border-bottom: 1px solid var(--line);
-    font-size: 14px;
+    font-size: 0.875rem;
     text-align: left;
   }
   .sumrow b {
@@ -471,18 +471,18 @@
     box-shadow: 0 -12px 24px rgba(244, 238, 227, 0.9);
   }
   .fine {
-    font-size: 13px;
+    font-size: 0.8125rem;
     color: var(--ink2);
     text-align: center;
   }
   .bank__h {
     margin: 18px var(--gutter) 0;
-    font-size: 32px;
+    font-size: 2rem;
     line-height: 1.25;
   }
   .bank__p {
     margin: 8px var(--gutter) 0;
-    font-size: 15px;
+    font-size: 0.9375rem;
     line-height: 1.55;
     color: var(--ink2);
   }
@@ -495,7 +495,7 @@
     display: flex;
     align-items: center;
     min-height: 54px;
-    font-size: 16px;
+    font-size: 1rem;
     border-bottom: 1px solid var(--line);
     cursor: pointer;
   }

@@ -102,14 +102,14 @@
     display: inline-flex;
     align-items: center;
     gap: 8px;
-    font-size: 14px;
+    font-size: 0.875rem;
     color: var(--ink2);
   }
   .conn--live {
     color: var(--moss-2);
   }
   .clock {
-    font-size: 15px;
+    font-size: 0.9375rem;
     color: var(--ink2);
     white-space: nowrap;
   }
@@ -130,7 +130,7 @@
     min-width: 200px;
   }
   .sbanner__aside {
-    font-size: 13px;
+    font-size: 0.8125rem;
     font-weight: 400;
     color: var(--ink3);
   }

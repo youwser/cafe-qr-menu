@@ -165,7 +165,7 @@
     width: 88px;
     font-family: var(--font-head);
     font-weight: 700;
-    font-size: 15px;
+    font-size: 0.9375rem;
     line-height: 1.4;
     letter-spacing: 0.18em;
     padding-left: 0.18em;
@@ -193,7 +193,7 @@
     gap: 6px;
     border-radius: var(--radius);
     color: var(--ink2);
-    font-size: 13px;
+    font-size: 0.8125rem;
     text-decoration: none;
     transition: background 0.18s ease;
   }

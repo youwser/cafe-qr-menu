@@ -315,17 +315,17 @@
     gap: 12px;
   }
   .title {
-    font-size: 28px;
+    font-size: 1.75rem;
     line-height: 1.25;
   }
   .base {
     flex: none;
-    font-size: 16px;
+    font-size: 1rem;
     color: var(--ink2);
   }
   .desc {
     margin-top: 10px;
-    font-size: 15px;
+    font-size: 0.9375rem;
     line-height: 1.6;
     color: var(--ink2);
   }
@@ -376,7 +376,7 @@
     min-height: 44px;
     padding: 2px 6px;
     border-radius: var(--pill);
-    font-size: 14px;
+    font-size: 0.875rem;
     line-height: 1.25;
     text-align: center;
     color: var(--ink2);
@@ -385,7 +385,7 @@
       box-shadow 0.15s;
   }
   .seg__opt small {
-    font-size: 13px;
+    font-size: 0.8125rem;
   }
   .seg__opt input:checked + span {
     background: var(--surface);
@@ -429,7 +429,7 @@
     border: 1px solid var(--control);
     border-radius: var(--pill);
     background: var(--surface);
-    font-size: 14px;
+    font-size: 0.875rem;
     line-height: 1.25;
     transition:
       background-color 0.15s,
@@ -447,7 +447,7 @@
   }
   .chip small {
     display: block;
-    font-size: 13px;
+    font-size: 0.8125rem;
     color: var(--ink2);
   }
   .chip input:checked + span {
@@ -473,7 +473,7 @@
     align-items: baseline;
   }
   .count {
-    font-size: 13px;
+    font-size: 0.8125rem;
     color: var(--ink2);
   }
   .note input {
@@ -485,7 +485,7 @@
     border: 1px solid var(--control-2);
     border-radius: 16px;
     background: var(--surface);
-    font-size: 16px;
+    font-size: 1rem;
   }
   .note input::placeholder {
     color: var(--ink2);
@@ -530,7 +530,7 @@
   }
   .addbar__total {
     font-weight: 600;
-    font-size: 17px;
+    font-size: 1.0625rem;
     white-space: nowrap;
   }
   .paused {
@@ -543,7 +543,7 @@
     padding: 8px 16px;
     border-radius: var(--pill);
     background: var(--caramel);
-    font-size: 15px;
+    font-size: 0.9375rem;
     font-weight: 500;
     text-align: center;
   }

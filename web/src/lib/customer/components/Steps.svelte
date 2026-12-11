@@ -33,7 +33,7 @@
     align-items: center;
     gap: 6px 8px;
     margin: 14px var(--gutter) 0;
-    font-size: 13px;
+    font-size: 0.8125rem;
     line-height: 1.3;
     color: var(--ink2);
   }
@@ -58,7 +58,7 @@
     place-items: center;
     border: 1px solid var(--control);
     border-radius: 50%;
-    font-size: 13px;
+    font-size: 0.8125rem;
     font-weight: 600;
     line-height: 1;
   }

@@ -61,7 +61,7 @@
     align-items: flex-start;
     padding: 18px 20px;
     border-radius: 24px;
-    font-size: 14px;
+    font-size: 0.875rem;
     line-height: 1.5;
   }
   .banner:focus {
@@ -91,7 +91,7 @@
   }
   b {
     display: block;
-    font-size: 15px;
+    font-size: 0.9375rem;
     font-weight: 600;
   }
   .banner__body {

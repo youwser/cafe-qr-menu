@@ -90,7 +90,7 @@
     height: 100%;
     border: 0;
     background: transparent;
-    font-size: 16px; /* no iOS zoom on focus */
+    font-size: 1rem; /* no iOS zoom on focus */
     -webkit-appearance: none;
     appearance: none;
   }

@@ -123,7 +123,7 @@
 
 <style>
   .counts {
-    font-size: 14px;
+    font-size: 0.875rem;
     color: var(--ink2);
   }
   .loading {
@@ -167,13 +167,13 @@
   }
   .pause__t h2 {
     font-family: var(--font-head);
-    font-size: 24px;
+    font-size: 1.5rem;
     font-weight: 500;
     line-height: 1.3;
   }
   .pause__t p {
     margin-top: 4px;
-    font-size: 15px;
+    font-size: 0.9375rem;
     color: var(--ink2);
   }
   .pause__t .pause__state {
@@ -191,12 +191,12 @@
     margin-top: 20px;
     padding-top: 16px;
     border-top: 1px solid var(--caramel-line);
-    font-size: 15px;
+    font-size: 0.9375rem;
     line-height: 1.55;
   }
   .pause__foot {
     margin: 18px 4px 0;
-    font-size: 13px;
+    font-size: 0.8125rem;
     color: var(--ink2);
   }
   .mgrgrid {
@@ -228,12 +228,12 @@
   }
   .mrow__t b {
     display: block;
-    font-size: 16px;
+    font-size: 1rem;
     font-weight: 500;
   }
   .mrow__t span {
     display: block;
-    font-size: 13px;
+    font-size: 0.8125rem;
     color: var(--ink2);
   }
   /* Sold out: muted name but still AA; the switch says "Sold out". No opacity. */

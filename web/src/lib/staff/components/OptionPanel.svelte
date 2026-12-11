@@ -193,11 +193,11 @@
   }
   .optp__head h3 {
     font-family: var(--font-head);
-    font-size: 22px;
+    font-size: 1.375rem;
     font-weight: 500;
   }
   .optp__price {
-    font-size: 15px;
+    font-size: 0.9375rem;
     color: var(--ink2);
   }
   .optp__x {
@@ -258,7 +258,7 @@
     min-width: 48px;
     padding: 0 4px;
     border-radius: var(--pill);
-    font-size: 14px;
+    font-size: 0.875rem;
     color: var(--ink3);
     text-align: center;
     white-space: nowrap;
@@ -268,7 +268,7 @@
   }
   .opt small,
   .chip small {
-    font-size: 13px;
+    font-size: 0.8125rem;
     font-weight: 400;
     color: var(--ink2);
   }
@@ -298,7 +298,7 @@
     line-height: 1.2;
     border: 1px solid var(--control);
     border-radius: var(--pill);
-    font-size: 14px;
+    font-size: 0.875rem;
     white-space: nowrap;
   }
   .chip input:checked + span {

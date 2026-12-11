@@ -155,7 +155,7 @@
     gap: 12px;
   }
   .about__h {
-    font-size: 22px;
+    font-size: 1.375rem;
     line-height: 1.3;
     overflow-wrap: anywhere;
     min-width: 0;
@@ -167,7 +167,7 @@
     padding: 2px 10px;
     border: 1px solid var(--control);
     border-radius: var(--pill);
-    font-size: 13px;
+    font-size: 0.8125rem;
     font-weight: 600;
     letter-spacing: 0.08em;
     text-transform: uppercase;
@@ -180,7 +180,7 @@
   }
   .sec p {
     margin-top: 6px;
-    font-size: 15px;
+    font-size: 0.9375rem;
     line-height: 1.55;
     overflow-wrap: anywhere;
   }

@@ -54,7 +54,7 @@
     min-height: 44px;
     padding: 2px 8px;
     border-radius: var(--pill);
-    font-size: 14px;
+    font-size: 0.875rem;
     line-height: 1.25;
     text-align: center;
     color: var(--ink2);

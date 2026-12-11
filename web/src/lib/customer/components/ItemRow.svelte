@@ -175,7 +175,7 @@
   }
   .price {
     flex: none;
-    font-size: 15px;
+    font-size: 0.9375rem;
     font-weight: 500;
     line-height: 1.4;
     letter-spacing: 0.01em;
@@ -183,7 +183,7 @@
     color: var(--ink);
   }
   .name {
-    font-size: 16px;
+    font-size: 1rem;
     font-weight: 500;
     line-height: 1.4;
   }
@@ -196,7 +196,7 @@
   .sub {
     display: block;
     margin-top: 3px;
-    font-size: 13px;
+    font-size: 0.8125rem;
     line-height: 1.45;
     color: var(--ink2);
   }
@@ -204,7 +204,7 @@
     padding: 2px 10px;
     border-radius: var(--pill);
     background: var(--line);
-    font-size: 13px;
+    font-size: 0.8125rem;
     font-weight: 600;
     letter-spacing: 0.08em;
     line-height: 1.4;
@@ -241,7 +241,7 @@
   .qty__n {
     min-width: 12px;
     text-align: center;
-    font-size: 15px;
+    font-size: 0.9375rem;
     font-weight: 600;
   }
   .qty button:focus-visible {

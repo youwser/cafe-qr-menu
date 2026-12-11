@@ -583,7 +583,7 @@
   }
   .title {
     margin: 18px var(--gutter) 0;
-    font-size: 32px;
+    font-size: 2rem;
     line-height: 1.25;
   }
   .block {
@@ -609,7 +609,7 @@
     gap: 8px;
   }
   .req {
-    font-size: 13px;
+    font-size: 0.8125rem;
     color: var(--ink2);
   }
   .fld input,
@@ -620,7 +620,7 @@
     border: 1px solid var(--control-2);
     border-radius: 16px;
     background: var(--surface);
-    font-size: 17px;
+    font-size: 1.0625rem;
   }
   .fld input {
     height: 54px;
@@ -629,7 +629,7 @@
   .fld textarea {
     min-height: 54px;
     padding: 14px 18px;
-    font-size: 16px;
+    font-size: 1rem;
     resize: vertical;
   }
   .fld input::placeholder,
@@ -647,11 +647,11 @@
   }
   .err {
     margin-top: 6px;
-    font-size: 15px;
+    font-size: 0.9375rem;
   }
   .hint {
     margin-top: 8px;
-    font-size: 14px;
+    font-size: 0.875rem;
     color: var(--ink2);
   }
   .nametip {
@@ -660,7 +660,7 @@
   .rm {
     margin-top: 10px;
     min-height: 44px;
-    font-size: 14px;
+    font-size: 0.875rem;
   }
   .paybar {
     padding-top: 18px;
@@ -674,11 +674,11 @@
     justify-content: space-between;
     align-items: baseline;
     padding-bottom: 10px;
-    font-size: 15px;
+    font-size: 0.9375rem;
     color: var(--ink2);
   }
   .totals__n {
-    font-size: 26px;
+    font-size: 1.625rem;
     color: var(--ink);
   }
   .empty {
@@ -727,12 +727,12 @@
   }
   .empty h2 {
     margin-top: 30px;
-    font-size: 22px;
+    font-size: 1.375rem;
   }
   .empty p {
     max-width: 280px;
     margin-top: 10px;
-    font-size: 15px;
+    font-size: 0.9375rem;
     line-height: 1.6;
     color: var(--ink2);
   }
@@ -759,13 +759,13 @@
   }
   .pick__t b {
     display: block;
-    font-size: 16px;
+    font-size: 1rem;
     font-weight: 500;
   }
   .pick__t span {
     display: block;
     margin-top: 3px;
-    font-size: 13px;
+    font-size: 0.8125rem;
     color: var(--ink2);
   }
 </style>

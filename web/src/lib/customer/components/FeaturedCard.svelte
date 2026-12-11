@@ -74,19 +74,19 @@
   }
   .name {
     margin-top: 8px;
-    font-size: 22px;
+    font-size: 1.375rem;
     line-height: 1.2;
   }
   .price {
     margin-top: 6px;
-    font-size: 14px;
+    font-size: 0.875rem;
     color: var(--ink2);
   }
   .add {
     align-self: flex-start;
     min-height: 44px;
     padding: 0 20px;
-    font-size: 14px;
+    font-size: 0.875rem;
     box-shadow: none;
   }
   .art {

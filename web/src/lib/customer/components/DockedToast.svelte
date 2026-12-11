@@ -46,7 +46,7 @@
     background: var(--ink);
     color: var(--surface);
     box-shadow: var(--shadow-btn);
-    font-size: 15px;
+    font-size: 0.9375rem;
     line-height: 1.35;
     overflow-wrap: anywhere;
     animation: dtoast-in 0.18s ease-out;

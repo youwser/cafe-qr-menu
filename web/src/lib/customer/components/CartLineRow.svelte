@@ -108,12 +108,12 @@
     min-width: 0;
   }
   .line__name {
-    font-size: 16px;
+    font-size: 1rem;
     font-weight: 500;
   }
   .line__opts {
     margin-top: 3px;
-    font-size: 13px;
+    font-size: 0.8125rem;
     color: var(--ink2);
   }
   .line__note {
@@ -125,7 +125,7 @@
     gap: 6px;
     align-items: flex-start;
     margin-top: 6px;
-    font-size: 14px;
+    font-size: 0.875rem;
     font-weight: 600;
     color: var(--accent);
   }
@@ -136,7 +136,7 @@
   }
   .line__tot {
     flex: none;
-    font-size: 15px;
+    font-size: 0.9375rem;
   }
   .line__ctl {
     display: flex;
@@ -147,11 +147,11 @@
     margin-top: 4px;
   }
   .tlink {
-    font-size: 13px;
+    font-size: 0.8125rem;
   }
   .rm {
     min-height: 44px;
     padding: 0 18px;
-    font-size: 14px;
+    font-size: 0.875rem;
   }
 </style>

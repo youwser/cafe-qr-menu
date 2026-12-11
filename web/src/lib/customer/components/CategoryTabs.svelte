@@ -117,7 +117,7 @@
     gap: 6px;
     min-height: 44px;
     padding-top: 4px;
-    font-size: 15px;
+    font-size: 0.9375rem;
     line-height: 1.4;
     white-space: nowrap;
     color: var(--ink2);

@@ -66,12 +66,12 @@
   }
   .confirm__body {
     margin-top: 12px;
-    font-size: 16px;
+    font-size: 1rem;
     line-height: 1.6;
   }
   .confirm__body :global(.confirm__sub) {
     margin-top: 8px;
-    font-size: 14px;
+    font-size: 0.875rem;
     line-height: 1.55;
     color: var(--ink2);
   }
@@ -85,7 +85,7 @@
     min-height: 52px;
     border-radius: var(--pill);
     color: var(--accent);
-    font-size: 16px;
+    font-size: 1rem;
     font-weight: 600;
   }
   .confirm__danger:active:not(:disabled) {

@@ -49,10 +49,10 @@
     padding: 6px 16px;
     background: var(--beige);
     border-bottom: 1px solid var(--line);
-    font-size: 13px;
+    font-size: 0.8125rem;
   }
   .demotag {
-    font-size: 13px;
+    font-size: 0.8125rem;
   }
   .about {
     flex: 1;
@@ -80,6 +80,6 @@
     min-height: 44px;
     border-radius: var(--pill);
     padding: 0 12px;
-    font-size: 14px;
+    font-size: 0.875rem;
   }
 </style>
