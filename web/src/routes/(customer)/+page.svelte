@@ -265,7 +265,7 @@
   <BrandHeader
     name={brand}
     paused={menu && !menuStore.failed ? menuStore.paused : null}
-    offline={menuStore.failed && !online}
+    offline={(menuStore.failed || menuStore.stale) && !online}
     onabout={hasInfo && !menuStore.failed ? () => (aboutOpen = true) : undefined}
   />
 

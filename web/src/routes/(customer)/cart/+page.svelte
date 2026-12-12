@@ -8,6 +8,7 @@
   import { loadCustomerApi } from '#lib/customer/api.ts';
   import { cart } from '#lib/customer/cart.svelte.ts';
   import { describeCheckoutError, type CheckoutProblem } from '#lib/customer/errors.ts';
+  import { ApiError } from '#lib/api/public.ts';
   import { addedMessage } from '#lib/customer/labels.ts';
   import { buzz, live } from '#lib/customer/live.svelte.ts';
   import {
@@ -243,6 +244,20 @@
     submitting = true;
     problem = null;
     problemItem = null;
+    // Never pay from the cached menu (stale-while-revalidate): wait for the fresh one,
+    // then stop if it changed anything (the lines show what is sold out; paused shows).
+    if (menuStore.stale) {
+      await menuStore.load();
+      if (menuStore.stale) {
+        submitting = false;
+        await showProblem(describeCheckoutError(new ApiError(0, 'network')));
+        return;
+      }
+      if (issues.length || menuStore.paused) {
+        submitting = false;
+        return;
+      }
+    }
     const lines = $state.snapshot(cart.lines).map((l) => ({
       item_id: l.item_id,
       qty: l.qty,

@@ -2,9 +2,17 @@
  * The menu as the customer app sees it. Module state, so moving between the menu and
  * the cart does not refetch or flash. Refreshed when the page comes back into view
  * (sold-out / paused may have changed while the phone was in a pocket).
+ *
+ * Stale-while-revalidate: a returning phone shows the last menu it loaded (localStorage,
+ * at most a day old, #lib/customer/menucache.ts) at once, marked `stale`, and the first
+ * load replaces it, sold-out and paused included. Nothing is paid from a stale menu (the
+ * cart waits for the fresh one) and the server re-checks everything anyway. A first
+ * visit has no cached menu: the skeleton shows until the load lands.
  */
 import { buildCatalog, type PricingCatalog } from '#lib/shared.ts';
 import { loadCustomerApi } from './api.ts';
+import { readMenuCache, writeMenuCache } from './menucache.ts';
+import { browserStorage } from './persist.ts';
 import type { Menu, MenuItem } from './types.ts';
 
 const STALE_MS = 15_000;
@@ -13,6 +21,8 @@ export const LIVE_POLL_MS = 30_000;
 
 class MenuStore {
   menu = $state<Menu | null>(null);
+  /** The menu on screen is the cached copy: no load has succeeded yet in this visit. */
+  stale = $state(false);
   /** Load failed and nothing is shown yet. */
   failed = $state(false);
   notConfigured = $state(false);
@@ -28,6 +38,15 @@ class MenuStore {
   byId = $derived(new Map<string, MenuItem>((this.menu?.items ?? []).map((i) => [i.id, i])));
 
   paused = $derived(this.menu?.settings?.online_paused ?? false);
+
+  constructor() {
+    if (typeof window === 'undefined') return;
+    const cached = readMenuCache(browserStorage(), Date.now());
+    if (cached) {
+      this.menu = cached;
+      this.stale = true;
+    }
+  }
 
   /**
    * Fetch the menu. Called while a fetch is in flight (e.g. the page came back into
@@ -55,8 +74,10 @@ class MenuStore {
           categories: m.categories.filter((c) => c.active),
           items: m.items.filter((i) => i.active)
         };
+        this.stale = false;
         this.failed = false;
         this.#loadedAt = Date.now();
+        writeMenuCache(browserStorage(), this.menu, this.#loadedAt);
       } catch {
         // keep showing the last good menu; only an empty screen becomes an error
         if (!this.menu) this.failed = true;
