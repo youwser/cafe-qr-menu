@@ -33,7 +33,7 @@
     !!staff.menu?.items.find((i) => i.id === itemId)?.iced_only;
   const undo = $derived(staff.undoFor(order));
   let el = $state<HTMLElement | null>(null);
-  // Spring in once when a paid online order arrives live (not on load or tab switch).
+  // Drop in once when a paid online order arrives live (not on load or tab switch).
   // Read once at mount (untracked): later updates must not replay the animation.
   const arrive = untrack(() => Date.now() - (staff.arrived[order.id] ?? 0) < 2000);
 
@@ -44,12 +44,18 @@
   async function keepFocus(act: () => Promise<void>) {
     const card = el;
     const hadFocus = !!card && card.contains(document.activeElement);
-    const sibling = (card?.nextElementSibling ??
-      card?.previousElementSibling) as HTMLElement | null;
+    // the board wraps each card in a slot (for its motion): siblings are slots
+    const slot = (card?.closest('.cardslot') as HTMLElement | null) ?? card;
+    const sibling = (slot?.nextElementSibling ??
+      slot?.previousElementSibling) as HTMLElement | null;
+    const id = order.id;
+    const was = order.status;
     const p = act();
     if (hadFocus) {
       await tick();
-      if (!card?.isConnected) {
+      // gone, or leaving this tab (it may still be sliding out)
+      const now = staff.orders.find((o) => o.id === id)?.status;
+      if (!card?.isConnected || now !== was) {
         const target =
           sibling?.querySelector<HTMLElement>('[data-testid="advance"]') ??
           document.getElementById(`tab-${staff.tab}`);
@@ -268,7 +274,7 @@
     outline: 2px solid var(--caramel-2);
   }
   .ocard.is-arriving {
-    animation: arrive 0.7s cubic-bezier(0.3, 1.3, 0.5, 1) both;
+    animation: arrive 0.24s ease-out both;
   }
   .ocard.is-cancelled {
     background: var(--oat);
@@ -508,17 +514,15 @@
     gap: 8px;
     min-height: 32px;
   }
+  /* a live new order drops in: 240 ms ease-out, no overshoot */
   @keyframes arrive {
-    0% {
+    from {
       transform: translateY(-16px) scale(0.97);
       opacity: 0;
     }
-    60% {
-      transform: translateY(2px) scale(1.005);
-      opacity: 1;
-    }
-    100% {
+    to {
       transform: none;
+      opacity: 1;
     }
   }
   @keyframes tag {

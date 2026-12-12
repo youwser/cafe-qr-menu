@@ -1,6 +1,11 @@
 <script lang="ts">
   // Order board: New / Preparing / Ready / Done. Live via Realtime (see store).
+  // Motion (#lib/motion.ts rules, off under reduced motion): when the list changes, the
+  // other cards glide to their new places (animate:flip, 240 ms ease-out); switching tabs
+  // is instant (the list is rebuilt, nothing glides).
+  import { flip } from 'svelte/animate';
   import { formatSen } from '#lib/shared.ts';
+  import { MOTION, ms } from '#lib/motion.ts';
   import { methodShort } from '#lib/staff/format.ts';
   import { t } from '#lib/i18n/index.svelte.ts';
   import CashOrderSheet from '#lib/staff/components/CashOrderSheet.svelte';
@@ -19,6 +24,7 @@
   let resuming = $state(false);
 
   const list = $derived(ordersForTab(staff.orders, staff.tab, staff.today));
+
   // what is still to be made across New + Preparing (Q13): shown on those two tabs only,
   // where it helps plan the drinks (Ready and Done are about handing over)
   const toMake = $derived(batchSummary(staff.orders));
@@ -204,13 +210,21 @@
         </ul>
       </section>
     {/if}
-    {#each list as order (order.id)}
-      <OrderCard {order} oncancel={(o) => (cancelling = o)} />
-    {:else}
-      <div class="sempty">
-        <b>{t(empty[staff.tab][0])}</b>{t(empty[staff.tab][1])}
-      </div>
-    {/each}
+    {#key staff.tab}
+      {#each list as order (order.id)}
+        <div
+          class="cardslot"
+          data-slot={order.id}
+          animate:flip={{ duration: ms(MOTION.enter), easing: MOTION.easeOut }}
+        >
+          <OrderCard {order} oncancel={(o) => (cancelling = o)} />
+        </div>
+      {:else}
+        <div class="sempty">
+          <b>{t(empty[staff.tab][0])}</b>{t(empty[staff.tab][1])}
+        </div>
+      {/each}
+    {/key}
   {/if}
 </div>
 
@@ -403,6 +417,9 @@
     grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
     align-items: start;
     gap: 24px;
+  }
+  .cardslot {
+    min-width: 0;
   }
   .sempty {
     grid-column: 1 / -1;
