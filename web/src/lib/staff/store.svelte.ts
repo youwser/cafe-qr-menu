@@ -594,6 +594,39 @@ class StaffStore {
     }
   }
 
+  /**
+   * In / out of the customer menu's "Popular" row. Same shape as setSoldOut: optimistic,
+   * a toast with Undo for the owner's own tap, the Undo itself only confirms.
+   */
+  async setFeatured(
+    itemId: string,
+    featured: boolean,
+    opts: { undo?: boolean } = {}
+  ): Promise<void> {
+    if (!this.api || !this.menu) return;
+    const item = this.menu.items.find((i) => i.id === itemId);
+    if (!item) return;
+    if (this.toast?.undo) this.dismissToast();
+    this.#menuSeq++;
+    this.menu = {
+      ...this.menu,
+      items: this.menu.items.map((i) => (i.id === itemId ? { ...i, featured } : i))
+    };
+    try {
+      await this.api.setFeatured(itemId, featured);
+      const msg = t(featured ? 'menuMgr.featuredOn' : 'menuMgr.featuredOff', { name: item.name });
+      this.showToast(
+        msg,
+        opts.undo === false
+          ? {}
+          : { undo: () => void this.setFeatured(itemId, !featured, { undo: false }) }
+      );
+    } catch (e) {
+      this.#handle(e);
+      void this.refreshMenu();
+    }
+  }
+
   async setOnlinePaused(paused: boolean, opts: { toast?: boolean } = {}): Promise<void> {
     if (!this.api || !this.menu) return;
     this.#menuSeq++;

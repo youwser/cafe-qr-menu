@@ -74,3 +74,8 @@ on conflict (id) do update set
   i18n = excluded.i18n, price_sen = excluded.price_sen, has_temp = excluded.has_temp,
   iced_only = excluded.iced_only, has_size = excluded.has_size, has_sugar = excluded.has_sugar,
   has_extras = excluded.has_extras, icon = excluded.icon, sort = excluded.sort, updated_at = now();
+
+-- "Popular" row at the top of the menu: a handful of everyday picks (owner can change it
+-- in the staff Menu tab). Kept as its own statement so re-running the seed resets it.
+update public.menu_items
+   set featured = (id in ('kopio', 'latte', 'americano', 'tehtarik', 'croissant'));

@@ -33,6 +33,7 @@
   import ItemRow from '#lib/customer/components/ItemRow.svelte';
   import ItemSheet from '#lib/customer/components/ItemSheet.svelte';
   import OrderPill from '#lib/customer/components/OrderPill.svelte';
+  import PopularRow from '#lib/customer/components/PopularRow.svelte';
   import SearchBox from '#lib/customer/components/SearchBox.svelte';
 
   let q = $state('');
@@ -79,6 +80,11 @@
     searching
       ? undefined
       : menu?.items.find((i) => i.category_id === FEATURED_CATEGORY && !i.sold_out)
+  );
+
+  /** "Popular" row: the owner's starred items that can be ordered now, in menu order. */
+  const popularRow = $derived(
+    searching ? [] : (menu?.items ?? []).filter((i) => i.featured && !i.sold_out)
   );
 
   const resultCount = $derived(sections.reduce((n, s) => n + s.items.length, 0));
@@ -296,6 +302,10 @@
       <p class="results" aria-live="polite" data-testid="result-count">
         {t(pluralKey('menu.results', resultCount), { n: resultCount, q: q.trim() })}
       </p>
+    {/if}
+
+    {#if popularRow.length}
+      <PopularRow items={popularRow} onopen={open} />
     {/if}
 
     {#if !searching}

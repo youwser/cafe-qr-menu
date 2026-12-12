@@ -151,7 +151,7 @@ export function createSupabaseStaffApi(): StaffApi {
           sb
             .from('menu_items')
             .select(
-              'id,category_id,name,description,price_sen,has_temp,iced_only,has_size,has_sugar,has_extras,icon,sold_out,sort,active'
+              'id,category_id,name,description,price_sen,has_temp,iced_only,has_size,has_sugar,has_extras,icon,sold_out,sort,active,featured'
             )
             .order('sort'),
           sb.from('option_prices').select('code,kind,price_sen,sort,active').order('sort'),
@@ -218,6 +218,10 @@ export function createSupabaseStaffApi(): StaffApi {
 
     async setSoldOut(itemId, soldOut) {
       await rpc<null>('set_item_sold_out', { p_item_id: itemId, p_sold_out: soldOut });
+    },
+
+    async setFeatured(itemId, featured) {
+      await rpc<null>('set_item_featured', { p_item_id: itemId, p_featured: featured });
     },
 
     async setOnlinePaused(paused) {

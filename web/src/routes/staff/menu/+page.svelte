@@ -17,6 +17,7 @@
   );
   const total = $derived((menu?.items ?? []).filter((i) => i.active).length);
   const out = $derived((menu?.items ?? []).filter((i) => i.active && i.sold_out).length);
+  const popular = $derived((menu?.items ?? []).filter((i) => i.active && i.featured).length);
 
   // Pausing turns customers away, so it asks first; turning back on is one tap.
   let confirmPause = $state(false);
@@ -71,6 +72,11 @@
   </section>
   {#if menu.onlinePaused}<p class="pause__foot">{t('menuMgr.pausedFoot')}</p>{/if}
 
+  <p class="pophint" data-testid="popular-hint">
+    <Icon name="star" size={18} stroke={1.6} />
+    <span>{t('menuMgr.popularHint')} <b>{t('menuMgr.popularCount', { n: popular })}</b></span>
+  </p>
+
   <div class="mgrgrid">
     {#each groups as g (g.id)}
       {#if g.items.length}
@@ -87,6 +93,19 @@
                 <b>{item.name}</b>
                 <span>{formatSen(item.price_sen)}</span>
               </div>
+              <button
+                type="button"
+                class="star"
+                class:is-on={item.featured}
+                aria-pressed={item.featured}
+                aria-label={t('menuMgr.popularLabel', { name: item.name })}
+                title={t('menuMgr.popular')}
+                data-testid="featured-{item.id}"
+                onclick={(e) => {
+                  if (!staff.acceptTap(e)) return;
+                  void staff.setFeatured(item.id, !item.featured);
+                }}><Icon name="star" size={22} stroke={1.6} /></button
+              >
               <Switch
                 checked={!item.sold_out}
                 label="{item.name}: {t('menuMgr.available')}"
@@ -235,6 +254,41 @@
     display: block;
     font-size: 0.8125rem;
     color: var(--ink2);
+  }
+  .pophint {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    margin: 28px 4px 0;
+    font-size: 0.875rem;
+    line-height: 1.5;
+    color: var(--ink2);
+  }
+  .pophint :global(svg) {
+    margin-top: 1px;
+    color: var(--stroke);
+  }
+  .pophint b {
+    font-weight: 600;
+    color: var(--ink);
+    white-space: nowrap;
+  }
+  /* "Popular" star: outline when off, filled caramel-brown when on (never red: red is
+     only for next-step buttons). 48px target. */
+  .star {
+    flex: none;
+    width: 48px;
+    height: 48px;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    color: var(--muted-icon);
+  }
+  .star.is-on {
+    color: var(--stroke);
+  }
+  .star.is-on :global(path) {
+    fill: var(--caramel);
   }
   /* Sold out: muted name but still AA; the switch says "Sold out". No opacity. */
   .mrow.is-out .mrow__t b {

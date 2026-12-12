@@ -361,6 +361,14 @@ export function createDemoStaffApi(opts: DemoOptions = {}): StaffApi & { control
         it.sold_out = soldOut;
       }),
 
+    setFeatured: (itemId, featured) =>
+      run((s) => {
+        requireOwner();
+        const it = s.items.find((i) => i.id === itemId);
+        if (!it) throw new OrderError('unknown_item', itemId);
+        it.featured = featured;
+      }),
+
     setOnlinePaused: (paused) =>
       run((s) => {
         requireOwner();

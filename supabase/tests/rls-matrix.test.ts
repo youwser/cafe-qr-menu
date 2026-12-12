@@ -108,6 +108,7 @@ describe('privilege matrix', () => {
       'create_cash_order',
       'get_today_stats',
       'mark_cash_paid',
+      'set_item_featured',
       'set_item_sold_out',
       'set_online_paused',
       'undo_advance_order',
@@ -151,7 +152,7 @@ describe('privilege matrix', () => {
       expect(r.fn.startsWith('public.'), r.fn).toBe(true);
       // owner RPCs call require_owner(); service/status RPCs are gated by grants above
       if (
-        /advance_order|cancel_order|create_cash_order|get_today_stats|mark_cash_paid|set_item_sold_out|set_online_paused|undo_advance_order|undo_mark_cash_paid/.test(
+        /advance_order|cancel_order|create_cash_order|get_today_stats|mark_cash_paid|set_item_featured|set_item_sold_out|set_online_paused|undo_advance_order|undo_mark_cash_paid/.test(
           r.fn
         )
       ) {
@@ -290,6 +291,7 @@ describe('row visibility per role (paid, unpaid, expired, cash orders; inactive 
     });
     const calls: [string, Record<string, unknown>][] = [
       ['set_item_sold_out', { p_item_id: 'croissant', p_sold_out: true }],
+      ['set_item_featured', { p_item_id: 'mocha', p_featured: true }],
       ['set_online_paused', { p_paused: false }],
       ['get_today_stats', {}],
       ['advance_order', { p_order_id: paid!.id, p_from: 'received' }],

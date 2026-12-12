@@ -33,7 +33,7 @@ export const DEMO_OPTIONS: DemoOption[] = [
 ];
 
 // prettier-ignore
-export const DEMO_ITEMS: DemoItem[] = [
+const ITEMS: Omit<DemoItem, 'featured'>[] = [
   { id: 'espresso', category_id: 'coffee', name: "Espresso", description: "A short, syrupy double shot.", price_sen: 700, has_temp: false, iced_only: false, has_size: false, has_sugar: false, has_extras: true, icon: 'shot', sold_out: false, sort: 10, active: true },
   { id: 'americano', category_id: 'coffee', name: "Americano", description: "Double shot and water. Clean and bright.", price_sen: 900, has_temp: true, iced_only: false, has_size: true, has_sugar: true, has_extras: true, icon: 'cup', sold_out: false, sort: 20, active: true },
   { id: 'latte', category_id: 'coffee', name: "Latte", description: "Double shot with silky steamed milk.", price_sen: 1200, has_temp: true, iced_only: false, has_size: true, has_sugar: true, has_extras: true, icon: 'latte', sold_out: false, sort: 30, active: true },
@@ -76,3 +76,11 @@ export const DEMO_ITEMS: DemoItem[] = [
   { id: 'hazel', category_id: 'addon', name: "Hazelnut syrup", description: "One pump, for any drink.", price_sen: 150, has_temp: false, iced_only: false, has_size: false, has_sugar: false, has_extras: false, icon: 'bottle', sold_out: false, sort: 40, active: true },
   { id: 'eggs', category_id: 'addon', name: "Soft-boiled eggs (2)", description: "With soy sauce and white pepper.", price_sen: 300, has_temp: false, iced_only: false, has_size: false, has_sugar: false, has_extras: false, icon: 'egg', sold_out: false, sort: 50, active: true },
 ];
+
+/** The "Popular" row: same five picks as the `featured` update at the end of seed.sql. */
+export const DEMO_FEATURED = ['kopio', 'latte', 'americano', 'tehtarik', 'croissant'];
+
+export const DEMO_ITEMS: DemoItem[] = ITEMS.map((i) => ({
+  ...i,
+  featured: DEMO_FEATURED.includes(i.id)
+}));

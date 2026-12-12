@@ -32,6 +32,8 @@ export interface StaffMenuItem extends PricingItem {
   description: string;
   icon: string;
   sort: number;
+  /** In the customer menu's "Popular" row. */
+  featured: boolean;
 }
 
 export interface StaffMenu {
@@ -134,6 +136,8 @@ export interface StaffApi {
   /** Undo markCashPaid (server allows 60 s). Throws stale_status after that. */
   undoMarkCashPaid(orderId: string): Promise<void>;
   setSoldOut(itemId: string, soldOut: boolean): Promise<void>;
+  /** Show / hide the item in the customer menu's "Popular" row. */
+  setFeatured(itemId: string, featured: boolean): Promise<void>;
   setOnlinePaused(paused: boolean): Promise<void>;
   getStats(date: string | null): Promise<DayStats>;
 

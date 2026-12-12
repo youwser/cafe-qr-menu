@@ -111,6 +111,8 @@ export interface Backend {
   images: Record<string, string>;
   /** item ids currently sold out (mutable during a test) */
   soldOut: string[];
+  /** item ids in the "Popular" row (default: the seed's five picks) */
+  featured: string[];
   /** business info columns of public.settings (default: all NULL, like the seed) */
   info: Record<string, string | null>;
   /** request URLs (path + query) of every API call, in order */
@@ -144,6 +146,7 @@ export async function fakeBackend(page: Page, init: Partial<Backend> = {}): Prom
     mockPayPosts: 0,
     images: {},
     soldOut: [],
+    featured: ['kopio', 'latte', 'americano', 'tehtarik', 'croissant'],
     info: {},
     calls: [],
     ...init
@@ -192,6 +195,7 @@ export async function fakeBackend(page: Page, init: Partial<Backend> = {}): Prom
           image_url: b.images[i.id] ?? null,
           sort: n * 10,
           active: true,
+          featured: b.featured.includes(i.id),
           ...i,
           ...(b.soldOut.includes(i.id) ? { sold_out: true } : {})
         }))

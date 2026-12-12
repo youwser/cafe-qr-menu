@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { DEMO_CATEGORIES, DEMO_ITEMS, DEMO_OPTIONS } from './menu-data.ts';
+import { DEMO_CATEGORIES, DEMO_FEATURED, DEMO_ITEMS, DEMO_OPTIONS } from './menu-data.ts';
 
 const seed = readFileSync(resolve(import.meta.dirname, '../../../../supabase/seed.sql'), 'utf8');
 
@@ -39,5 +39,18 @@ describe('demo menu data', () => {
       'pastry',
       'addon'
     ]);
+  });
+
+  it('features the same items as seed.sql (the "Popular" row)', () => {
+    const m = /set featured = \(id in \(([^)]*)\)\)/.exec(seed);
+    expect(m, 'featured update in seed.sql').not.toBeNull();
+    const seeded = [...m![1]!.matchAll(/'(\w+)'/g)].map((x) => x[1]).sort();
+    expect([...DEMO_FEATURED].sort()).toEqual(seeded);
+    expect(seeded).toHaveLength(5);
+    expect(
+      DEMO_ITEMS.filter((i) => i.featured)
+        .map((i) => i.id)
+        .sort()
+    ).toEqual(seeded);
   });
 });

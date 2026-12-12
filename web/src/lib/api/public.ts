@@ -58,6 +58,8 @@ export interface MenuItem extends PricingItem {
   /** Optional https picture; null (or a failed load) shows the icon instead. */
   image_url: string | null;
   sort: number;
+  /** Shown in the "Popular" row at the top of the menu (owner's pick). */
+  featured?: boolean;
 }
 
 export interface Settings {
@@ -86,7 +88,7 @@ export interface Menu {
 }
 
 const ITEM_COLUMNS =
-  'id,category_id,name,description,i18n,price_sen,has_temp,iced_only,has_size,has_sugar,has_extras,icon,image_url,sold_out,sort,active';
+  'id,category_id,name,description,i18n,price_sen,has_temp,iced_only,has_size,has_sugar,has_extras,icon,image_url,sold_out,sort,active,featured';
 
 export async function fetchMenu(): Promise<Menu> {
   const [categories, items, options, settings] = await Promise.all([
