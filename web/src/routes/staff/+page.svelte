@@ -95,6 +95,33 @@
     done: ['board.empty.done', 'board.empty.doneSub']
   } as const;
 
+  // Sliding highlight under the active tab: one "thumb" behind the buttons glides to the
+  // selected one (240 ms ease-out; instant at first paint and under reduced motion).
+  let tabsEl = $state<HTMLElement | null>(null);
+  let thumb = $state<{ x: number; w: number } | null>(null);
+  let thumbReady = $state(false);
+  function placeThumb() {
+    const b = tabsEl?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]');
+    if (b) thumb = { x: b.offsetLeft, w: b.offsetWidth };
+  }
+  $effect(() => {
+    void staff.tab;
+    void staff.counts; // the count badges change the widths
+    placeThumb();
+  });
+  $effect(() => {
+    const el = tabsEl;
+    if (!el) return;
+    const ro = new ResizeObserver(placeThumb);
+    ro.observe(el);
+    // glide only after the first placement has painted
+    const raf = requestAnimationFrame(() => requestAnimationFrame(() => (thumbReady = true)));
+    return () => {
+      ro.disconnect();
+      cancelAnimationFrame(raf);
+    };
+  });
+
   function onTabKey(e: KeyboardEvent, i: number) {
     const d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
     if (!d) return;
@@ -210,7 +237,23 @@
   </div>
 {/if}
 
-<div class="s-seg stabs" role="tablist" aria-label={t('board.tabs')}>
+<div
+  class="s-seg stabs"
+  role="tablist"
+  aria-label={t('board.tabs')}
+  bind:this={tabsEl}
+  data-thumb={thumb ? 'on' : 'off'}
+>
+  {#if thumb}
+    <span
+      class="thumb"
+      class:is-ready={thumbReady}
+      aria-hidden="true"
+      data-testid="tab-thumb"
+      style:width="{thumb.w}px"
+      style:transform="translateX({thumb.x}px)"
+    ></span>
+  {/if}
   {#each BOARD_TABS as tab, i (tab)}
     <button
       type="button"
@@ -340,7 +383,31 @@
     font-weight: 600;
   }
   .stabs {
+    position: relative;
     margin-top: 28px;
+  }
+  .stabs > :global(button) {
+    position: relative;
+    z-index: 1;
+  }
+  /* the thumb is the selected background once it is placed */
+  .stabs[data-thumb='on'] > :global(button[aria-selected='true']) {
+    background: transparent;
+    box-shadow: none;
+  }
+  .thumb {
+    position: absolute;
+    top: 4px;
+    bottom: 4px;
+    left: 0;
+    border-radius: var(--pill);
+    background: var(--surface);
+    box-shadow: var(--shadow-seg);
+  }
+  .thumb.is-ready {
+    transition:
+      transform 240ms ease-out,
+      width 240ms ease-out;
   }
   .stabs .n {
     font-size: 0.875rem;

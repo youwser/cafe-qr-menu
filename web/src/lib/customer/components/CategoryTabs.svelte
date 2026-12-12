@@ -1,6 +1,8 @@
 <script lang="ts">
-  // Sticky text tabs with a small dot under the active one. The page tells us which
-  // section is in view (scroll-spy); tapping a tab scrolls to its section.
+  // Sticky text tabs with a short bar under the active one that slides from tab to tab
+  // (240 ms ease-out; instant at first paint and under reduced motion). Roasted brown:
+  // red is kept for next-step buttons. The page tells us which section is in view
+  // (scroll-spy); tapping a tab scrolls to its section.
   // Horizontal scroll affordance (Q5): the strip fades out at an edge where more tabs
   // wait (data-more-start / data-more-end drive the mask), the next tab is left partly
   // visible, and the active tab is always scrolled fully into view.
@@ -19,6 +21,14 @@
   let nav = $state<HTMLElement>();
   let moreStart = $state(false);
   let moreEnd = $state(false);
+  let ind = $state<number | null>(null);
+  let indReady = $state(false);
+  const IND_W = 18;
+
+  function placeInd() {
+    const el = active ? nav?.querySelector<HTMLElement>(`[data-cat="${active}"]`) : null;
+    ind = el ? el.offsetLeft + (el.offsetWidth - IND_W) / 2 : null;
+  }
 
   function edges() {
     if (!nav) return;
@@ -37,15 +47,24 @@
     if (r.left < n.left + pad) nav.scrollLeft -= n.left + pad - r.left;
     else if (r.right > n.right - pad) nav.scrollLeft += r.right - (n.right - pad);
     edges();
+    placeInd();
   });
 
   $effect(() => {
     if (!nav) return;
     void cats.length;
     edges();
-    const ro = new ResizeObserver(edges);
+    placeInd();
+    const ro = new ResizeObserver(() => {
+      edges();
+      placeInd();
+    });
     ro.observe(nav);
-    return () => ro.disconnect();
+    const raf = requestAnimationFrame(() => requestAnimationFrame(() => (indReady = true)));
+    return () => {
+      ro.disconnect();
+      cancelAnimationFrame(raf);
+    };
   });
 </script>
 
@@ -60,6 +79,15 @@
       data-more-end={moreEnd ? 'true' : 'false'}
       data-testid="cat-tabs"
     >
+      {#if ind !== null}
+        <span
+          class="ind"
+          class:is-ready={indReady}
+          aria-hidden="true"
+          data-testid="cat-ind"
+          style:transform="translateX({ind}px)"
+        ></span>
+      {/if}
       {#each cats as c (c.id)}
         <a
           href={`#sec-${c.id}`}
@@ -84,6 +112,7 @@
     background: var(--bg);
   }
   .cats {
+    position: relative;
     display: flex;
     gap: 28px;
     padding: 12px var(--gutter) 4px;
@@ -132,17 +161,27 @@
     visibility: hidden;
     font-weight: 600;
   }
+  /* room under the label for the sliding bar */
   a::after {
     content: '';
     width: 5px;
     height: 5px;
-    border-radius: 50%;
   }
   a[aria-current='true'] {
     color: var(--ink);
     font-weight: 600;
   }
-  a[aria-current='true']::after {
-    background: var(--accent);
+  .ind {
+    position: absolute;
+    left: 0;
+    bottom: 4px;
+    width: 18px;
+    height: 3px;
+    border-radius: var(--pill);
+    background: var(--ink);
+    pointer-events: none;
+  }
+  .ind.is-ready {
+    transition: transform 240ms ease-out;
   }
 </style>

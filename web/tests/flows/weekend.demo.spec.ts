@@ -457,3 +457,43 @@ test.describe('W8 swipe down to close the item sheet', () => {
     await expect(sheet).toBeVisible();
   });
 });
+
+test.describe('W11 sliding highlight under the active category tab', () => {
+  test('a roasted-brown bar slides to the active tab (240 ms ease-out), not red', async ({
+    page
+  }) => {
+    await openMenu(page);
+    const ind = page.getByTestId('cat-ind');
+    await expect(ind).toBeVisible();
+    const under = async (id: string) => {
+      const tab = page.locator(`[data-cat="${id}"]`);
+      const t = (await tab.boundingBox())!;
+      const b = (await ind.boundingBox())!;
+      return Math.abs(b.x + b.width / 2 - (t.x + t.width / 2)) < 2;
+    };
+    await expect.poll(() => under('coffee')).toBe(true);
+    expect(await ind.evaluate((e) => getComputedStyle(e).transitionDuration)).toBe('0.24s');
+    expect(await ind.evaluate((e) => getComputedStyle(e).transitionTimingFunction)).toBe(
+      'ease-out'
+    );
+    await expect(ind).toHaveCSS('background-color', 'rgb(58, 46, 38)'); // --ink, not red
+    await page.locator('[data-cat="tea"]').click();
+    await expect(page.locator('[data-cat="tea"]')).toHaveAttribute('aria-current', 'true');
+    await expect.poll(() => under('tea')).toBe(true);
+    // the old red dot is gone
+    const dot = await page
+      .locator('[data-cat="tea"]')
+      .evaluate((e) => getComputedStyle(e, '::after').backgroundColor);
+    expect(dot).toBe('rgba(0, 0, 0, 0)');
+  });
+
+  test('reduced motion: the bar jumps', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await openMenu(page);
+    const ind = page.getByTestId('cat-ind');
+    await expect(ind).toBeVisible();
+    expect(
+      Number.parseFloat(await ind.evaluate((e) => getComputedStyle(e).transitionDuration))
+    ).toBeLessThan(0.001);
+  });
+});

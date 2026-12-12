@@ -147,6 +147,41 @@ test("W10 the card's own Undo slides it back towards the previous tab", async ({
   expect(Math.min(...xs)).toBeLessThan(-40); // towards New (left)
 });
 
+test('W11 a highlight slides under the active board tab (240 ms ease-out)', async ({ page }) => {
+  await signIn(page);
+  const thumb = page.getByTestId('tab-thumb');
+  await expect(thumb).toBeVisible();
+  const placed = async (tab: string) => {
+    const b = page.getByTestId(`tab-${tab}`);
+    const off = await b.evaluate((e) => [
+      (e as HTMLElement).offsetLeft,
+      (e as HTMLElement).offsetWidth
+    ]);
+    return thumb.evaluate((e, [x, w]) => {
+      const m = new DOMMatrix(getComputedStyle(e).transform);
+      return Math.abs(m.m41 - x!) < 1 && Math.abs(e.getBoundingClientRect().width - w!) < 1;
+    }, off);
+  };
+  await expect.poll(() => placed('new')).toBe(true);
+  expect(await thumb.evaluate((e) => getComputedStyle(e).transitionDuration)).toBe('0.24s, 0.24s');
+  expect(await thumb.evaluate((e) => getComputedStyle(e).transitionTimingFunction)).toContain(
+    'ease-out'
+  );
+  await page.getByTestId('tab-ready').click();
+  await expect(page.getByTestId('tab-ready')).toHaveAttribute('aria-selected', 'true');
+  await expect.poll(() => placed('ready')).toBe(true);
+  // the selected tab's own background steps aside for the thumb
+  await expect(page.getByTestId('tab-ready')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+});
+
+test('W11 reduced motion: the board highlight jumps, no glide', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await signIn(page);
+  const thumb = page.getByTestId('tab-thumb');
+  await expect(thumb).toBeVisible();
+  expect(await thumb.evaluate((e) => getComputedStyle(e).transitionDuration)).toBe('0s');
+});
+
 test('W7 the staff toast fades out in 150 ms and takes no taps while it goes', async ({
   page,
   browserName
