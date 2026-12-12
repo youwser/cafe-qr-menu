@@ -1,8 +1,9 @@
 /**
  * Swipe down to close a sheet (customer item sheet, staff cash order sheet).
  *
- * A Svelte action on the <dialog>. A downward drag that starts while the sheet's own
- * scroller is at the top moves the sheet with the finger; letting go past a distance
+ * A Svelte action on the <dialog>. A downward drag that starts while the content under
+ * the finger is scrolled to the top (the nearest vertically scrolling box inside the
+ * sheet, if any) moves the sheet with the finger; letting go past a distance
  * threshold, or with a quick downward flick, closes it; otherwise it settles back
  * (180 ms ease-out). Everything else is left alone:
  *   - inner scrolling: a drag that starts with the content scrolled down, or that goes
@@ -15,8 +16,6 @@
 import { MOTION, reduceMotion } from './motion.ts';
 
 export interface SwipeOptions {
-  /** The element that scrolls inside the sheet (null: the sheet does not scroll). */
-  scroller: () => HTMLElement | null;
   /** Close the sheet (the caller closes it with its usual exit). */
   onclose: () => void;
   /** Distance (px) past which letting go closes. Default: 25 % of the height, 80–160. */
@@ -30,6 +29,20 @@ const FLICK_MIN = 24;
 /** Movement before we decide between "drag the sheet" and "leave it to the browser". */
 const SLOP = 8;
 
+/** The nearest box between `target` and `root` that scrolls vertically right now. */
+function scrollerOf(target: EventTarget | null, root: HTMLElement): HTMLElement | null {
+  for (
+    let el = target instanceof Element ? target : null;
+    el && el !== root;
+    el = el.parentElement
+  ) {
+    if (!(el instanceof HTMLElement)) continue;
+    const oy = getComputedStyle(el).overflowY;
+    if ((oy === 'auto' || oy === 'scroll') && el.scrollHeight > el.clientHeight + 1) return el;
+  }
+  return null;
+}
+
 export function swipeToClose(node: HTMLElement, initial: SwipeOptions) {
   let opts = initial;
   let id: number | null = null;
@@ -38,6 +51,7 @@ export function swipeToClose(node: HTMLElement, initial: SwipeOptions) {
   let mode: 'idle' | 'maybe' | 'drag' | 'scroll' = 'idle';
   let dy = 0;
   let samples: { y: number; t: number }[] = [];
+  let sc: HTMLElement | null = null;
 
   const set = (y: number) => {
     node.style.transform = y > 0 ? `translateY(${y}px)` : '';
@@ -54,7 +68,7 @@ export function swipeToClose(node: HTMLElement, initial: SwipeOptions) {
     y0 = t.clientY;
     dy = 0;
     samples = [{ y: y0, t: performance.now() }];
-    const sc = opts.scroller();
+    sc = scrollerOf(e.target, node);
     mode = sc && sc.scrollTop > 0 ? 'scroll' : 'maybe';
   }
 
@@ -75,7 +89,6 @@ export function swipeToClose(node: HTMLElement, initial: SwipeOptions) {
         mode = 'scroll';
         return;
       }
-      const sc = opts.scroller();
       if (sc && sc.scrollTop > 0) {
         mode = 'scroll';
         return;

@@ -43,7 +43,6 @@
   } = $props();
 
   let dialog = $state<HTMLDialogElement>();
-  let scroller = $state<HTMLElement>();
   let opener: HTMLElement | null = null;
   /** Id of the history entry this sheet pushed while open (0 = none). */
   let entry = 0;
@@ -151,10 +150,10 @@
   onclose={handleClose}
   oncancel={() => ghostExit(dialog, { y: 28 })}
   onclick={onBackdrop}
-  use:swipeToClose={{ scroller: () => scroller ?? null, onclose: close }}
+  use:swipeToClose={{ onclose: close }}
 >
   {#if open}
-    <div class="sheet__scroll" bind:this={scroller}>
+    <div class="sheet__scroll">
       {#if hero}<div class="sheet__hero" style:height="{heroHeight}px">
           <span class="grab" aria-hidden="true" data-testid="sheet-grab"></span>
           {@render hero()}

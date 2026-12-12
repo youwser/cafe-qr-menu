@@ -5,6 +5,7 @@
  * Seed (today): A010 Hafiz, A011 Walk-in, A012 Siti received · A008, A009 preparing.
  */
 import type { Page } from '@playwright/test';
+import { touchDrag } from '../flows/helpers.ts';
 import { card, DEMO_URL, expect, signIn, test } from './helpers.ts';
 
 /** Records every Web Animation that moves something (Svelte's 0 ms ones are left out). */
@@ -180,6 +181,50 @@ test('W11 reduced motion: the board highlight jumps, no glide', async ({ page })
   const thumb = page.getByTestId('tab-thumb');
   await expect(thumb).toBeVisible();
   expect(await thumb.evaluate((e) => getComputedStyle(e).transitionDuration)).toBe('0s');
+});
+
+test('W12 swipe down closes the cash order sheet; inner scrolling still works', async ({
+  page,
+  browserName
+}) => {
+  test.skip(browserName !== 'chromium', 'touch drags go through the Chrome DevTools Protocol');
+  await signIn(page);
+  await page.waitForTimeout(700);
+  const sheet = page.getByTestId('cash-sheet');
+  const open = async () => {
+    await page.getByTestId('new-cash-order').click();
+    await expect(sheet).toBeVisible();
+    await expect(sheet.getByTestId('cash-grab')).toBeVisible();
+    await page.waitForTimeout(300);
+  };
+  const isOpen = () => sheet.evaluate((d) => (d as HTMLDialogElement).open);
+  await open();
+  const head = (await sheet.locator('.pick__head').boundingBox())!;
+  const start = { x: head.x + head.width / 2, y: head.y + head.height / 2 };
+  // short and slow: settles back
+  await touchDrag(page, start, { dy: 50 }, 700);
+  expect(await isOpen()).toBe(true);
+  await expect.poll(() => sheet.evaluate((e) => e.style.transform)).toBe('');
+  // scrolled tiles: a downward drag scrolls them, the sheet stays
+  const tiles = sheet.locator('.tiles');
+  const tb = (await tiles.boundingBox())!;
+  const scrollable = await tiles.evaluate((e) => e.scrollHeight > e.clientHeight + 40);
+  if (scrollable) {
+    await tiles.evaluate((e) => (e.scrollTop = 200));
+    await touchDrag(page, { x: tb.x + tb.width / 2, y: tb.y + 60 }, { dy: 150 }, 400);
+    expect(await isOpen()).toBe(true);
+    expect(await tiles.evaluate((e) => e.scrollTop)).toBeLessThan(200);
+  }
+  // long drag from the header: closes; the board takes taps at once
+  await touchDrag(page, start, { dy: 320 }, 450);
+  await expect.poll(isOpen).toBe(false);
+  await expect(page.locator('dialog[open]')).toHaveCount(0);
+  await page.getByTestId('tab-preparing').click();
+  await expect(page.getByTestId('tab-preparing')).toHaveAttribute('aria-selected', 'true');
+  // Back still closes it too
+  await open();
+  await sheet.getByRole('button', { name: 'Back' }).click();
+  await expect.poll(isOpen).toBe(false);
 });
 
 test('W7 the staff toast fades out in 150 ms and takes no taps while it goes', async ({

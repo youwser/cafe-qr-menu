@@ -4,6 +4,8 @@
   // under the tiles). Right: the ticket with running total, name, note, "Cash received".
   // A modal <dialog> laid over the board; on wide screens it leaves the nav rail visible.
   // Sends item ids + options + qty + notes only; the server prices the order.
+  // Swipe down (from the top of whatever is under the finger) closes it, like the
+  // customer item sheet; Back stays. Closing leaves a short fade (190 ms) that takes no taps.
   import { addLine, changeQty, itemCount, type CartLine } from '#lib/cart/cart.ts';
   import { t, tn, tOr } from '#lib/i18n/index.svelte.ts';
   import { formatSen, LIMITS } from '#lib/shared.ts';
@@ -11,6 +13,8 @@
   import { errorMessage, staff } from '../store.svelte.ts';
   import { hasChoices, quoteTicket, toWireLines } from '../ticket.ts';
   import { StaffError, type StaffMenuItem } from '../types.ts';
+  import { ghostExit } from '#lib/motion.ts';
+  import { swipeToClose } from '#lib/swipe.ts';
   import Icon from './Icon.svelte';
   import OptionPanel from './OptionPanel.svelte';
 
@@ -52,7 +56,10 @@
     if (open && !dlg.open) {
       reset();
       dlg.showModal();
-    } else if (!open && dlg.open) dlg.close();
+    } else if (!open && dlg.open) {
+      ghostExit(dlg, { y: 32 });
+      dlg.close();
+    }
   });
 
   function reset() {
@@ -118,7 +125,9 @@
     if (picking) picking = null;
     else onclose();
   }}
+  use:swipeToClose={{ onclose: () => onclose() }}
 >
+  <span class="grab" aria-hidden="true" data-testid="cash-grab"></span>
   <!-- Rendered once the menu is loaded and kept mounted while closed, so opening the
        sheet only shows it (building ~40 tiles on every open was slow on older iPads). -->
   {#if menu && catalog}
@@ -322,6 +331,18 @@
   }
   .cash::backdrop {
     background: transparent;
+  }
+  /* swipe-down affordance; Back stays the button to close */
+  .grab {
+    position: absolute;
+    top: 8px;
+    left: 50%;
+    z-index: 1;
+    width: 44px;
+    height: 5px;
+    margin-left: -22px;
+    border-radius: var(--pill);
+    background: rgba(58, 46, 38, 0.18);
   }
   @media (min-width: 1000px) {
     .cash {
