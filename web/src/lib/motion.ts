@@ -96,6 +96,7 @@ export function ghostExit(
     display: getComputedStyle(el).display,
     flexDirection: getComputedStyle(el).flexDirection,
     zIndex: '1000',
+    visibility: 'visible',
     pointerEvents: 'none'
   });
   (el.parentElement ?? document.body).appendChild(g);
@@ -119,19 +120,16 @@ export function ghostExit(
 
 /**
  * Svelte out-transition for toasts: 150 ms fade (+ a small drop), 20 % shorter than the
- * 180–190 ms entrance. The leaving toast stops taking taps and drops its test id and
- * live role at once, so it never doubles up with the next one. `x` keeps a translateX
- * the toast is positioned with.
+ * 190 ms entrance, taking no taps while it fades. No DOM changes on purpose: a toast
+ * shown again before the fade ends gets the same element back (Svelte reverses the
+ * outro), so everything must undo itself; pointer-events lives in the keyframes, which
+ * go away with the animation. `x` keeps a translateX the toast is positioned with.
  */
-export function toastOut(node: HTMLElement, { x = '0px', y = 6 }: { x?: string; y?: number } = {}) {
-  node.style.pointerEvents = 'none';
-  node.inert = true;
-  node.removeAttribute('data-testid');
-  node.removeAttribute('role');
-  node.setAttribute('aria-hidden', 'true');
+export function toastOut(_node: Element, { x = '0px', y = 6 }: { x?: string; y?: number } = {}) {
   return {
     duration: ms(MOTION.quickExit),
     easing: MOTION.easeOut,
-    css: (t: number) => `opacity: ${t}; transform: translate(${x}, ${(1 - t) * y}px)`
+    css: (t: number) =>
+      `opacity: ${t}; transform: translate(${x}, ${(1 - t) * y}px); pointer-events: none`
   };
 }

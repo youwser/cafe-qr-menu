@@ -62,6 +62,9 @@ async function staffBoard(context: BrowserContext): Promise<Page> {
   await prompt.getByRole('button', { name: 'Not now' }).click();
   await expect(prompt).toBeHidden();
   await expect(staff.getByTestId('conn-state')).toHaveAttribute('data-state', 'live');
+  // the board's double-tap guard swallows a tap at the same spot within 600 ms of "Not
+  // now" (dialogs now open and close faster, so the next step can come that soon)
+  await staff.waitForTimeout(700); // tap guard
   return staff;
 }
 
