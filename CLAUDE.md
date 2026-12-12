@@ -57,8 +57,11 @@ seems to need breaking one, stop and ask the project manager.
 - All writes go through SECURITY DEFINER RPCs with `set search_path = ''` and explicit
   `grant execute`. Owner RPCs: `advance_order(id, from)`, `undo_advance_order(id, from)`,
   `cancel_order(id)`, `create_cash_order(lines, name, note, cash_received)`,
-  `mark_cash_paid(id)`, `set_item_sold_out`, `set_online_paused`, `get_today_stats`. Service-role-only RPCs: `create_online_order`, `attach_payment_ref`,
-  `apply_payment_event`, `get_order_by_gateway_ref`.
+  `mark_cash_paid(id)`, `undo_mark_cash_paid(id)` (≤60 s), `set_item_sold_out`, `set_online_paused`,
+  `get_today_stats`. Service-role-only RPCs: `create_online_order` (takes `p_request_id`, an
+  idempotency key: a retry returns the same order), `attach_payment_ref` (also stores
+  `payment_url`), `apply_payment_event`, `get_order_by_gateway_ref`, `note_rejected_order_attempt`
+  (rejected create-order attempts count toward the per-IP rate limit).
 - `private` schema is not exposed by the API. Put helpers there.
 - Errors for clients: `private.order_error(code, detail)` (hint `order_error`). Codes are
   listed in `_shared/validation.ts` `ORDER_ERROR_CODES`. Never leak raw DB errors.
@@ -69,7 +72,8 @@ seems to need breaking one, stop and ask the project manager.
 `received|preparing|ready` → (owner) → `cancelled` (refund done manually outside the app).
 Cash orders start at `received`. A cash order entered before the money is handed over has
 `cash_pending = true` (badge "Unpaid") until `mark_cash_paid`; for cash orders `paid_at`
-means "accepted and numbered". `undo_advance_order` steps back once, ≤60 s after an advance. A verified late payment on an `expired` order is still
+means "accepted and numbered". `undo_advance_order` steps back one status per call, each ≤60 s after the last change;
+chaining is allowed (owner only). A verified late payment on an `expired` order is still
 accepted (real money). `advance_order` requires the expected current status (stale taps fail).
 - Order numbers (`A001`…) are assigned **when the order becomes paid** (cash: at
   creation), per business day in `settings.timezone` (Asia/Kuala_Lumpur), so unpaid
@@ -101,7 +105,7 @@ accepted (real money). `advance_order` requires the expected current status (sta
   `import.meta.env.MODE === 'demo'` inline at the import site so production builds drop
   it; `npm run build` fails if demo code leaks. Never import `#lib/demo/*` elsewhere.
 - Customer status page polls every 5 s (`STATUS_POLL_MS`), stopping at terminal statuses.
-  Staff board uses Realtime (`subscribeToOrders`, currently a stub): refetch on events.
+  Staff board uses Realtime (`subscribeToOrders`, Supabase Realtime on `orders`): refetch on events.
 
 ## 9. Folder layout
 ```
