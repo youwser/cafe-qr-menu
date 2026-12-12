@@ -248,6 +248,13 @@ test('QC2-12 card header stays on one line; "Not now" is remembered for the busi
 }) => {
   await signIn(page);
   await simulate(page, 3);
+  // measure the cards at rest: new orders grow the "To make" strip, and the cards glide
+  // down to their new places (animate:flip) for a moment
+  await page.waitForFunction(() =>
+    document
+      .getAnimations()
+      .every((a) => a.playState !== 'running' || a.effect?.getTiming().iterations === Infinity)
+  );
   for (const c of await page.getByTestId('order-card').all()) {
     const no = await c.getAttribute('data-order-no');
     const [n, a] = await Promise.all([
