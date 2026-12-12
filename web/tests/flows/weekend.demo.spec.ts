@@ -339,3 +339,62 @@ test.describe('W6 slide direction', () => {
     expect(await slides(page)).toEqual([]);
   });
 });
+
+test.describe('W7 shorter exits for sheets and toasts', () => {
+  test('item sheet: 240 ms ease-out rise, 190 ms exit that never holds the page', async ({
+    page
+  }) => {
+    await recordAnimations(page);
+    await openMenu(page);
+    await item(page, 'latte').locator('.item__main').click();
+    const body = page.getByTestId('item-sheet').locator('.sheet__body');
+    await expect(body).toBeVisible();
+    expect(await body.evaluate((e) => getComputedStyle(e).animationDuration)).toBe('0.24s');
+    expect(await body.evaluate((e) => getComputedStyle(e).animationTimingFunction)).toBe(
+      'ease-out'
+    );
+    await page.getByTestId('item-sheet').getByRole('button', { name: 'Close' }).click();
+    // the dialog is closed at once; a still copy fades out on top, taking no taps
+    await expect(page.locator('dialog[open]')).toHaveCount(0);
+    await expect(page.getByTestId('item-sheet')).toBeHidden();
+    const exit = (await anims(page)).find(
+      (a) => a.cls.includes('sheet') && a.frames.includes('opacity')
+    );
+    expect(exit, 'exit animation').toBeTruthy();
+    expect(exit!.duration).toBe(190); // 20 % under the 240 ms entrance
+    expect(exit!.easing).toBe('ease-out');
+    await item(page, 'croissant').getByTestId('quick-add').click();
+    await expect(page.getByTestId('cart-bar-count')).toHaveText('1');
+    await expect(page.locator('[data-ghost]')).toHaveCount(0);
+  });
+
+  test('toast: 190 ms in, 150 ms fade out; only one toast at a time', async ({ page }) => {
+    await recordAnimations(page);
+    await openMenu(page);
+    await item(page, 'croissant').getByTestId('quick-add').click();
+    const toast = page.getByTestId('toast');
+    await expect(toast).toBeVisible();
+    expect(
+      await toast.locator('.dtoast__t').evaluate((e) => getComputedStyle(e).animationDuration)
+    ).toBe('0.19s');
+    await item(page, 'croissant').getByTestId('quick-add').click();
+    await expect(toast).toHaveCount(1);
+    await expect(toast).toHaveCount(0, { timeout: 8000 });
+    const out = (await anims(page)).filter((a) => a.cls.includes('dtoast'));
+    expect(out).toHaveLength(1);
+    expect(out[0]!.duration).toBe(150);
+  });
+
+  test('reduced motion: sheets and toasts just go', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await recordAnimations(page);
+    await openMenu(page);
+    await item(page, 'latte').locator('.item__main').click();
+    await page.getByTestId('item-sheet').getByRole('button', { name: 'Close' }).click();
+    await expect(page.locator('dialog[open]')).toHaveCount(0);
+    await expect(page.locator('[data-ghost]')).toHaveCount(0);
+    await item(page, 'croissant').getByTestId('quick-add').click();
+    await expect(page.getByTestId('toast')).toHaveCount(0, { timeout: 8000 });
+    expect(await anims(page)).toEqual([]);
+  });
+});

@@ -44,3 +44,94 @@ export function pulse(el: Element | null | undefined, scale = 1.18, duration = 2
     { duration: Math.min(duration, 300), easing: MOTION.ease }
   );
 }
+
+/**
+ * Exit of a modal sheet without holding the page hostage: call it just BEFORE
+ * dialog.close(). It leaves a still copy of the sheet (a plain <div>: no dialog, no ids,
+ * no test ids, inert, aria-hidden, pointer-events: none) in the same place and fades it
+ * down and out while the real dialog is already closed, so the page under it takes taps
+ * at once. Removed when done. Nothing under reduced motion.
+ */
+export function ghostExit(
+  el: HTMLElement | null | undefined,
+  opts: { y?: number; duration?: number; scale?: number } = {}
+): void {
+  if (!el || reduceMotion() || typeof el.animate !== 'function') return;
+  const r = el.getBoundingClientRect();
+  if (!r.width || !r.height) return;
+  const g = document.createElement('div');
+  g.className = el.className;
+  g.innerHTML = el.innerHTML;
+  for (const n of [g, ...g.querySelectorAll('*')]) {
+    n.removeAttribute('id');
+    n.removeAttribute('data-testid');
+    n.removeAttribute('role');
+    n.removeAttribute('aria-live');
+    n.removeAttribute('name');
+  }
+  // keep what was on screen: scroll positions and typed values
+  const src = [...el.querySelectorAll<HTMLElement>('*')];
+  const dst = [...g.querySelectorAll<HTMLElement>('*')];
+  const ghostOf = (n: HTMLElement) => dst[src.indexOf(n)];
+  for (const n of src) {
+    if (n.scrollTop) ghostOf(n)?.setAttribute('data-ghost-scroll', String(n.scrollTop));
+    if (n instanceof HTMLInputElement || n instanceof HTMLTextAreaElement) {
+      const d = ghostOf(n) as HTMLInputElement | undefined;
+      if (d) d.value = n.value;
+    }
+  }
+  g.setAttribute('aria-hidden', 'true');
+  g.inert = true;
+  g.dataset.ghost = '';
+  Object.assign(g.style, {
+    position: 'fixed',
+    left: `${r.left}px`,
+    top: `${r.top}px`,
+    width: `${r.width}px`,
+    height: `${r.height}px`,
+    margin: '0',
+    inset: 'auto',
+    maxWidth: 'none',
+    maxHeight: 'none',
+    display: getComputedStyle(el).display,
+    flexDirection: getComputedStyle(el).flexDirection,
+    zIndex: '1000',
+    pointerEvents: 'none'
+  });
+  (el.parentElement ?? document.body).appendChild(g);
+  for (const n of g.querySelectorAll<HTMLElement>('[data-ghost-scroll]')) {
+    n.scrollTop = Number(n.dataset.ghostScroll);
+  }
+  const y = opts.y ?? 24;
+  const s = opts.scale ?? 1;
+  const a = g.animate(
+    [
+      { transform: 'none', opacity: 1 },
+      { transform: `translateY(${y}px) scale(${s})`, opacity: 0 }
+    ],
+    { duration: opts.duration ?? MOTION.exit, easing: MOTION.ease, fill: 'forwards' }
+  );
+  const done = () => g.remove();
+  a.onfinish = done;
+  a.oncancel = done;
+  setTimeout(done, (opts.duration ?? MOTION.exit) + 200); // belt and braces
+}
+
+/**
+ * Svelte out-transition for toasts: 150 ms fade (+ a small drop), 20 % shorter than the
+ * 180–190 ms entrance. The leaving toast stops taking taps and drops its test id and
+ * live role at once, so it never doubles up with the next one. `x` keeps a translateX
+ * the toast is positioned with.
+ */
+export function toastOut(node: HTMLElement, { x = '0px', y = 6 }: { x?: string; y?: number } = {}) {
+  node.style.pointerEvents = 'none';
+  node.inert = true;
+  node.removeAttribute('data-testid');
+  node.removeAttribute('role');
+  node.setAttribute('aria-hidden', 'true');
+  return {
+    duration: ms(MOTION.quickExit),
+    easing: MOTION.easeOut,
+    css: (t: number) => `opacity: ${t}; transform: translate(${x}, ${(1 - t) * y}px)`
+  };
+}

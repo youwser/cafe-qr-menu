@@ -2,7 +2,10 @@
   // The "Added …" toast, docked on top of a bottom bar (cart bar / pay bar), inside that
   // bar (Q6). It never floats over the menu rows: the bar grows upwards for a moment and
   // the page keeps the row just tapped above it. Screen readers get the live region.
+  // Leaving: a 150 ms fade (20 % under the 190 ms entrance) that takes no taps; a toast
+  // replaced by the next one just swaps.
   import { onMount } from 'svelte';
+  import { toastOut } from '#lib/motion.ts';
   import { live } from '../live.svelte.ts';
 
   // not an $effect: dock() reads and writes live.docks
@@ -11,10 +14,15 @@
 
 {#if live.toast}
   {@const toast = live.toast}
-  {#key toast.id}
-    <!-- the text is announced by the live region; a toast with an action (Undo) is
-         reachable like any other control -->
-    <div class="dtoast" aria-hidden={toast.action ? undefined : 'true'} data-testid="toast">
+  <!-- the text is announced by the live region; a toast with an action (Undo) is
+       reachable like any other control -->
+  <div
+    class="dtoast"
+    aria-hidden={toast.action ? undefined : 'true'}
+    data-testid="toast"
+    out:toastOut
+  >
+    {#key toast.id}
       <span class="dtoast__t" class:has-action={!!toast.action}
         >{toast.text}{#if toast.action}<button
             type="button"
@@ -26,8 +34,8 @@
             }}>{toast.action.label}</button
           >{/if}</span
       >
-    </div>
-  {/key}
+    {/key}
+  </div>
 {/if}
 
 <style>
@@ -49,7 +57,7 @@
     font-size: 0.9375rem;
     line-height: 1.35;
     overflow-wrap: anywhere;
-    animation: dtoast-in 0.18s ease-out;
+    animation: dtoast-in 0.19s ease-out;
   }
   .dtoast__t.has-action {
     gap: 12px;

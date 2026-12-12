@@ -1,14 +1,27 @@
 <script lang="ts">
   // The board's toast lives in its own strip under the scrolling page (staff layout):
   // while it shows, the page above is shorter, so the toast never covers a card's button.
+  // Leaving: a 150 ms fade (20 % under the 190 ms entrance); the strip keeps its room
+  // until the fade is done, and the leaving toast takes no taps.
   import { t } from '#lib/i18n/index.svelte.ts';
+  import { toastOut } from '#lib/motion.ts';
   import { staff } from '../store.svelte.ts';
+
+  let leaving = $state(false);
 </script>
 
-<div class="toastwrap" class:is-on={!!staff.toast} aria-live="polite">
+<div class="toastwrap" class:is-on={!!staff.toast || leaving} aria-live="polite">
   {#if staff.toast}
     {@const toast = staff.toast}
-    <div class="toast" class:is-error={toast.kind === 'error'} role="status" data-testid="toast">
+    <div
+      class="toast"
+      class:is-error={toast.kind === 'error'}
+      role="status"
+      data-testid="toast"
+      out:toastOut={{ y: 0 }}
+      onoutrostart={() => (leaving = true)}
+      onoutroend={() => (leaving = false)}
+    >
       <span>{toast.message}</span>
       {#if toast.undo}
         <button type="button" class="toast__undo" onclick={() => toast.undo?.()}
@@ -49,7 +62,7 @@
     border-radius: var(--pill);
     font-size: 1rem;
     box-shadow: 0 10px 24px rgba(58, 46, 38, 0.2);
-    animation: toast-in 0.2s ease-out both;
+    animation: toast-in 0.19s ease-out both;
   }
   .toast.is-error {
     background: var(--accent);

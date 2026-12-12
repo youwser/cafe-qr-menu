@@ -4,7 +4,7 @@
   import { onMount } from 'svelte';
   import { afterNavigate } from '$app/navigation';
   import { live } from '#lib/customer/live.svelte.ts';
-  import { MOTION, reduceMotion } from '#lib/motion.ts';
+  import { MOTION, reduceMotion, toastOut } from '#lib/motion.ts';
 
   let { children } = $props();
 
@@ -71,24 +71,27 @@
 <!-- floating only where no bottom bar shows it docked (DockedToast) -->
 {#if live.toast && live.docks === 0}
   {@const toast = live.toast}
-  {#key toast.id}
-    <div
-      class="toast"
-      class:has-action={!!toast.action}
-      aria-hidden={toast.action ? undefined : 'true'}
-      data-testid="toast"
-    >
-      {toast.text}{#if toast.action}<button
-          type="button"
-          class="toast__act"
-          onclick={() => {
-            const run = toast.action!.run;
-            live.hideToast();
-            run();
-          }}>{toast.action.label}</button
-        >{/if}
-    </div>
-  {/key}
+  <div
+    class="toast"
+    class:has-action={!!toast.action}
+    aria-hidden={toast.action ? undefined : 'true'}
+    data-testid="toast"
+    out:toastOut={{ x: '-50%' }}
+  >
+    {#key toast.id}
+      <span class="toast__in"
+        >{toast.text}{#if toast.action}<button
+            type="button"
+            class="toast__act"
+            onclick={() => {
+              const run = toast.action!.run;
+              live.hideToast();
+              run();
+            }}>{toast.action.label}</button
+          >{/if}</span
+      >
+    {/key}
+  </div>
 {/if}
 
 <style>
@@ -113,7 +116,13 @@
     box-shadow: var(--shadow-btn);
     font-size: 0.9375rem;
     pointer-events: none;
-    animation: toast-in 0.18s ease-out;
+    animation: toast-in 0.19s ease-out;
+  }
+  .toast__in {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    animation: toast-swap 0.19s ease-out;
   }
   .toast.has-action {
     gap: 12px;
@@ -130,6 +139,11 @@
     color: var(--ink);
     font-weight: 600;
   }
+  @keyframes toast-swap {
+    from {
+      opacity: 0;
+    }
+  }
   @keyframes toast-in {
     from {
       opacity: 0;
@@ -137,7 +151,8 @@
     }
   }
   @media (prefers-reduced-motion: reduce) {
-    .toast {
+    .toast,
+    .toast__in {
       animation: none;
     }
   }

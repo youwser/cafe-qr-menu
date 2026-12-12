@@ -283,13 +283,13 @@
   overflow-y: auto;
 }
 .staff-root .s-dialog[open] {
-  animation: s-dlg 0.4s var(--spring) both;
+  animation: s-dlg 0.24s ease-out both;
 }
 .staff-root .s-dialog::backdrop {
   background: rgba(58, 46, 38, 0.34);
 }
 .staff-root .s-dialog[open]::backdrop {
-  animation: s-dim 0.3s ease-out both;
+  animation: s-dim 0.24s ease-out both;
 }
 .staff-root .s-dialog__title {
   font-family: var(--font-head);

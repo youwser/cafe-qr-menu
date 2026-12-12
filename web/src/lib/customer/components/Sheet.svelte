@@ -10,6 +10,7 @@
   import { untrack, type Snippet } from 'svelte';
   import { pushState } from '$app/navigation';
   import { page } from '$app/state';
+  import { ghostExit } from '#lib/motion.ts';
   import { settle } from '../tapguard.ts';
 
   let {
@@ -87,9 +88,18 @@
       entry = ++nextEntry;
       pushState('', { ...untrack(() => page.state), sheet: entry });
     } else if (!open && d.open) {
-      d.close();
+      close();
     }
   });
+
+  /**
+   * Close with a short exit (190 ms, 20 % under the 240 ms rise): a still copy of the
+   * sheet fades down while the dialog is already closed, so the page takes taps at once.
+   */
+  function close() {
+    ghostExit(dialog, { y: 28 });
+    dialog?.close();
+  }
 
   // Back pressed while open: our entry is gone from the top of the history.
   $effect(() => {
@@ -97,7 +107,7 @@
     if (entry && top !== entry) {
       entry = 0;
       closingByBack = true;
-      dialog?.close();
+      close();
     }
   });
 
@@ -124,7 +134,7 @@
   }
 
   function onBackdrop(e: MouseEvent) {
-    if (e.target === dialog) dialog?.close();
+    if (e.target === dialog) close();
   }
 </script>
 
@@ -136,6 +146,7 @@
   aria-labelledby={labelledby}
   data-testid={testid}
   onclose={handleClose}
+  oncancel={() => ghostExit(dialog, { y: 28 })}
   onclick={onBackdrop}
 >
   {#if open}
@@ -198,7 +209,7 @@
     border-radius: 32px 32px 0 0;
     background: var(--surface);
     box-shadow: 0 -10px 40px rgba(58, 46, 38, 0.08);
-    animation: rise 0.5s cubic-bezier(0.2, 1.1, 0.4, 1) both;
+    animation: rise 0.24s ease-out both;
   }
   .sheet__foot {
     flex: none;

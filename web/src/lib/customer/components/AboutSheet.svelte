@@ -3,6 +3,7 @@
   // contact, straight from public.settings. A field that is NULL is simply not shown
   // (no empty headings); with nothing set the header offers no About button at all.
   // Demo builds show sample values, labelled as such.
+  import { ghostExit } from '#lib/motion.ts';
   import { t } from '#lib/i18n/index.svelte.ts';
   import type { Settings } from '#lib/api/public.ts';
   import Icon from './Icon.svelte';
@@ -40,8 +41,14 @@
       opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
       d.showModal();
       document.documentElement.classList.add('is-locked');
-    } else if (!open && d.open) d.close();
+    } else if (!open && d.open) close();
   });
+
+  /** Close with a short exit (a still copy fades down; the page is usable at once). */
+  function close() {
+    ghostExit(dialog, { y: 24 });
+    dialog?.close();
+  }
 
   function closed() {
     document.documentElement.classList.remove('is-locked');
@@ -56,8 +63,9 @@
   class="about"
   aria-labelledby="about-title"
   onclose={closed}
+  oncancel={() => ghostExit(dialog, { y: 24 })}
   onclick={(e) => {
-    if (e.target === dialog) dialog?.close();
+    if (e.target === dialog) close();
   }}
   data-testid="about-sheet"
 >
@@ -65,11 +73,8 @@
     <div class="about__in">
       <div class="about__top">
         <h2 class="head about__h" id="about-title">{t('about.title', { name })}</h2>
-        <button
-          type="button"
-          class="cbtn cbtn--line"
-          aria-label={t('app.close')}
-          onclick={() => dialog?.close()}><Icon name="close" size={16} stroke={1.8} /></button
+        <button type="button" class="cbtn cbtn--line" aria-label={t('app.close')} onclick={close}
+          ><Icon name="close" size={16} stroke={1.8} /></button
         >
       </div>
       {#if sample}<p class="sampletag" data-testid="about-sample">
@@ -140,7 +145,7 @@
     box-shadow: 0 -10px 40px rgba(58, 46, 38, 0.12);
   }
   .about[open] {
-    animation: about-up 0.35s cubic-bezier(0.2, 1.1, 0.4, 1) both;
+    animation: about-up 0.24s ease-out both;
   }
   .about::backdrop {
     background: var(--scrim);
