@@ -8,6 +8,7 @@
   //   - switching tabs is instant (the list is rebuilt, nothing slides).
   // A leaving card takes no taps (pointer-events in its keyframes: an Undo within the exit
   // gets the same element back, so the transitions change nothing else on it).
+  import { untrack } from 'svelte';
   import { flip } from 'svelte/animate';
   import { formatSen } from '#lib/shared.ts';
   import { MOTION, ms } from '#lib/motion.ts';
@@ -104,21 +105,30 @@
     const b = tabsEl?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]');
     if (b) thumb = { x: b.offsetLeft, w: b.offsetWidth };
   }
+  // measured in the next frame, never in the frame that shows the tap (an advance or a
+  // tab switch paints first; the thumb follows a frame later)
+  let thumbRaf = 0;
+  function placeThumbSoon() {
+    cancelAnimationFrame(thumbRaf);
+    thumbRaf = requestAnimationFrame(placeThumb);
+  }
   $effect(() => {
     void staff.tab;
     void staff.counts; // the count badges change the widths
-    placeThumb();
+    if (untrack(() => thumb)) placeThumbSoon();
+    else placeThumb(); // first placement: before the first paint
   });
   $effect(() => {
     const el = tabsEl;
     if (!el) return;
-    const ro = new ResizeObserver(placeThumb);
+    const ro = new ResizeObserver(placeThumbSoon);
     ro.observe(el);
     // glide only after the first placement has painted
     const raf = requestAnimationFrame(() => requestAnimationFrame(() => (thumbReady = true)));
     return () => {
       ro.disconnect();
       cancelAnimationFrame(raf);
+      cancelAnimationFrame(thumbRaf);
     };
   });
 

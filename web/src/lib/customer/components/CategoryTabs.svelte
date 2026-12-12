@@ -6,6 +6,7 @@
   // Horizontal scroll affordance (Q5): the strip fades out at an edge where more tabs
   // wait (data-more-start / data-more-end drive the mask), the next tab is left partly
   // visible, and the active tab is always scrolled fully into view.
+  import { untrack } from 'svelte';
   import { t } from '#lib/i18n/index.svelte.ts';
 
   let {
@@ -29,6 +30,13 @@
     const el = active ? nav?.querySelector<HTMLElement>(`[data-cat="${active}"]`) : null;
     ind = el ? el.offsetLeft + (el.offsetWidth - IND_W) / 2 : null;
   }
+  // after the first placement, measure in the next frame (never in the tap's own frame)
+  let indRaf = 0;
+  function placeIndSoon() {
+    if (untrack(() => ind) === null) return placeInd();
+    cancelAnimationFrame(indRaf);
+    indRaf = requestAnimationFrame(placeInd);
+  }
 
   function edges() {
     if (!nav) return;
@@ -47,7 +55,7 @@
     if (r.left < n.left + pad) nav.scrollLeft -= n.left + pad - r.left;
     else if (r.right > n.right - pad) nav.scrollLeft += r.right - (n.right - pad);
     edges();
-    placeInd();
+    placeIndSoon();
   });
 
   $effect(() => {
@@ -57,13 +65,14 @@
     placeInd();
     const ro = new ResizeObserver(() => {
       edges();
-      placeInd();
+      placeIndSoon();
     });
     ro.observe(nav);
     const raf = requestAnimationFrame(() => requestAnimationFrame(() => (indReady = true)));
     return () => {
       ro.disconnect();
       cancelAnimationFrame(raf);
+      cancelAnimationFrame(indRaf);
     };
   });
 </script>
