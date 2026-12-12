@@ -69,6 +69,84 @@ test('W1 the owner stars an item for the customer "Popular" row (with Undo)', as
   expect(ids).toEqual(['americano', 'latte', 'mocha', 'kopio', 'tehtarik', 'croissant']);
 });
 
+test('W9 board cards glide to their new places; W10 Undo slides the card back', async ({
+  page,
+  browserName
+}) => {
+  test.skip(browserName !== 'chromium', 'records Web Animations through an init script');
+  await recordAnimations(page);
+  await signIn(page);
+  await expect(card(page, 'A010')).toBeVisible();
+  await page.waitForTimeout(700); // tap guard after the shift prompt
+  await clear(page);
+
+  // A010 moves on: it slides out to the right, A011 and A012 glide into its place
+  await card(page, 'A010').getByTestId('advance').click();
+  await expect(card(page, 'A010')).toHaveCount(0);
+  let a = await anims(page);
+  const out = a.find((x) => x.slot === 'A010');
+  expect(out, 'A010 leaves').toBeTruthy();
+  expect(out!.duration).toBe(190);
+  expect(out!.frames).toContain('"pointerEvents":"none"');
+  const glides = a.filter(
+    (x) => (x.slot === 'A011' || x.slot === 'A012') && x.cls.includes('cardslot')
+  );
+  expect(glides.length, 'flip on the cards that moved').toBeGreaterThanOrEqual(2);
+  for (const g of glides) expect(g.duration).toBe(240);
+  const lastOut = a.filter((x) => x.slot === 'A010').at(-1)!;
+  const xs = [...lastOut.frames.matchAll(/translateX\((-?[\d.]+)px\)/g)].map((m) => Number(m[1]));
+  expect(Math.max(...xs)).toBeGreaterThan(40); // towards Preparing (right)
+
+  // toast Undo: A010 comes back from the right, into its old (first) place
+  await page.waitForTimeout(700);
+  await clear(page);
+  await page.getByTestId('toast').getByRole('button', { name: 'Undo' }).click();
+  await expect(card(page, 'A010')).toBeVisible();
+  a = await anims(page);
+  const back = a.find((x) => x.slot === 'A010' && x.cls.includes('cardslot') && startX(x) !== null);
+  expect(back, 'A010 slides back in').toBeTruthy();
+  expect(startX(back!)).toBeGreaterThan(40);
+  expect(back!.duration).toBe(240);
+  const first = await page.locator('.cardslot').first().getAttribute('data-slot');
+  const firstNo = await page
+    .locator('.cardslot')
+    .first()
+    .locator('[data-order-no]')
+    .getAttribute('data-order-no');
+  expect(first).toBeTruthy();
+  expect(firstNo).toBe('A010');
+
+  // switching tabs is instant: nothing slides
+  await page.waitForTimeout(700);
+  await clear(page);
+  await page.getByTestId('tab-preparing').click();
+  await expect(card(page, 'A008')).toBeVisible();
+  expect((await anims(page)).filter((x) => x.cls.includes('cardslot'))).toEqual([]);
+});
+
+test("W10 the card's own Undo slides it back towards the previous tab", async ({
+  page,
+  browserName
+}) => {
+  test.skip(browserName !== 'chromium', 'records Web Animations through an init script');
+  await recordAnimations(page);
+  await signIn(page);
+  await page.waitForTimeout(700);
+  await card(page, 'A012').getByTestId('advance').click();
+  await page.getByTestId('tab-preparing').click();
+  await expect(card(page, 'A012')).toBeVisible();
+  await page.waitForTimeout(700);
+  await clear(page);
+  await card(page, 'A012').getByRole('button', { name: /Undo/ }).click();
+  await expect(card(page, 'A012')).toHaveCount(0);
+  const out = (await anims(page)).filter((x) => x.slot === 'A012');
+  expect(out.length).toBeGreaterThan(0);
+  const xs = out.flatMap((x) =>
+    [...x.frames.matchAll(/translateX\((-?[\d.]+)px\)/g)].map((m) => Number(m[1]))
+  );
+  expect(Math.min(...xs)).toBeLessThan(-40); // towards New (left)
+});
+
 test('W7 the staff toast fades out in 150 ms and takes no taps while it goes', async ({
   page,
   browserName

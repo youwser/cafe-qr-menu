@@ -1,11 +1,17 @@
 <script lang="ts">
   // Order board: New / Preparing / Ready / Done. Live via Realtime (see store).
-  // Motion (#lib/motion.ts rules, off under reduced motion): when the list changes, the
-  // other cards glide to their new places (animate:flip, 240 ms ease-out); switching tabs
-  // is instant (the list is rebuilt, nothing glides).
+  // Motion (#lib/motion.ts rules, all off under reduced motion):
+  //   - when the list changes, the other cards glide to their new places (animate:flip);
+  //   - a card that moves on slides out towards its next tab, one sent back (Undo) slides
+  //     out towards the previous tab, and a card coming back by Undo slides in from the
+  //     tab it came from, into its old place (cards stay sorted by payment time);
+  //   - switching tabs is instant (the list is rebuilt, nothing slides).
+  // A leaving card takes no taps (pointer-events in its keyframes: an Undo within the exit
+  // gets the same element back, so the transitions change nothing else on it).
   import { flip } from 'svelte/animate';
   import { formatSen } from '#lib/shared.ts';
   import { MOTION, ms } from '#lib/motion.ts';
+  import type { OrderStatus } from '#lib/status.ts';
   import { methodShort } from '#lib/staff/format.ts';
   import { t } from '#lib/i18n/index.svelte.ts';
   import CashOrderSheet from '#lib/staff/components/CashOrderSheet.svelte';
@@ -25,6 +31,50 @@
 
   const list = $derived(ordersForTab(staff.orders, staff.tab, staff.today));
 
+  // ---- card motion ----------------------------------------------------------------
+  const RANK: Partial<Record<OrderStatus, number>> = {
+    received: 0,
+    preparing: 1,
+    ready: 2,
+    collected: 3,
+    cancelled: 3
+  };
+  const TAB_RANK: Record<BoardTab, number> = { new: 0, preparing: 1, ready: 2, done: 3 };
+  // statuses before / after the latest change (read by the transitions below, which run
+  // during the DOM update that follows the change)
+  let before = new Map<string, OrderStatus>();
+  let after = new Map<string, OrderStatus>();
+  $effect.pre(() => {
+    const next = new Map(staff.orders.map((o) => [o.id, o.status] as const));
+    before = after;
+    after = next;
+  });
+  /** -1: towards the tabs on the left, +1: the right, 0: neither (cancelled, new). */
+  function side(status: OrderStatus | undefined): number {
+    const r = status === undefined ? undefined : RANK[status];
+    return r === undefined ? 0 : Math.sign(r - TAB_RANK[staff.tab]);
+  }
+  const SHIFT = 56;
+  function cardIn(_node: Element, { id }: { id: string }) {
+    const d = side(before.get(id));
+    if (!d) return { duration: 0 };
+    return {
+      duration: ms(MOTION.enter),
+      easing: MOTION.easeOut,
+      css: (t: number, u: number) => `transform: translateX(${u * d * SHIFT}px); opacity: ${t}`
+    };
+  }
+  function cardOut(_node: Element, { id }: { id: string }) {
+    const d = side(after.get(id));
+    return {
+      duration: ms(MOTION.exit),
+      easing: MOTION.easeOut,
+      css: (t: number, u: number) =>
+        (d
+          ? `transform: translateX(${u * d * SHIFT}px); opacity: ${t}`
+          : `transform: scale(${0.96 + 0.04 * t}); opacity: ${t}`) + '; pointer-events: none'
+    };
+  }
   // what is still to be made across New + Preparing (Q13): shown on those two tabs only,
   // where it helps plan the drinks (Ready and Done are about handing over)
   const toMake = $derived(batchSummary(staff.orders));
@@ -216,6 +266,8 @@
           class="cardslot"
           data-slot={order.id}
           animate:flip={{ duration: ms(MOTION.enter), easing: MOTION.easeOut }}
+          in:cardIn={{ id: order.id }}
+          out:cardOut={{ id: order.id }}
         >
           <OrderCard {order} oncancel={(o) => (cancelling = o)} />
         </div>
