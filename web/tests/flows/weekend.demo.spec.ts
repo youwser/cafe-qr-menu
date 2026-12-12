@@ -5,8 +5,36 @@
  *   W7 shorter exits · W8 swipe down to close the item sheet.
  * Seed: Kopi-O, Latte, Americano, Teh Tarik and Butter Croissant are featured.
  */
-import { expect, test } from '@playwright/test';
-import { editDb, item, openMenu } from './helpers.ts';
+import { expect, test, type Page } from '@playwright/test';
+import { editDb, item, openMenu, resume } from './helpers.ts';
+
+/** Records every Web Animation started (element.animate, Svelte transitions, flip). */
+type Anim = { id: string; cls: string; frames: string; duration: number; easing: string };
+async function recordAnimations(page: Page) {
+  await page.addInitScript(() => {
+    const rec: unknown[] = [];
+    (window as unknown as { __anims: unknown[] }).__anims = rec;
+    const orig = Element.prototype.animate;
+    Element.prototype.animate = function (frames, opts) {
+      const o = typeof opts === 'number' ? { duration: opts } : (opts ?? {});
+      rec.push({
+        id: this.getAttribute('data-testid') ?? '',
+        cls: typeof this.className === 'string' ? this.className : '',
+        frames: JSON.stringify(frames),
+        duration: Number(o.duration ?? 0),
+        easing: String(o.easing ?? 'linear')
+      });
+      return orig.call(this, frames, opts);
+    };
+  });
+}
+/** Animations that move something (Svelte also starts empty 0 ms ones for timing). */
+const anims = async (page: Page) =>
+  (
+    (await page.evaluate(() => (window as unknown as { __anims: unknown[] }).__anims)) as Anim[]
+  ).filter((a) => a.duration > 0 && a.frames !== '[]');
+/** No keyframe scales below 1 or past the peak and back (no bounce). */
+const scales = (a: Anim) => [...a.frames.matchAll(/scale\(([\d.]+)\)/g)].map((m) => Number(m[1]));
 
 const popular = (page: import('@playwright/test').Page) => page.getByTestId('popular');
 const pcard = (page: import('@playwright/test').Page, id: string) =>
@@ -118,5 +146,110 @@ test.describe('W2 one-tap Add and Customise on Popular items', () => {
     await expect(popular(page).getByTestId('popular-customise')).toHaveCount(0);
     await pcard(page, 'latte').getByRole('button', { name: /Latte/ }).click();
     await expect(page.getByTestId('sheet-paused')).toBeVisible();
+  });
+});
+
+test.describe('W5 add and ready feedback', () => {
+  test('the cart bar count pulses (≤ 300 ms, ease-out, no bounce) on every add', async ({
+    page
+  }) => {
+    await recordAnimations(page);
+    await openMenu(page);
+    await pcard(page, 'croissant').getByTestId('popular-add').click();
+    await expect(page.getByTestId('cart-bar-count')).toHaveText('1');
+    await pcard(page, 'latte').getByTestId('popular-add').click();
+    await expect(page.getByTestId('cart-bar-count')).toHaveText('2');
+    const pulses = (await anims(page)).filter((a) => a.id === 'cart-bar-count');
+    expect(pulses).toHaveLength(2);
+    for (const a of pulses) {
+      expect(a.duration).toBeGreaterThanOrEqual(150);
+      expect(a.duration).toBeLessThanOrEqual(300);
+      expect(a.easing).toBe('ease-out');
+      expect(Math.min(...scales(a))).toBe(1);
+    }
+    // nothing else on the bar bounces any more
+    expect((await anims(page)).filter((a) => a.id === 'cart-bar')).toEqual([]);
+  });
+
+  test('Popular Add crossfades "+ Add" to "✓ Added" (≤ 200 ms, soft blur), then back', async ({
+    page
+  }) => {
+    await openMenu(page);
+    const add = pcard(page, 'tehtarik').getByTestId('popular-add');
+    const ok = add.locator('.lay--ok');
+    const plus = add.locator('.lay--add');
+    const box0 = (await add.boundingBox())!;
+    // tap and read the styles in the same frame (the label reverts after 1.4 s)
+    const st = await add.evaluate(async (el) => {
+      (el as HTMLElement).click();
+      await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+      const dur = (sel: string) =>
+        Math.max(
+          ...getComputedStyle(el.querySelector(sel)!)
+            .transitionDuration.split(',')
+            .map((x) => Number.parseFloat(x))
+        );
+      return { state: el.getAttribute('data-state'), in: dur('.lay--ok'), out: dur('.lay--add') };
+    });
+    expect(st).toEqual({ state: 'added', in: 0.18, out: 0.15 }); // ≤ 200 ms in, shorter out
+    expect(await ok.evaluate((e) => getComputedStyle(e).transitionProperty)).toContain('filter');
+    await expect(ok).toHaveCSS('opacity', '1');
+    await expect(plus).toHaveCSS('opacity', '0');
+    await expect(plus).toHaveCSS('filter', 'blur(2px)');
+    await expect(ok).toContainText('Added');
+    const box1 = (await add.boundingBox())!;
+    expect(box1.width).toBeCloseTo(box0.width, 0); // no size change
+    // still tappable while it says Added
+    await add.click();
+    await expect(page.getByTestId('cart-bar-count')).toHaveText('2');
+    await expect(add).toHaveAttribute('data-state', 'idle', { timeout: 4000 });
+    await expect(plus).toHaveCSS('opacity', '1');
+    await expect(add).toHaveAccessibleName('Add Teh Tarik');
+  });
+
+  test('the order pill pulses once when the order turns Ready', async ({ page }) => {
+    await recordAnimations(page);
+    await openMenu(page);
+    await item(page, 'croissant').getByTestId('quick-add').click();
+    await page.getByTestId('cart-bar').click();
+    await page.getByTestId('pickup-name').fill('Farah');
+    await page.getByTestId('pay').click();
+    await page.getByTestId('mock-pay').click();
+    await expect(page.getByTestId('order-no')).toBeVisible();
+    await page.getByTestId('demo-advance').click(); // preparing
+    await page.goto('/');
+    const pill = page.getByTestId('order-pill');
+    await expect(pill).toHaveAttribute('data-status', 'preparing');
+    expect((await anims(page)).filter((a) => a.id === 'order-pill')).toEqual([]);
+    await editDb(
+      page,
+      `for (const o of db.orders) if (o.pickup_name === 'Farah') o.status = 'ready';`
+    );
+    await resume(page);
+    await expect(pill).toHaveAttribute('data-status', 'ready');
+    const p = (await anims(page)).filter((a) => a.id === 'order-pill');
+    expect(p).toHaveLength(1);
+    expect(p[0]!.duration).toBeLessThanOrEqual(300);
+    expect(p[0]!.easing).toBe('ease-out');
+    expect(Math.min(...scales(p[0]!))).toBe(1);
+  });
+
+  test('reduced motion: no pulses, no crossfade; the count and the label still change at once', async ({
+    page
+  }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await recordAnimations(page);
+    await openMenu(page);
+    const add = pcard(page, 'latte').getByTestId('popular-add');
+    await add.click();
+    await expect(page.getByTestId('cart-bar-count')).toHaveText('1');
+    await expect(add).toHaveAttribute('data-state', 'added');
+    expect(
+      Number.parseFloat(
+        await add.locator('.lay--ok').evaluate((e) => getComputedStyle(e).transitionDuration)
+      )
+    ).toBeLessThan(0.001);
+    await expect(add.locator('.lay--ok')).toHaveCSS('opacity', '1');
+    expect(await anims(page)).toEqual([]);
   });
 });

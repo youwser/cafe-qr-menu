@@ -179,10 +179,15 @@
     sheetItem = item;
   }
 
-  function quickAdd(item: MenuItem) {
-    if (item.sold_out || menuStore.paused || blocked()) return;
-    if (addLine({ item_id: item.id, qty: 1, options: defaultOptions(item), note: null }, item.name))
-      void keepRowClear(item.id);
+  function quickAdd(item: MenuItem, opts: { fromRow?: boolean } = { fromRow: true }): boolean {
+    if (item.sold_out || menuStore.paused || blocked()) return false;
+    const ok = addLine(
+      { item_id: item.id, qty: 1, options: defaultOptions(item), note: null },
+      item.name
+    );
+    // only the menu row can end up under the cart bar (the Popular strip is at the top)
+    if (ok && opts.fromRow) void keepRowClear(item.id);
+    return ok;
   }
 
   /** "−" on a menu row: one less of the most recently added line of that item. */
@@ -306,7 +311,12 @@
     {/if}
 
     {#if popularRow.length}
-      <PopularRow items={popularRow} browse={menuStore.paused} onopen={open} onadd={quickAdd} />
+      <PopularRow
+        items={popularRow}
+        browse={menuStore.paused}
+        onopen={open}
+        onadd={(i) => quickAdd(i, { fromRow: false })}
+      />
     {/if}
 
     {#if !searching}

@@ -6,6 +6,10 @@
   // "Add" puts the item in the order in one tap with its default options (hot, regular,
   // normal sugar, no extras); "Customise" opens the item page. While online ordering is
   // paused the cards can only be opened.
+  // After an Add the button's "+ Add" crossfades to "✓ Added" (180 ms, a soft blur) for
+  // a moment, then back. Both labels share one grid cell, so the button never changes
+  // size, and it stays tappable throughout (another tap adds another one). Reduced
+  // motion: the label swaps instantly.
   import type { MenuItem } from '#lib/customer/types.ts';
   import { t } from '#lib/i18n/index.svelte.ts';
   import { formatSen } from '#lib/shared.ts';
@@ -23,8 +27,26 @@
     /** Online ordering paused: no Add / Customise. */
     browse?: boolean;
     onopen: (item: MenuItem) => void;
-    onadd: (item: MenuItem) => void;
+    /** Returns true when the item went into the order. */
+    onadd: (item: MenuItem) => boolean;
   } = $props();
+
+  const ADDED_MS = 1400;
+  let added = $state<Record<string, boolean>>({});
+  // not reactive: timer handles only
+  const timers: Record<string, ReturnType<typeof setTimeout>> = {};
+
+  function add(item: MenuItem) {
+    if (!onadd(item)) return;
+    clearTimeout(timers[item.id]);
+    added[item.id] = true;
+    timers[item.id] = setTimeout(() => {
+      added[item.id] = false;
+      delete timers[item.id];
+    }, ADDED_MS);
+  }
+
+  $effect(() => () => Object.values(timers).forEach((x) => clearTimeout(x)));
 </script>
 
 <section class="popular" aria-labelledby="popular-h" data-testid="popular">
@@ -49,10 +71,16 @@
             <button
               type="button"
               class="add"
+              class:is-added={added[item.id]}
               aria-label={t('menu.add', { name: item.name })}
-              onclick={() => onadd(item)}
+              onclick={() => add(item)}
               data-testid="popular-add"
-              ><Icon name="plus" size={14} stroke={2} /><span>{t('menu.addShort')}</span></button
+              data-state={added[item.id] ? 'added' : 'idle'}
+              ><span class="lay lay--add"
+                ><Icon name="plus" size={14} stroke={2} />{t('menu.addShort')}</span
+              ><span class="lay lay--ok" aria-hidden="true"
+                ><Icon name="check" size={14} stroke={2.2} />{t('menu.addedShort')}</span
+              ></button
             >
             {#if needsOptions(item)}
               <button
@@ -141,9 +169,8 @@
   }
   /* quiet roasted-brown pill: red stays for the next step (the cart bar) */
   .add {
-    display: inline-flex;
+    display: inline-grid;
     align-items: center;
-    gap: 6px;
     min-height: 44px;
     padding: 0 14px;
     border-radius: var(--pill);
@@ -151,6 +178,33 @@
     color: var(--surface);
     font-size: 0.875rem;
     font-weight: 600;
+  }
+  /* both labels in one cell: the wider one sets the size, so nothing moves */
+  .lay {
+    grid-area: 1 / 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    transition:
+      opacity 150ms ease-out,
+      filter 150ms ease-out;
+  }
+  .lay--ok {
+    opacity: 0;
+    filter: blur(2px);
+  }
+  /* .add.is-added / .add:not(): one class more than the base rules (scoped selectors
+     tie otherwise, and the minifier may reorder them) */
+  .add.is-added .lay--ok,
+  .add:not(.is-added) .lay--add {
+    opacity: 1;
+    filter: none;
+    transition-duration: 180ms;
+  }
+  .add.is-added .lay--add {
+    opacity: 0;
+    filter: blur(2px);
   }
   .cust {
     min-height: 44px;

@@ -44,6 +44,7 @@ export const en = {
   'menu.popular': 'Popular today',
   'menu.popularRow': 'Popular',
   'menu.addShort': 'Add',
+  'menu.addedShort': 'Added',
   'menu.customise': 'Customise {name}',
   'menu.customiseShort': 'Customise',
   'menu.open': 'Open',
