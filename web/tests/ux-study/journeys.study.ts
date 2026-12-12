@@ -121,7 +121,9 @@ const PERSONAS: Record<string, (s: Subject) => Promise<void>> = {
     await s.tap(sheet.getByTestId('item-add'), 'save edit');
     await sheet.waitFor({ state: 'hidden' });
     const amer = s.page.getByTestId('cart-line').filter({ hasText: 'Americano' });
-    await s.tap(amer.getByTestId('line-remove'), 'remove americano');
+    // a line with a problem has its own Remove; otherwise "−" at 1 removes the line
+    const rm = amer.getByTestId('line-remove');
+    await s.tap((await rm.count()) ? rm : amer.getByTestId('line-qty-less'), 'remove americano');
     await amer.waitFor({ state: 'detached' });
     const field = s.page.getByTestId('pickup-name');
     await s.tap(field, 'name field');
