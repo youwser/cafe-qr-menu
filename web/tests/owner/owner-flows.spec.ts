@@ -628,7 +628,12 @@ test('S11 rush: 20 orders on the board, scrolling and tapping stay smooth', asyn
         const cardEl = btn.closest('[data-testid="order-card"]')!;
         const t0 = performance.now();
         const mo = new MutationObserver(() => {
-          if (!cardEl.isConnected || (btn as HTMLButtonElement).disabled) {
+          // gone, disabled, or already sliding out (Svelte makes a leaving card inert)
+          if (
+            !cardEl.isConnected ||
+            (btn as HTMLButtonElement).disabled ||
+            cardEl.closest('[inert]')
+          ) {
             mo.disconnect();
             requestAnimationFrame(() => resolve(performance.now() - t0));
           }

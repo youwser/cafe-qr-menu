@@ -45,6 +45,14 @@ export function pulse(el: Element | null | undefined, scale = 1.18, duration = 2
   );
 }
 
+const ghosts = new Set<HTMLElement>();
+
+/** A ghost belongs to its page: drop any still fading when the app navigates. */
+export function clearGhosts(): void {
+  for (const g of ghosts) g.remove();
+  ghosts.clear();
+}
+
 /**
  * Exit of a modal sheet without holding the page hostage: call it just BEFORE
  * dialog.close(). It leaves a still copy of the sheet (a plain <div>: no dialog, no ids,
@@ -100,6 +108,7 @@ export function ghostExit(
     pointerEvents: 'none'
   });
   (el.parentElement ?? document.body).appendChild(g);
+  ghosts.add(g);
   for (const n of g.querySelectorAll<HTMLElement>('[data-ghost-scroll]')) {
     n.scrollTop = Number(n.dataset.ghostScroll);
   }
@@ -112,7 +121,10 @@ export function ghostExit(
     ],
     { duration: opts.duration ?? MOTION.exit, easing: MOTION.ease, fill: 'forwards' }
   );
-  const done = () => g.remove();
+  const done = () => {
+    g.remove();
+    ghosts.delete(g);
+  };
   a.onfinish = done;
   a.oncancel = done;
   setTimeout(done, (opts.duration ?? MOTION.exit) + 200); // belt and braces

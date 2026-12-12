@@ -2,9 +2,9 @@
   // Shell for the customer pages (menu, cart, status, mock gateway): one polite live
   // region + toast, and the DEMO bar in demo builds only.
   import { onMount } from 'svelte';
-  import { afterNavigate } from '$app/navigation';
+  import { afterNavigate, beforeNavigate } from '$app/navigation';
   import { live } from '#lib/customer/live.svelte.ts';
-  import { MOTION, reduceMotion, toastOut } from '#lib/motion.ts';
+  import { clearGhosts, MOTION, reduceMotion, toastOut } from '#lib/motion.ts';
 
   let { children } = $props();
 
@@ -18,6 +18,9 @@
 
   // A toast belongs to the page it was shown on: the "Added …" toast must not follow
   // the customer onto the cart, over the name field (shallow sheet routes keep it).
+  // a fading sheet copy belongs to the page it closed on
+  beforeNavigate(() => clearGhosts());
+
   afterNavigate((nav) => {
     if (nav.from && nav.from.url.pathname !== nav.to?.url.pathname) live.hideToast();
     slide(
@@ -65,7 +68,9 @@
   <div class="demoslot">{#await demoBar then m}<m.default />{/await}</div>
 {/if}
 
-{@render children()}
+<!-- clips sideways only (no scroll box: sticky tabs and fixed bars behave as before), so
+     a page sliding in never makes the page wider (phones would zoom out for that) -->
+<div class="pageclip">{@render children()}</div>
 
 <div class="sr-only" aria-live="polite" aria-atomic="true" data-testid="live">{live.message}</div>
 <!-- floating only where no bottom bar shows it docked (DockedToast) -->
@@ -95,6 +100,9 @@
 {/if}
 
 <style>
+  .pageclip {
+    overflow-x: clip;
+  }
   .demoslot {
     min-height: 57px;
   }

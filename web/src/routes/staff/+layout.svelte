@@ -3,7 +3,8 @@
   // Each page draws its own top bar with StaffHeader (live state, clock, banners).
   // Owns the live connection so the chime and board keep working on every staff page.
   import { onDestroy, onMount } from 'svelte';
-  import { afterNavigate, goto } from '$app/navigation';
+  import { afterNavigate, beforeNavigate, goto } from '$app/navigation';
+  import { clearGhosts } from '#lib/motion.ts';
   import { resolve } from '$app/paths';
   import { page } from '$app/state';
   import { BRAND_FALLBACK, DEMO, isConfigured } from '#lib/config.ts';
@@ -16,6 +17,8 @@
   let { children } = $props();
   /** The page scrolls in here, above the toast strip (the toast never covers a control). */
   let scroller = $state<HTMLElement | null>(null);
+
+  beforeNavigate(() => clearGhosts());
 
   afterNavigate((nav) => {
     // a new staff page starts at its top (the scroller outlives the page)
