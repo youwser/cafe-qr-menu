@@ -253,3 +253,89 @@ test.describe('W5 add and ready feedback', () => {
     expect(await anims(page)).toEqual([]);
   });
 });
+
+test.describe('W6 slide direction', () => {
+  const slides = async (page: Page) =>
+    (await anims(page)).filter((a) => a.cls.includes('cust') && a.frames.includes('translateX'));
+
+  test('menu → cart → status slides forward, Back slides back; no View Transition', async ({
+    page
+  }) => {
+    await recordAnimations(page);
+    await page.addInitScript(() => {
+      const d = document as unknown as { startViewTransition?: unknown; __vt?: number };
+      d.__vt = 0;
+      if (d.startViewTransition) d.startViewTransition = () => (d.__vt = (d.__vt ?? 0) + 1);
+    });
+    await openMenu(page);
+    expect(await slides(page)).toEqual([]); // first load: no slide
+    await item(page, 'croissant').getByTestId('quick-add').click();
+    await page.getByTestId('cart-bar').click();
+    await expect(page).toHaveURL(/\/cart$/);
+    await expect(page.locator('main.cust')).toHaveAttribute('data-slide', 'forward');
+    let s = await slides(page);
+    expect(s).toHaveLength(1);
+    expect(s[0]!.frames).toContain('translateX(24px)');
+    expect(s[0]!.duration).toBeGreaterThanOrEqual(150);
+    expect(s[0]!.duration).toBeLessThanOrEqual(300);
+    expect(s[0]!.easing).toBe('ease-out');
+
+    await page.goBack();
+    await expect(item(page, 'latte')).toBeVisible();
+    await expect(page.locator('main.cust')).toHaveAttribute('data-slide', 'back');
+    s = await slides(page);
+    expect(s.at(-1)!.frames).toContain('translateX(-24px)');
+
+    await page.getByTestId('cart-bar').click();
+    await page.getByTestId('pickup-name').fill('Mei');
+    await page.getByTestId('pay').click();
+    await page.getByTestId('mock-pay').click();
+    await expect(page.getByTestId('order-no')).toBeVisible();
+    await expect(page.locator('main.cust')).toHaveAttribute('data-slide', 'forward');
+    expect(await page.evaluate(() => (document as unknown as { __vt: number }).__vt)).toBe(0);
+  });
+
+  test('taps work while the page slides in', async ({ page }) => {
+    // stretch the slide 10× (test only) so the taps surely land while it moves
+    await page.addInitScript(() => {
+      const orig = Element.prototype.animate;
+      Element.prototype.animate = function (frames, opts) {
+        const slow =
+          this.matches('main.cust') && typeof opts === 'object' && opts?.duration
+            ? { ...opts, duration: Number(opts.duration) * 10 }
+            : opts;
+        return orig.call(this, frames, slow);
+      };
+    });
+    await openMenu(page);
+    await item(page, 'croissant').getByTestId('quick-add').click();
+    await page.getByTestId('cart-bar').click();
+    await expect(page.locator('main.cust')).toHaveAttribute('data-slide', 'forward');
+    const running = () =>
+      page.evaluate(() =>
+        document
+          .querySelector('main.cust')!
+          .getAnimations()
+          .some((a) => a.playState === 'running')
+      );
+    expect(await running()).toBe(true);
+    // a real tap at the field's spot (Playwright's click() would wait for it to stop)
+    const b = (await page.getByTestId('pickup-name').boundingBox())!;
+    await page.touchscreen.tap(b.x + b.width / 2, b.y + b.height / 2);
+    await page.keyboard.type('Ali');
+    await expect(page.getByTestId('pickup-name')).toHaveValue('Ali');
+    expect(await running()).toBe(true); // all of that happened while it was moving
+  });
+
+  test('reduced motion: no slide', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await recordAnimations(page);
+    await openMenu(page);
+    await item(page, 'croissant').getByTestId('quick-add').click();
+    await page.getByTestId('cart-bar').click();
+    await expect(page).toHaveURL(/\/cart$/);
+    await page.goBack();
+    await expect(item(page, 'latte')).toBeVisible();
+    expect(await slides(page)).toEqual([]);
+  });
+});

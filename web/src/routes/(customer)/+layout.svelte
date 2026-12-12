@@ -4,6 +4,7 @@
   import { onMount } from 'svelte';
   import { afterNavigate } from '$app/navigation';
   import { live } from '#lib/customer/live.svelte.ts';
+  import { MOTION, reduceMotion } from '#lib/motion.ts';
 
   let { children } = $props();
 
@@ -19,7 +20,40 @@
   // the customer onto the cart, over the name field (shallow sheet routes keep it).
   afterNavigate((nav) => {
     if (nav.from && nav.from.url.pathname !== nav.to?.url.pathname) live.hideToast();
+    slide(
+      nav.from?.url.pathname,
+      nav.to?.url.pathname,
+      nav.type,
+      nav.type === 'popstate' ? nav.delta : undefined
+    );
   });
+
+  /**
+   * Direction of travel: menu → cart → (gateway) → status slides in from the right
+   * (forward), Back slides in from the left. Only the incoming page moves (24 px and a
+   * fade, 240 ms ease-out): the old page is already gone in an SPA, so there is no exit
+   * to shorten. Not the View Transitions API: while one runs, taps hit the root instead
+   * of the page (it would block taps). The bars at the bottom live outside <main>, so
+   * the transform never moves them. Off under reduced motion.
+   */
+  const depth = (p: string) =>
+    p.includes('/order/') ? 3 : p.includes('/pay/') ? 2 : p.endsWith('/cart') ? 1 : 0;
+  function slide(from: string | undefined, to: string | undefined, type: string, delta?: number) {
+    if (!from || !to || from === to || reduceMotion()) return;
+    const back = type === 'popstate' ? (delta ?? 0) < 0 : depth(to) < depth(from);
+    const forward = type === 'popstate' ? (delta ?? 0) > 0 : depth(to) > depth(from);
+    if (!back && !forward) return;
+    const main = document.querySelector<HTMLElement>('main.cust');
+    if (!main || typeof main.animate !== 'function') return;
+    main.dataset.slide = back ? 'back' : 'forward';
+    main.animate(
+      [
+        { transform: `translateX(${back ? -24 : 24}px)`, opacity: 0.6 },
+        { transform: 'none', opacity: 1 }
+      ],
+      { duration: MOTION.enter, easing: MOTION.ease }
+    );
+  }
 
   // Inline MODE check so production builds drop the demo bar and its import entirely.
   const demoBar =
