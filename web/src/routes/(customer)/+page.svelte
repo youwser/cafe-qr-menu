@@ -34,6 +34,7 @@
   import ItemSheet from '#lib/customer/components/ItemSheet.svelte';
   import OrderPill from '#lib/customer/components/OrderPill.svelte';
   import PopularRow from '#lib/customer/components/PopularRow.svelte';
+  import MenuSkeleton from '#lib/customer/components/MenuSkeleton.svelte';
   import SearchBox from '#lib/customer/components/SearchBox.svelte';
 
   let q = $state('');
@@ -278,7 +279,7 @@
       onretry={() => menuStore.load()}
     />
   {:else if !menu}
-    <p class="state" aria-busy="true">{t('app.loading')}</p>
+    <MenuSkeleton />
   {:else}
     {#if menuStore.paused}
       <div class="pad">
@@ -436,10 +437,6 @@
   }
   .tip {
     padding: 14px var(--gutter) 0;
-  }
-  .state {
-    margin: 24px var(--gutter);
-    color: var(--ink2);
   }
   .pillrow {
     margin: 16px var(--gutter) 0;
