@@ -61,3 +61,62 @@ test.describe('W1 Popular row', () => {
     await expect(popular(page)).toHaveCount(0);
   });
 });
+
+test.describe('W2 one-tap Add and Customise on Popular items', () => {
+  test('Add puts the item in the order with its default options, in one tap', async ({ page }) => {
+    await openMenu(page);
+    const add = pcard(page, 'latte').getByTestId('popular-add');
+    await expect(add).toHaveAccessibleName('Add Latte');
+    await add.click();
+    await expect(page.getByTestId('toast')).toContainText('Added Latte');
+    await expect(page.getByTestId('cart-bar-count')).toHaveText('1');
+    await expect(page.getByTestId('cart-bar-total')).toHaveText('RM 12.00');
+    await expect(page.getByTestId('item-sheet')).toBeHidden();
+    // no-options item too
+    await pcard(page, 'croissant').getByTestId('popular-add').click();
+    await expect(page.getByTestId('cart-bar-count')).toHaveText('2');
+    await page.getByTestId('cart-bar').click();
+    const latte = page.getByTestId('cart-line').filter({ hasText: 'Latte' });
+    await expect(latte).toContainText('Hot');
+    await expect(latte).toContainText('RM 12.00');
+    await expect(
+      page.getByTestId('cart-line').filter({ hasText: 'Butter Croissant' })
+    ).toBeVisible();
+  });
+
+  test('Customise opens the item page with the defaults picked; no Customise without options', async ({
+    page
+  }) => {
+    await openMenu(page);
+    const cust = pcard(page, 'americano').getByTestId('popular-customise');
+    await expect(cust).toHaveAccessibleName('Customise Americano');
+    await cust.click();
+    const sheet = page.getByTestId('item-sheet');
+    await expect(sheet).toBeVisible();
+    await expect(page.locator('#item-sheet-title')).toHaveText('Americano');
+    await expect(sheet.locator('input[name=temp][value=hot]')).toBeChecked();
+    await expect(sheet.locator('input[name=size][value=regular]')).toBeChecked();
+    await expect(sheet.locator('input[name=sugar][value="100"]')).toBeChecked();
+    await sheet.locator('label:has(input[value=iced])').click();
+    await sheet.getByTestId('item-add').click();
+    await expect(page.getByTestId('toast')).toContainText('Americano');
+    await expect(page.getByTestId('cart-bar-total')).toHaveText('RM 10.00');
+    await expect(pcard(page, 'croissant').getByTestId('popular-customise')).toHaveCount(0);
+    for (const b of await popular(page).getByRole('button').all()) {
+      const box = (await b.boundingBox())!;
+      expect(Math.min(box.width, box.height), await b.innerText()).toBeGreaterThanOrEqual(44);
+    }
+  });
+
+  test('while online ordering is paused the cards can be opened, not added', async ({ page }) => {
+    await openMenu(page);
+    await editDb(page, `db.settings.onlinePaused = true;`);
+    await page.reload();
+    await expect(page.getByTestId('paused-banner')).toBeVisible();
+    await expect(pcard(page, 'latte')).toBeVisible();
+    await expect(popular(page).getByTestId('popular-add')).toHaveCount(0);
+    await expect(popular(page).getByTestId('popular-customise')).toHaveCount(0);
+    await pcard(page, 'latte').getByRole('button', { name: /Latte/ }).click();
+    await expect(page.getByTestId('sheet-paused')).toBeVisible();
+  });
+});

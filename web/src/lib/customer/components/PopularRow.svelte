@@ -3,17 +3,27 @@
   // (menu_items.featured) as small cards in one horizontal strip, so a first choice is
   // one glance away. The page hides the row when nothing is featured or while searching,
   // and leaves sold-out items out.
+  // "Add" puts the item in the order in one tap with its default options (hot, regular,
+  // normal sugar, no extras); "Customise" opens the item page. While online ordering is
+  // paused the cards can only be opened.
   import type { MenuItem } from '#lib/customer/types.ts';
   import { t } from '#lib/i18n/index.svelte.ts';
   import { formatSen } from '#lib/shared.ts';
+  import { needsOptions } from '../menu.ts';
+  import Icon from './Icon.svelte';
   import ItemPic from './ItemPic.svelte';
 
   let {
     items,
-    onopen
+    browse = false,
+    onopen,
+    onadd
   }: {
     items: MenuItem[];
+    /** Online ordering paused: no Add / Customise. */
+    browse?: boolean;
     onopen: (item: MenuItem) => void;
+    onadd: (item: MenuItem) => void;
   } = $props();
 </script>
 
@@ -34,6 +44,27 @@
           <span class="name">{item.name}</span>
           <span class="price">{formatSen(item.price_sen)}</span>
         </button>
+        {#if !browse}
+          <div class="card__acts">
+            <button
+              type="button"
+              class="add"
+              aria-label={t('menu.add', { name: item.name })}
+              onclick={() => onadd(item)}
+              data-testid="popular-add"
+              ><Icon name="plus" size={14} stroke={2} /><span>{t('menu.addShort')}</span></button
+            >
+            {#if needsOptions(item)}
+              <button
+                type="button"
+                class="cust"
+                aria-label={t('menu.customise', { name: item.name })}
+                onclick={() => onopen(item)}
+                data-testid="popular-customise">{t('menu.customiseShort')}</button
+              >
+            {/if}
+          </div>
+        {/if}
       </li>
     {/each}
   </ul>
@@ -63,7 +94,7 @@
   }
   .card {
     flex: none;
-    width: 9.5rem;
+    width: 11.5rem;
     display: flex;
     flex-direction: column;
     border-radius: var(--radius);
@@ -82,7 +113,7 @@
   .tile {
     width: 46px;
     height: 46px;
-    margin-bottom: 8px;
+    margin-bottom: 6px;
     border-radius: var(--radius-sm);
     background: var(--caramel);
     color: var(--stroke);
@@ -99,5 +130,35 @@
   .price {
     font-size: 0.875rem;
     color: var(--ink2);
+  }
+  .card__acts {
+    margin-top: auto;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 2px 4px;
+    padding: 0 8px 10px 10px;
+  }
+  /* quiet roasted-brown pill: red stays for the next step (the cart bar) */
+  .add {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 44px;
+    padding: 0 14px;
+    border-radius: var(--pill);
+    background: var(--ink);
+    color: var(--surface);
+    font-size: 0.875rem;
+    font-weight: 600;
+  }
+  .cust {
+    min-height: 44px;
+    padding: 0 6px;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: var(--label);
+    text-decoration: underline;
+    text-underline-offset: 3px;
   }
 </style>

@@ -24,6 +24,21 @@ describe('customer menu helpers', () => {
     expect(defaultOptions(byId('kopipeng'))).toEqual({ size: 'regular', sugar: 100 });
   });
 
+  it('every option group has a default, so a one-tap Add (Popular row) is a valid line', () => {
+    for (const i of items) {
+      const o = defaultOptions(i);
+      const c = optionChoices(i, DEMO_OPTIONS);
+      // a group the item offers always gets the first (no surcharge) choice
+      if (c.temps.length) expect(o.temp, i.id).toBe(c.temps[0]!.value);
+      if (c.sizes.length) expect(o.size, i.id).toBe(c.sizes[0]!.value);
+      if (c.sugars.length) expect(o.sugar, i.id).toBe(100);
+      expect(o.extras, i.id).toBeUndefined(); // extras: none by default
+      expect(unitPrice(cat(), { item_id: i.id, qty: 1, options: o, note: null }), i.id).toBe(
+        i.price_sen
+      );
+    }
+  });
+
   it('choices come from option_prices and hide inactive surcharges', () => {
     const c = optionChoices(byId('latte'), DEMO_OPTIONS);
     expect(c.temps).toEqual([

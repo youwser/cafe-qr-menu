@@ -305,7 +305,7 @@
     {/if}
 
     {#if popularRow.length}
-      <PopularRow items={popularRow} onopen={open} />
+      <PopularRow items={popularRow} browse={menuStore.paused} onopen={open} onadd={quickAdd} />
     {/if}
 
     {#if !searching}
