@@ -123,11 +123,16 @@ export function ghostExit(
  * 190 ms entrance, taking no taps while it fades. No DOM changes on purpose: a toast
  * shown again before the fade ends gets the same element back (Svelte reverses the
  * outro), so everything must undo itself; pointer-events lives in the keyframes, which
- * go away with the animation. `x` keeps a translateX the toast is positioned with.
+ * go away with the animation (Svelte also makes a leaving element inert). `x` keeps a
+ * translateX the toast is positioned with. `handoff`: the same toast lives on elsewhere
+ * (floating → docked on a bar): no fade, so there is only ever one toast on screen.
  */
-export function toastOut(_node: Element, { x = '0px', y = 6 }: { x?: string; y?: number } = {}) {
+export function toastOut(
+  _node: Element,
+  { x = '0px', y = 6, handoff = false }: { x?: string; y?: number; handoff?: boolean } = {}
+) {
   return {
-    duration: ms(MOTION.quickExit),
+    duration: handoff ? 0 : ms(MOTION.quickExit),
     easing: MOTION.easeOut,
     css: (t: number) =>
       `opacity: ${t}; transform: translate(${x}, ${(1 - t) * y}px); pointer-events: none`

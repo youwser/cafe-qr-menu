@@ -371,9 +371,27 @@ test.describe('W7 shorter exits for sheets and toasts', () => {
   test('toast: 190 ms in, 150 ms fade out; only one toast at a time', async ({ page }) => {
     await recordAnimations(page);
     await openMenu(page);
+    // the first add shows the toast floating, then on the cart bar that slides in: it
+    // moves there without a fade, so there is never a second toast on screen
+    await page.evaluate(() => {
+      const w = window as unknown as { __maxToasts: number };
+      w.__maxToasts = 0;
+      const tick = () => {
+        w.__maxToasts = Math.max(
+          w.__maxToasts,
+          document.querySelectorAll('[data-testid="toast"]').length
+        );
+        requestAnimationFrame(tick);
+      };
+      tick();
+    });
     await item(page, 'croissant').getByTestId('quick-add').click();
     const toast = page.getByTestId('toast');
     await expect(toast).toBeVisible();
+    await page.waitForTimeout(400);
+    expect(
+      await page.evaluate(() => (window as unknown as { __maxToasts: number }).__maxToasts)
+    ).toBe(1);
     expect(
       await toast.locator('.dtoast__t').evaluate((e) => getComputedStyle(e).animationDuration)
     ).toBe('0.19s');

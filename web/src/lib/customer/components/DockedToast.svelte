@@ -20,7 +20,7 @@
     class="dtoast"
     aria-hidden={toast.action ? undefined : 'true'}
     data-testid="toast"
-    out:toastOut
+    out:toastOut={{ handoff: !!live.toast }}
   >
     {#key toast.id}
       <span class="dtoast__t" class:has-action={!!toast.action}

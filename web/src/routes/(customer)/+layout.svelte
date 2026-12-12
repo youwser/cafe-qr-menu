@@ -76,7 +76,7 @@
     class:has-action={!!toast.action}
     aria-hidden={toast.action ? undefined : 'true'}
     data-testid="toast"
-    out:toastOut={{ x: '-50%' }}
+    out:toastOut={{ x: '-50%', handoff: !!live.toast }}
   >
     {#key toast.id}
       <span class="toast__in"
