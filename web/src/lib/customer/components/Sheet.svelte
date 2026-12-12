@@ -7,10 +7,12 @@
   // snippet (one compact line) is pinned instead.
   // It feels like a page, so it gets a history entry (SvelteKit shallow routing): the
   // phone's Back button / swipe-back closes it instead of leaving the site (C12).
+  // Swipe down (from the top of its content) closes it too; the × stays.
   import { untrack, type Snippet } from 'svelte';
   import { pushState } from '$app/navigation';
   import { page } from '$app/state';
   import { ghostExit } from '#lib/motion.ts';
+  import { swipeToClose } from '#lib/swipe.ts';
   import { settle } from '../tapguard.ts';
 
   let {
@@ -41,6 +43,7 @@
   } = $props();
 
   let dialog = $state<HTMLDialogElement>();
+  let scroller = $state<HTMLElement>();
   let opener: HTMLElement | null = null;
   /** Id of the history entry this sheet pushed while open (0 = none). */
   let entry = 0;
@@ -148,10 +151,14 @@
   onclose={handleClose}
   oncancel={() => ghostExit(dialog, { y: 28 })}
   onclick={onBackdrop}
+  use:swipeToClose={{ scroller: () => scroller ?? null, onclose: close }}
 >
   {#if open}
-    <div class="sheet__scroll">
-      {#if hero}<div class="sheet__hero" style:height="{heroHeight}px">{@render hero()}</div>{/if}
+    <div class="sheet__scroll" bind:this={scroller}>
+      {#if hero}<div class="sheet__hero" style:height="{heroHeight}px">
+          <span class="grab" aria-hidden="true" data-testid="sheet-grab"></span>
+          {@render hero()}
+        </div>{/if}
       <div class="sheet__body">{@render children()}</div>
       {#if footer && footStatic && slim}
         <div class="sheet__foot sheet__foot--inline" bind:this={foot}>{@render footer()}</div>
@@ -201,6 +208,17 @@
     display: grid;
     place-items: center;
     color: var(--stroke);
+  }
+  /* swipe-down affordance (the × is still the button to close) */
+  .grab {
+    position: absolute;
+    top: 8px;
+    left: 50%;
+    width: 40px;
+    height: 5px;
+    margin-left: -20px;
+    border-radius: var(--pill);
+    background: rgba(58, 46, 38, 0.22);
   }
   .sheet__body {
     flex: 1 0 auto;

@@ -6,7 +6,7 @@
  * Seed: Kopi-O, Latte, Americano, Teh Tarik and Butter Croissant are featured.
  */
 import { expect, test, type Page } from '@playwright/test';
-import { editDb, item, openMenu, resume } from './helpers.ts';
+import { editDb, item, openMenu, resume, touchDrag } from './helpers.ts';
 
 /** Records every Web Animation started (element.animate, Svelte transitions, flip). */
 type Anim = { id: string; cls: string; frames: string; duration: number; easing: string };
@@ -396,5 +396,64 @@ test.describe('W7 shorter exits for sheets and toasts', () => {
     await item(page, 'croissant').getByTestId('quick-add').click();
     await expect(page.getByTestId('toast')).toHaveCount(0, { timeout: 8000 });
     expect(await anims(page)).toEqual([]);
+  });
+});
+
+test.describe('W8 swipe down to close the item sheet', () => {
+  async function openLatte(page: Page) {
+    await openMenu(page);
+    await item(page, 'latte').locator('.item__main').click();
+    const sheet = page.getByTestId('item-sheet');
+    await expect(sheet).toBeVisible();
+    await expect(sheet.getByTestId('sheet-grab')).toBeVisible();
+    await page.waitForTimeout(300); // entrance done
+    const hero = (await sheet.locator('.sheet__hero').boundingBox())!;
+    return { sheet, start: { x: hero.x + hero.width / 2, y: hero.y + 60 } };
+  }
+
+  test('a long drag closes it (Back is not needed afterwards); the × is still there', async ({
+    page
+  }) => {
+    const { sheet, start } = await openLatte(page);
+    await expect(sheet.getByRole('button', { name: 'Close' })).toBeVisible();
+    await touchDrag(page, start, { dy: 260 }, 500);
+    await expect(sheet).toBeHidden();
+    await expect(page.locator('dialog[open]')).toHaveCount(0);
+    await expect(page).toHaveURL(/\/$/);
+    await expect(item(page, 'latte')).toBeVisible();
+  });
+
+  test('a short slow drag settles back; a short quick flick closes', async ({ page }) => {
+    const { sheet, start } = await openLatte(page);
+    await touchDrag(page, start, { dy: 50 }, 700);
+    await expect(sheet).toBeVisible();
+    await expect.poll(() => sheet.evaluate((e) => e.style.transform)).toBe('');
+    // CDP touch steps arrive ~50 ms apart: 2 big steps make a real flick (> 0.5 px/ms)
+    await touchDrag(page, start, { dy: 90 }, 20, 2);
+    await expect(sheet).toBeHidden();
+  });
+
+  test('inner scrolling still works: scrolled down, a downward drag scrolls; an upward drag scrolls too', async ({
+    page
+  }) => {
+    await page.setViewportSize({ width: 360, height: 520 }); // the options need scrolling
+    const { sheet } = await openLatte(page);
+    const sc = sheet.locator('.sheet__scroll');
+    const box = (await sc.boundingBox())!;
+    const mid = { x: box.x + box.width / 2, y: box.y + box.height * 0.6 };
+    // up: content scrolls, the sheet stays
+    await touchDrag(page, mid, { dy: -200 }, 400);
+    await expect(sheet).toBeVisible();
+    const down = await sc.evaluate((e) => e.scrollTop);
+    expect(down).toBeGreaterThan(40);
+    // scrolled down, then down again: content scrolls back, the sheet stays
+    await touchDrag(page, { x: mid.x, y: box.y + 80 }, { dy: 120 }, 400);
+    await expect(sheet).toBeVisible();
+    expect(await sc.evaluate((e) => e.scrollTop)).toBeLessThan(down);
+    expect(await sheet.evaluate((e) => e.style.transform)).toBe('');
+    // sideways over the chips: nothing closes
+    await sc.evaluate((e) => (e.scrollTop = 0));
+    await touchDrag(page, { x: box.x + 40, y: box.y + 80 }, { dx: 200, dy: 12 }, 300);
+    await expect(sheet).toBeVisible();
   });
 });
