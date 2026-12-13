@@ -150,3 +150,50 @@ export function toastOut(
       `opacity: ${t}; transform: translate(${x}, ${(1 - t) * y}px); pointer-events: none`
   };
 }
+
+/** Most cards that animate after one change of the board; the rest just jump. */
+export const GLIDE_CAP = 9;
+let glidesThisFrame = 0;
+let glideReset = false;
+
+/**
+ * Svelte `animate:` for the order board grid (replaces animate:flip there).
+ *   - a card that stays in its row slides sideways, one that stays in its column slides
+ *     up or down;
+ *   - a card that changes row and column (wrapping in the 3-column grid) does not slide
+ *     diagonally across its neighbours: it fades in at its new place;
+ *   - cards off screen before and after, and any beyond GLIDE_CAP in one change, jump:
+ *     one tap on a busy board starts a handful of animations, not dozens;
+ *   - nothing under reduced motion.
+ * No getComputedStyle per card (unlike svelte/animate's flip): the slots have no
+ * transform of their own.
+ */
+export function glide(
+  _node: Element,
+  { from, to }: { from: DOMRect; to: DOMRect },
+  params: { duration?: number } = {}
+): { duration: number; easing?: (t: number) => number; css?: (t: number, u: number) => string } {
+  const duration = ms(params.duration ?? MOTION.enter);
+  const dx = from.left - to.left;
+  const dy = from.top - to.top;
+  if (!duration || (Math.abs(dx) < 1 && Math.abs(dy) < 1)) return { duration: 0 };
+  const vh = typeof innerHeight === 'number' ? innerHeight : 1e6;
+  const off = (r: DOMRect) => r.bottom < 0 || r.top > vh;
+  if (off(from) && off(to)) return { duration: 0 };
+  if (!glideReset) {
+    glideReset = true;
+    requestAnimationFrame(() => {
+      glidesThisFrame = 0;
+      glideReset = false;
+    });
+  }
+  if (glidesThisFrame >= GLIDE_CAP) return { duration: 0 };
+  glidesThisFrame++;
+  const easing = MOTION.easeOut;
+  if (Math.abs(dy) < 2)
+    return { duration, easing, css: (_t, u) => `transform: translate(${u * dx}px, 0px);` };
+  if (Math.abs(dx) < 2)
+    return { duration, easing, css: (_t, u) => `transform: translate(0px, ${u * dy}px);` };
+  // changed row: crossfade in place
+  return { duration, easing, css: (t) => `opacity: ${t};` };
+}

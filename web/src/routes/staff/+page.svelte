@@ -1,7 +1,9 @@
 <script lang="ts">
   // Order board: New / Preparing / Ready / Done. Live via Realtime (see store).
   // Motion (#lib/motion.ts rules, all off under reduced motion):
-  //   - when the list changes, the other cards glide to their new places (animate:flip);
+  //   - when the list changes, the other cards glide to their new places (glide: sideways
+  //     within a row, up/down within a column; a card wrapping to another row fades in
+  //     at its new place instead of crossing its neighbours; capped per tap);
   //   - a card that moves on slides out towards its next tab, one sent back (Undo) slides
   //     out towards the previous tab, and a card coming back by Undo slides in from the
   //     tab it came from, into its old place (cards stay sorted by payment time);
@@ -9,9 +11,8 @@
   // A leaving card takes no taps (pointer-events in its keyframes: an Undo within the exit
   // gets the same element back, so the transitions change nothing else on it).
   import { untrack } from 'svelte';
-  import { flip } from 'svelte/animate';
   import { formatSen } from '#lib/shared.ts';
-  import { MOTION, ms } from '#lib/motion.ts';
+  import { glide, MOTION, ms } from '#lib/motion.ts';
   import type { OrderStatus } from '#lib/status.ts';
   import { methodShort } from '#lib/staff/format.ts';
   import { t } from '#lib/i18n/index.svelte.ts';
@@ -318,7 +319,7 @@
         <div
           class="cardslot"
           data-slot={order.id}
-          animate:flip={{ duration: ms(MOTION.enter), easing: MOTION.easeOut }}
+          animate:glide={{ duration: MOTION.enter }}
           in:cardIn={{ id: order.id }}
           out:cardOut={{ id: order.id }}
         >
