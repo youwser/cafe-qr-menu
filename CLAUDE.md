@@ -57,7 +57,7 @@ seems to need breaking one, stop and ask the project manager.
 - All writes go through SECURITY DEFINER RPCs with `set search_path = ''` and explicit
   `grant execute`. Owner RPCs: `advance_order(id, from)`, `undo_advance_order(id, from)`,
   `cancel_order(id)`, `create_cash_order(lines, name, note, cash_received)`,
-  `mark_cash_paid(id)`, `undo_mark_cash_paid(id)` (≤60 s), `set_item_sold_out`, `set_online_paused`,
+  `mark_cash_paid(id)`, `undo_mark_cash_paid(id)` (≤60 s), `set_item_sold_out`, `set_item_featured`, `set_online_paused`,
   `get_today_stats`. Service-role-only RPCs: `create_online_order` (takes `p_request_id`, an
   idempotency key: a retry returns the same order), `attach_payment_ref` (also stores
   `payment_url`), `apply_payment_event`, `get_order_by_gateway_ref`, `note_rejected_order_attempt`
