@@ -443,6 +443,7 @@ export const en = {
   'cash.options': 'Options',
   'cash.ticket': 'Ticket',
   'cash.empty': 'Tap items to add them.',
+  'cash.clear': 'Clear',
   'cash.name': 'Customer name',
   'cash.walkIn': 'Walk-in',
   'cash.note': 'Note',

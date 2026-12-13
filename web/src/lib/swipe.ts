@@ -20,6 +20,12 @@ export interface SwipeOptions {
   onclose: () => void;
   /** Distance (px) past which letting go closes. Default: 25 % of the height, 80–160. */
   distance?: number;
+  /**
+   * CSS selector of the parts a drag may start from (grab handle, header). Without it a
+   * drag may start anywhere. A big sheet that holds work (the staff cash ticket) sets it,
+   * so a drag over its lists can never close it by accident.
+   */
+  handle?: string;
 }
 
 /** Downward speed (px/ms) that closes even when the distance is short. */
@@ -61,6 +67,13 @@ export function swipeToClose(node: HTMLElement, initial: SwipeOptions) {
     if (e.touches.length !== 1) {
       cancel();
       return;
+    }
+    if (opts.handle) {
+      const el = e.target instanceof Element ? e.target.closest(opts.handle) : null;
+      if (!el || !node.contains(el)) {
+        mode = 'idle';
+        return;
+      }
     }
     const t = e.touches[0]!;
     id = t.identifier;
