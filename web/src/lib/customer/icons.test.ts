@@ -9,7 +9,7 @@ const SEED = readFileSync(resolve(import.meta.dirname, '../../../../supabase/see
 const seedIcons = new Map(
   [
     ...SEED.matchAll(
-      /\('([a-z0-9_]+)', '[a-z]+', '.*?, (?:true|false), '([a-z0-9_]+)', (?:true|false), \d+\)/g
+      /\('([a-z0-9_]+)', '[a-z]+', '.*?, (?:true|false), '([a-z0-9_]+)', (?:true|false), \d+, (?:true|false)\)/g
     )
   ].map((m) => [m[1]!, m[2]!])
 );

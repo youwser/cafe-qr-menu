@@ -9,7 +9,7 @@ describe('demo menu data', () => {
   it('matches supabase/seed.sql (ids, prices and option flags)', () => {
     const rows = [
       ...seed.matchAll(
-        /\('(\w+)', '(\w+)', '[^']+', '[^']*', '[^']*'::jsonb, (\d+), (true|false), (true|false), (true|false), (true|false), (true|false), '\w+', (true|false), \d+\)/g
+        /\('(\w+)', '(\w+)', '[^']+', '[^']*', '[^']*'::jsonb, (\d+), (true|false), (true|false), (true|false), (true|false), (true|false), '\w+', (true|false), \d+, (?:true|false)\)/g
       )
     ].map((m) => m.slice(1).join('|'));
     const demo = DEMO_ITEMS.map((i) =>
@@ -42,9 +42,11 @@ describe('demo menu data', () => {
   });
 
   it('features the same items as seed.sql (the "Popular" row)', () => {
-    const m = /set featured = \(id in \(([^)]*)\)\)/.exec(seed);
-    expect(m, 'featured update in seed.sql').not.toBeNull();
-    const seeded = [...m![1]!.matchAll(/'(\w+)'/g)].map((x) => x[1]).sort();
+    // the last value of each menu_items row: featured (the seed's picks for a fresh menu)
+    const seeded = [...seed.matchAll(/^ {2}\('(\w+)', '\w+', .*, \d+, (true|false)\),?$/gm)]
+      .filter((m) => m[2] === 'true')
+      .map((m) => m[1])
+      .sort();
     expect([...DEMO_FEATURED].sort()).toEqual(seeded);
     expect(seeded).toHaveLength(5);
     expect(
