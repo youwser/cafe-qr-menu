@@ -15,6 +15,23 @@ export function optionSummary(o: NormalizedOptions | LineOptions): string {
   return optionParts(o, optionLabel).join(' · ');
 }
 
+/**
+ * What one tap on "Add" gives a drink, for the Popular card ("Hot · Regular"): the
+ * temperature and size it gets (sugar stays normal and is not named). Empty for items
+ * without either.
+ */
+export function defaultsSummary(item: {
+  has_temp: boolean;
+  iced_only: boolean;
+  has_size: boolean;
+}): string {
+  const parts: string[] = [];
+  if (item.has_temp) parts.push(t('opt.hot'));
+  else if (item.iced_only) parts.push(t('opt.iced'));
+  if (item.has_size) parts.push(t('opt.regular'));
+  return parts.join(' · ');
+}
+
 /** Toast after adding: "Added Latte · Iced, Large" (or "Added 2 × Latte …"). */
 export function addedMessage(
   name: string,

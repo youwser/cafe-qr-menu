@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ORDER_STATUSES } from '#lib/status.ts';
-import { addedMessage, statusAnnouncement } from './labels.ts';
+import { addedMessage, defaultsSummary, statusAnnouncement } from './labels.ts';
 
 describe('addedMessage (toast after adding to the order)', () => {
   it('names the item and the choices that differ from the default', () => {
@@ -40,5 +40,21 @@ describe('statusAnnouncement (the one live-region line on the status page)', () 
     expect(statusAnnouncement('preparing')).toBe(
       'Preparing. Your order is being made. Keep this page open; we’ll show Ready here.'
     );
+  });
+});
+
+describe('defaultsSummary (what one-tap Add gives, under the Popular card price)', () => {
+  const drink = { has_temp: true, iced_only: false, has_size: true, has_sugar: true };
+  it('names temperature and size', () => {
+    expect(defaultsSummary(drink)).toBe('Hot · Regular');
+  });
+  it('an iced-only drink is iced', () => {
+    expect(defaultsSummary({ ...drink, has_temp: false, iced_only: true })).toBe('Iced · Regular');
+  });
+  it('only what the item has', () => {
+    expect(defaultsSummary({ ...drink, has_size: false })).toBe('Hot');
+  });
+  it('is empty for items without temperature or size', () => {
+    expect(defaultsSummary({ has_temp: false, iced_only: false, has_size: false })).toBe('');
   });
 });

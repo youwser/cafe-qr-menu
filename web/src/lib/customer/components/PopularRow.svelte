@@ -4,8 +4,11 @@
   // one glance away. The page hides the row when nothing is featured or while searching,
   // and leaves sold-out items out.
   // "Add" puts the item in the order in one tap with its default options (hot, regular,
-  // normal sugar, no extras); "Customise" opens the item page. While online ordering is
-  // paused the cards can only be opened.
+  // normal sugar, no extras), named under the price ("Hot · Regular") so the tap holds
+  // no surprise; "Customise" opens the item page. While online ordering is paused the
+  // cards can only be opened.
+  // Cards are at most 80 % of the screen wide (the next one always peeks in); with very
+  // large text the picture steps aside so the row stays short.
   // After an Add the button's "+ Add" crossfades to "✓ Added" (180 ms, a soft blur) for
   // a moment, then back. Both labels share one grid cell, so the button never changes
   // size, and it stays tappable throughout (another tap adds another one). Reduced
@@ -13,6 +16,7 @@
   import type { MenuItem } from '#lib/customer/types.ts';
   import { t } from '#lib/i18n/index.svelte.ts';
   import { formatSen } from '#lib/shared.ts';
+  import { defaultsSummary } from '../labels.ts';
   import { needsOptions } from '../menu.ts';
   import Icon from './Icon.svelte';
   import ItemPic from './ItemPic.svelte';
@@ -56,6 +60,7 @@
   <h2 class="eyebrow popular__h" id="popular-h">{t('menu.popularRow')}</h2>
   <ul class="strip">
     {#each items as item (item.id)}
+      {@const defaults = defaultsSummary(item)}
       <li
         class="card"
         data-testid="popular-item"
@@ -68,6 +73,9 @@
           >
           <span class="name">{item.name}</span>
           <span class="price">{formatSen(item.price_sen)}</span>
+          {#if defaults}<span class="defaults" id={`pd-${item.id}`} data-testid="popular-defaults"
+              >{defaults}</span
+            >{/if}
         </button>
         {#if !browse}
           <div class="card__acts">
@@ -77,6 +85,7 @@
               class:is-added={added[item.id]}
               disabled={hold}
               aria-label={t('menu.add', { name: item.name })}
+              aria-describedby={defaults ? `pd-${item.id}` : undefined}
               onclick={() => add(item)}
               data-testid="popular-add"
               data-state={added[item.id] ? 'added' : 'idle'}
@@ -105,6 +114,7 @@
 <style>
   .popular {
     margin-top: 22px;
+    container: popular / inline-size;
   }
   .popular__h {
     padding: 0 var(--gutter);
@@ -126,7 +136,8 @@
   }
   .card {
     flex: none;
-    width: 11.5rem;
+    width: min(11.5rem, 80vw);
+    min-width: 0;
     display: flex;
     flex-direction: column;
     border-radius: var(--radius);
@@ -162,6 +173,30 @@
   .price {
     font-size: 0.875rem;
     color: var(--ink2);
+  }
+  .defaults {
+    margin-top: 1px;
+    font-size: 0.8125rem;
+    line-height: 1.35;
+    color: var(--ink2);
+  }
+  .name,
+  .defaults {
+    max-width: 100%;
+    overflow-wrap: anywhere;
+  }
+  /* Very large text (fewer than ~16 characters across the screen, e.g. 200 % on an
+     iPhone SE): no picture, tighter padding, so the row stays well above the fold. */
+  @container popular (max-width: 16em) {
+    .tile {
+      display: none;
+    }
+    .card__main {
+      padding: 10px 12px 4px;
+    }
+    .card__acts {
+      padding: 0 6px 8px 8px;
+    }
   }
   .card__acts {
     margin-top: auto;

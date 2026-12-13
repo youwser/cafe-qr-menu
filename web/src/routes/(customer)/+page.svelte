@@ -301,12 +301,6 @@
 
     <SearchBox bind:value={q} />
 
-    {#if menuTip && !searching && !menuStore.paused}
-      <div class="tip">
-        <Hint text={t('hint.menu')} testid="hint-menu" ondismiss={() => (menuTip = false)} />
-      </div>
-    {/if}
-
     {#if pill && !searching}<div class="pillrow"><OrderPill /></div>{/if}
 
     {#if searching && resultCount > 0}
@@ -323,6 +317,14 @@
         onopen={open}
         onadd={(i) => quickAdd(i, { fromRow: false })}
       />
+    {/if}
+
+    <!-- after the Popular row (whose Add uses the defaults shown on each card): the tip
+         is about the menu list below -->
+    {#if menuTip && !searching && !menuStore.paused}
+      <div class="tip">
+        <Hint text={t('hint.menu')} testid="hint-menu" ondismiss={() => (menuTip = false)} />
+      </div>
     {/if}
 
     {#if !searching}

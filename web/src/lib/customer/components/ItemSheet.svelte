@@ -326,15 +326,19 @@
     height: 160px;
     margin-top: 20px;
   }
+  /* the price drops under a long name / large text instead of being pushed off */
   .titlerow {
     display: flex;
+    flex-wrap: wrap;
     justify-content: space-between;
     align-items: baseline;
-    gap: 12px;
+    gap: 2px 12px;
   }
   .title {
+    min-width: 0;
     font-size: 1.75rem;
     line-height: 1.25;
+    overflow-wrap: anywhere;
   }
   .base {
     flex: none;
@@ -359,22 +363,27 @@
     gap: 14px;
     margin-top: 26px;
   }
+  /* side by side while both fit; stacked with large text */
   .pair.is-two {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
   }
   .sugar {
     margin-top: 22px;
   }
+  /* options share the row; one that cannot fit its word wraps onto a second row
+     (large text) instead of spilling out of its pill */
   .seg {
     display: flex;
+    flex-wrap: wrap;
     padding: 4px;
-    border-radius: var(--pill);
+    border-radius: 26px;
     background: var(--bg);
   }
   .seg__opt {
     position: relative;
-    flex: 1;
-    min-width: 0;
+    flex: 1 1 0;
+    min-width: min-content;
+    max-width: 100%;
   }
   .seg__opt input {
     position: absolute;
