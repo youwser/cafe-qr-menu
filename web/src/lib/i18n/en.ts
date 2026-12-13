@@ -59,6 +59,14 @@ export const en = {
   'about.call': 'Call',
   'about.whatsapp': 'WhatsApp',
   'menu.pausedPill': 'Paused',
+  // cached menu (stale-while-revalidate)
+  'menu.updating': 'Updating menu…',
+  'menu.stale': 'Menu may be out of date',
+  'menu.staleRetry': 'Retry',
+  'cart.staleWhy': 'Pay will be available once the latest menu loads.',
+  'cart.priceChanged': 'Prices updated: new total {total}',
+  'cart.priceChangedWhy':
+    'The menu changed since it was saved on this phone. Check your order, then pay.',
   'menu.thisWeek': 'This week',
   'menu.addToOrder': 'Add to order',
   'menu.chooseOptions': 'Choose options',

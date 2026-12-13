@@ -34,6 +34,7 @@
     options,
     initial = null,
     paused = false,
+    hold = false,
     onclose,
     onsubmit
   }: {
@@ -44,6 +45,8 @@
     initial?: CartLine | null;
     /** Online ordering paused: browse only. */
     paused?: boolean;
+    /** The cached menu is being refreshed: Add waits (disabled) for the fresh one. */
+    hold?: boolean;
     onclose: () => void;
     onsubmit: (line: CartLine) => void;
   } = $props();
@@ -93,7 +96,7 @@
   const narrow = $derived(barW > 0 && barW < 292);
 
   function submit() {
-    if (line && unit !== null) onsubmit(line);
+    if (line && unit !== null && !hold) onsubmit(line);
   }
 </script>
 
@@ -266,7 +269,7 @@
         <button
           type="button"
           class="pbtn pbtn--go pbtn--lg addbar__btn"
-          disabled={unit === null}
+          disabled={unit === null || hold}
           onclick={submit}
           data-testid="item-add"
         >
@@ -284,7 +287,7 @@
   <button
     type="button"
     class="pbtn pbtn--go pbtn--block slim"
-    disabled={unit === null}
+    disabled={unit === null || hold}
     onclick={submit}
     data-testid="item-add-slim"
     ><span class="slim__t" data-testid="item-add-slim-label"

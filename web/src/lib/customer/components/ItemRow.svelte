@@ -15,6 +15,7 @@
     quickAdd,
     q = '',
     browse = false,
+    hold = false,
     onopen,
     onadd,
     onless
@@ -27,6 +28,8 @@
     q?: string;
     /** Online ordering paused: the row can be read and opened, not added. */
     browse?: boolean;
+    /** The cached menu is being refreshed: the "+" waits (disabled) for the fresh one. */
+    hold?: boolean;
     onopen: (item: MenuItem) => void;
     onadd: (item: MenuItem) => void;
     /** "−" on the in-order pill: one less of this item. */
@@ -98,6 +101,7 @@
       <button
         type="button"
         aria-label={addLabel}
+        disabled={hold}
         onclick={() => (quickAdd ? onadd(item) : onopen(item))}
         data-testid="quick-add"><Icon name="plus" size={14} stroke={2} /></button
       >
@@ -106,7 +110,7 @@
     <button
       type="button"
       class="add"
-      disabled={out}
+      disabled={out || hold}
       aria-label={addLabel}
       onclick={() => (quickAdd ? onadd(item) : onopen(item))}
       data-testid="quick-add"><Icon name="plus" size={16} stroke={1.8} /></button
@@ -256,6 +260,13 @@
   .is-out .tile {
     background: var(--oat);
     color: var(--muted-icon);
+  }
+  .add:disabled {
+    color: var(--muted-icon);
+    cursor: default;
+  }
+  .qty button:disabled {
+    opacity: 0.5;
   }
   .is-out .add {
     border-style: dashed;

@@ -20,12 +20,15 @@
   let {
     items,
     browse = false,
+    hold = false,
     onopen,
     onadd
   }: {
     items: MenuItem[];
     /** Online ordering paused: no Add / Customise. */
     browse?: boolean;
+    /** The cached menu is being refreshed: Add waits (disabled) for the fresh one. */
+    hold?: boolean;
     onopen: (item: MenuItem) => void;
     /** Returns true when the item went into the order. */
     onadd: (item: MenuItem) => boolean;
@@ -37,7 +40,7 @@
   const timers: Record<string, ReturnType<typeof setTimeout>> = {};
 
   function add(item: MenuItem) {
-    if (!onadd(item)) return;
+    if (hold || !onadd(item)) return;
     clearTimeout(timers[item.id]);
     added[item.id] = true;
     timers[item.id] = setTimeout(() => {
@@ -72,6 +75,7 @@
               type="button"
               class="add"
               class:is-added={added[item.id]}
+              disabled={hold}
               aria-label={t('menu.add', { name: item.name })}
               onclick={() => add(item)}
               data-testid="popular-add"
@@ -205,6 +209,10 @@
   .add.is-added .lay--add {
     opacity: 0;
     filter: blur(2px);
+  }
+  .add:disabled {
+    background: var(--control);
+    cursor: default;
   }
   .cust {
     min-height: 44px;

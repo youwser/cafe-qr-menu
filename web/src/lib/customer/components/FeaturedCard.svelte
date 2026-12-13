@@ -11,6 +11,7 @@
     item,
     quickAdd,
     browse = false,
+    hold = false,
     onopen,
     onadd
   }: {
@@ -18,6 +19,8 @@
     quickAdd: boolean;
     /** Online ordering paused: no add / choose button. */
     browse?: boolean;
+    /** The cached menu is being refreshed: the button waits (disabled). */
+    hold?: boolean;
     onopen: (item: MenuItem) => void;
     onadd: (item: MenuItem) => void;
   } = $props();
@@ -34,6 +37,7 @@
       type="button"
       class="pbtn pbtn--go add"
       aria-describedby="feat-h"
+      disabled={hold}
       onclick={() => (quickAdd ? onadd(item) : onopen(item))}
       >{quickAdd ? t('menu.addToOrder') : t('menu.chooseOptions')}</button
     >

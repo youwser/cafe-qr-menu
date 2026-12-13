@@ -34,6 +34,7 @@
   import Hint from '#lib/customer/components/Hint.svelte';
   import Icon from '#lib/customer/components/Icon.svelte';
   import OrderPill from '#lib/customer/components/OrderPill.svelte';
+  import MenuFreshness from '#lib/customer/components/MenuFreshness.svelte';
   import { firstVisit } from '#lib/customer/hints.ts';
   import { charLimitUnits, clampInput } from '#lib/customer/textlimit.ts';
   import ItemSheet from '#lib/customer/components/ItemSheet.svelte';
@@ -50,6 +51,7 @@
   let noteInput = $state<HTMLTextAreaElement>();
   let nameBlock = $state<HTMLElement>();
   let problemBox = $state<HTMLElement>();
+  let priceBox = $state<HTMLElement>();
   let payBar = $state<HTMLElement>();
   /** The pay bar is too tall to pin (zoomed text): it scrolls with the page instead. */
   let barStatic = $state(false);
@@ -68,9 +70,19 @@
     const n = cleanText(cart.pickupName);
     return n !== null && charLength(n) <= LIMITS.maxPickupName;
   }
+  // a failed refresh of the cached menu: nothing is paid until a fresh menu loads (QC4-2)
   const canPay = $derived(
-    cart.lines.length > 0 && !!catalog && issues.length === 0 && !paused && !submitting
+    cart.lines.length > 0 &&
+      !!catalog &&
+      issues.length === 0 &&
+      !paused &&
+      !submitting &&
+      !menuStore.refreshFailed
   );
+  // the price notice says the current total; it goes once the order is empty
+  $effect(() => {
+    if (cart.lines.length === 0 && menuStore.priceChange !== null) menuStore.priceChange = null;
+  });
   const editLine = $derived(editIndex === null ? null : (cart.lines[editIndex] ?? null));
   const editItem = $derived(editLine ? (menuStore.byId.get(editLine.item_id) ?? null) : null);
   // "Quick picks" on the empty order: items that need no choices, favourites first.
@@ -244,6 +256,7 @@
     submitting = true;
     problem = null;
     problemItem = null;
+    const seenTotal = total;
     // Never pay from the cached menu (stale-while-revalidate): wait for the fresh one,
     // then stop if it changed anything (the lines show what is sold out; paused shows).
     if (menuStore.stale) {
@@ -255,6 +268,13 @@
       }
       if (issues.length || menuStore.paused) {
         submitting = false;
+        return;
+      }
+      // the fresh menu changed what they would pay: stop and say so first
+      if (total !== seenTotal) {
+        submitting = false;
+        await tick();
+        priceBox?.focus();
         return;
       }
     }
@@ -289,6 +309,7 @@
       const request_id = attemptId(browserStorage(), signature, Date.now());
       const r = await api.createOrder({ ...body, request_id });
       clearAttempt(browserStorage());
+      menuStore.priceChange = null;
       recentOrders.add({
         token: r.token,
         createdAt: Date.now(),
@@ -457,6 +478,21 @@
         <!-- nothing to fill in while paused: the name and payment method are hidden -->
         <Banner icon="pause" tone="info" title={t('menu.pausedTitle')} testid="paused-banner">
           {t('cart.pausedWhy')}
+        </Banner>
+      </div>
+    {/if}
+
+    <MenuFreshness><p>{t('cart.staleWhy')}</p></MenuFreshness>
+
+    {#if menuStore.priceChange !== null}
+      <div class="block" bind:this={priceBox} tabindex="-1">
+        <Banner
+          alert
+          icon="alert"
+          title={t('cart.priceChanged', { total: formatSen(total) })}
+          testid="price-changed"
+        >
+          {t('cart.priceChangedWhy')}
         </Banner>
       </div>
     {/if}

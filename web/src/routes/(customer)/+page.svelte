@@ -35,6 +35,7 @@
   import OrderPill from '#lib/customer/components/OrderPill.svelte';
   import PopularRow from '#lib/customer/components/PopularRow.svelte';
   import MenuSkeleton from '#lib/customer/components/MenuSkeleton.svelte';
+  import MenuFreshness from '#lib/customer/components/MenuFreshness.svelte';
   import SearchBox from '#lib/customer/components/SearchBox.svelte';
 
   let q = $state('');
@@ -96,6 +97,8 @@
   );
 
   const total = $derived(menuStore.catalog ? cartTotal(cart.lines, menuStore.catalog) : 0);
+  /** The cached menu is on screen: browse only until the fresh one lands (QC4-2). */
+  const hold = $derived(menuStore.stale);
   const pill = $derived(recentOrders.pill);
 
   // ---- scroll-spy --------------------------------------------------------------
@@ -180,7 +183,7 @@
   }
 
   function quickAdd(item: MenuItem, opts: { fromRow?: boolean } = { fromRow: true }): boolean {
-    if (item.sold_out || menuStore.paused || blocked()) return false;
+    if (item.sold_out || menuStore.paused || hold || blocked()) return false;
     const ok = addLine(
       { item_id: item.id, qty: 1, options: defaultOptions(item), note: null },
       item.name
@@ -211,7 +214,7 @@
 
   async function submitSheet(line: CartLine) {
     const item = sheetItem;
-    if (!item || menuStore.paused) return;
+    if (!item || menuStore.paused || hold) return;
     if (addLine(line, item.name)) sheetItem = null;
     await tick();
   }
@@ -294,6 +297,8 @@
       </div>
     {/if}
 
+    <MenuFreshness />
+
     <SearchBox bind:value={q} />
 
     {#if menuTip && !searching && !menuStore.paused}
@@ -314,6 +319,7 @@
       <PopularRow
         items={popularRow}
         browse={menuStore.paused}
+        {hold}
         onopen={open}
         onadd={(i) => quickAdd(i, { fromRow: false })}
       />
@@ -327,6 +333,7 @@
       <FeaturedCard
         item={featured}
         browse={menuStore.paused}
+        {hold}
         quickAdd={!needsOptions(featured)}
         onopen={open}
         onadd={quickAdd}
@@ -351,6 +358,7 @@
               {q}
               inCart={cart.qtyOf(item.id)}
               browse={menuStore.paused}
+              {hold}
               quickAdd={!needsOptions(item)}
               onopen={open}
               onadd={quickAdd}
@@ -436,6 +444,7 @@
     catalog={menuStore.catalog}
     options={menu.options}
     paused={menuStore.paused}
+    {hold}
     onclose={() => (sheetItem = null)}
     onsubmit={submitSheet}
   />

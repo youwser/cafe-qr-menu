@@ -8,9 +8,16 @@
  * load replaces it, sold-out and paused included. Nothing is paid from a stale menu (the
  * cart waits for the fresh one) and the server re-checks everything anyway. A first
  * visit has no cached menu: the skeleton shows until the load lands.
+ *
+ * While the cached copy is on screen nothing can be added ("Updating menu…"); if its
+ * refresh fails (`refreshFailed`) the menu says it may be out of date and Pay stays
+ * blocked until a fresh menu loads. A fresh menu that changes the cart's total sets
+ * `priceChange` (the new total) so the cart can say so before anything is paid.
  */
 import { buildCatalog, type PricingCatalog } from '#lib/shared.ts';
 import { loadCustomerApi } from './api.ts';
+import { cart } from './cart.svelte.ts';
+import { cartTotal } from './menu.ts';
 import { readMenuCache, writeMenuCache } from './menucache.ts';
 import { browserStorage } from './persist.ts';
 import type { Menu, MenuItem } from './types.ts';
@@ -25,6 +32,10 @@ class MenuStore {
   stale = $state(false);
   /** Load failed and nothing is shown yet. */
   failed = $state(false);
+  /** The refresh of the cached menu failed: what is shown may be out of date. */
+  refreshFailed = $state(false);
+  /** A fresh menu changed the cart's total to this (sen); null once seen or none. */
+  priceChange = $state<number | null>(null);
   notConfigured = $state(false);
   demo = $state(false);
   #inflight: Promise<void> | null = null;
@@ -61,6 +72,7 @@ class MenuStore {
       return this.#again;
     }
     this.#inflight = (async () => {
+      this.refreshFailed = false;
       try {
         const api = await loadCustomerApi();
         this.demo = api.demo;
@@ -69,6 +81,8 @@ class MenuStore {
           return;
         }
         const m = await api.fetchMenu();
+        const before =
+          this.catalog && cart.lines.length ? cartTotal(cart.lines, this.catalog) : null;
         this.menu = {
           ...m,
           categories: m.categories.filter((c) => c.active),
@@ -76,11 +90,16 @@ class MenuStore {
         };
         this.stale = false;
         this.failed = false;
+        if (before !== null && this.catalog && cart.lines.length) {
+          const after = cartTotal(cart.lines, this.catalog);
+          if (after !== before) this.priceChange = after;
+        }
         this.#loadedAt = Date.now();
         writeMenuCache(browserStorage(), this.menu, this.#loadedAt);
       } catch {
         // keep showing the last good menu; only an empty screen becomes an error
         if (!this.menu) this.failed = true;
+        else if (this.stale) this.refreshFailed = true;
       } finally {
         this.#inflight = null;
       }
