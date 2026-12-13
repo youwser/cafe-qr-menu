@@ -3,6 +3,8 @@
  * Column: readable by anon like the rest of the menu, writable only through the RPC.
  * RPC: exercised as anon, as an authenticated non-owner and as the owner.
  */
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { ANON, OWNER, STRANGER, asAdmin, asRole, errorOf, resetDb, rpc } from './helpers/db.ts';
 
@@ -95,5 +97,34 @@ describe('set_item_featured(item, featured)', () => {
       `select price_sen, sold_out, active, sort, name from public.menu_items where id = 'mocha'`
     );
     expect(after).toEqual(before);
+  });
+});
+
+describe('seed.sql re-run (QC4-6)', () => {
+  const SEED = readFileSync(resolve(import.meta.dirname, '../seed.sql'), 'utf8');
+
+  it("never resets the owner's Popular picks", async () => {
+    await rpc(OWNER, 'set_item_featured', { p_item_id: 'latte', p_featured: false });
+    await rpc(OWNER, 'set_item_featured', { p_item_id: 'mocha', p_featured: true });
+    await asAdmin(SEED);
+    expect(await featuredIds()).toEqual(['americano', 'croissant', 'kopio', 'mocha', 'tehtarik']);
+    await asAdmin(SEED); // and again
+    expect(await featuredIds()).toEqual(['americano', 'croissant', 'kopio', 'mocha', 'tehtarik']);
+  });
+
+  it('fills the five defaults while every flag is still the default (nothing picked yet)', async () => {
+    await asAdmin(`update public.menu_items set featured = false`);
+    await asAdmin(SEED);
+    expect(await featuredIds()).toEqual(['americano', 'croissant', 'kopio', 'latte', 'tehtarik']);
+  });
+
+  it('still updates the rest of the menu (prices) on a re-run', async () => {
+    await asAdmin(`update public.menu_items set price_sen = 1 where id = 'latte'`);
+    await rpc(OWNER, 'set_item_featured', { p_item_id: 'latte', p_featured: false });
+    await asAdmin(SEED);
+    const [r] = await asAdmin<{ price_sen: number; featured: boolean }>(
+      `select price_sen, featured from public.menu_items where id = 'latte'`
+    );
+    expect(r).toEqual({ price_sen: 1200, featured: false });
   });
 });

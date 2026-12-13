@@ -117,6 +117,8 @@ export async function resetDb(): Promise<void> {
   await pool.query(`
     truncate public.order_items, public.payment_events, public.orders,
              private.order_counters, private.rate_limits restart identity cascade;
+    -- nothing picked for "Popular": the seed fills its defaults (it keeps owner picks)
+    update public.menu_items set featured = false;
   `);
   await pool.query(SEED);
   await pool.query(`
