@@ -73,6 +73,9 @@ test('A11Y-K1 keyboard only: iced latte with options + croissant, name, pay, sta
 
   // Mock TNG
   await expect(page).toHaveURL(/\/pay\/mock\//);
+  // wait for the page to render before tabbing: on a slow machine 120 Tab presses can be
+  // over before the mock gateway has drawn its button (a flake, not an a11y problem)
+  await expect(page.getByTestId('mock-pay')).toBeVisible();
   await tabTo(page, '[data-testid="mock-pay"]', 'Pay in the mock app');
   await page.keyboard.press('Enter');
 
