@@ -14,7 +14,7 @@
   import { formatSen } from '#lib/shared.ts';
   import { glide, MOTION, ms } from '#lib/motion.ts';
   import type { OrderStatus } from '#lib/status.ts';
-  import { methodShort } from '#lib/staff/format.ts';
+  import { ageLevel, methodShort, waitLabel } from '#lib/staff/format.ts';
   import { t } from '#lib/i18n/index.svelte.ts';
   import CashOrderSheet from '#lib/staff/components/CashOrderSheet.svelte';
   import ConfirmDialog from '#lib/staff/components/ConfirmDialog.svelte';
@@ -41,7 +41,7 @@
     collected: 3,
     cancelled: 3
   };
-  const TAB_RANK: Record<BoardTab, number> = { new: 0, preparing: 1, ready: 2, done: 3 };
+  const TAB_RANK: Record<BoardTab, number> = { open: 0, new: 0, preparing: 1, ready: 2, done: 3 };
   // statuses before / after the latest change (read by the transitions below, which run
   // during the DOM update that follows the change)
   let before = new Map<string, OrderStatus>();
@@ -80,17 +80,34 @@
   // what is still to be made across New + Preparing (Q13): shown on those two tabs only,
   // where it helps plan the drinks (Ready and Done are about handing over)
   const toMake = $derived(batchSummary(staff.orders));
-  const showToMake = $derived(staff.tab === 'new' || staff.tab === 'preparing');
+  // The oldest order still to be made, per tab: the tab's badge says when it has waited
+  // long (amber / red + words), so she knows to switch before looking at the cards.
+  function tabWait(tab: BoardTab) {
+    if (tab !== 'new' && tab !== 'preparing') return null;
+    const oldest = ordersForTab(staff.orders, tab, staff.today)[0];
+    if (!oldest) return null;
+    const level = ageLevel(oldest.paid_at, staff.now);
+    return level === 'ok' ? null : { level, text: waitLabel(oldest.paid_at, staff.now) };
+  }
+  const showToMake = $derived(
+    staff.tab === 'open' || staff.tab === 'new' || staff.tab === 'preparing'
+  );
   const label: Record<
     BoardTab,
-    'staff.col.new' | 'staff.col.preparing' | 'staff.col.ready' | 'staff.col.done'
+    | 'staff.col.open'
+    | 'staff.col.new'
+    | 'staff.col.preparing'
+    | 'staff.col.ready'
+    | 'staff.col.done'
   > = {
+    open: 'staff.col.open',
     new: 'staff.col.new',
     preparing: 'staff.col.preparing',
     ready: 'staff.col.ready',
     done: 'staff.col.done'
   };
   const empty = {
+    open: ['board.empty.open', 'board.empty.openSub'],
     new: ['board.empty.new', 'board.empty.newSub'],
     preparing: ['board.empty.preparing', 'board.empty.preparingSub'],
     ready: ['board.empty.ready', 'board.empty.readySub'],
@@ -278,7 +295,12 @@
       onkeydown={(e) => onTabKey(e, i)}
     >
       {t(label[tab])}
-      {#if tab !== 'done'}<span class="n" data-testid="count-{tab}">{staff.counts[tab]}</span>{/if}
+      {#if tab !== 'done'}{@const w = tabWait(tab)}<span
+          class="n"
+          data-testid="count-{tab}"
+          data-level={w?.level}>{staff.counts[tab]}</span
+        >{#if w}<span class="tabwait" data-level={w.level} data-testid="wait-{tab}">{w.text}</span
+          >{/if}{/if}
     </button>
   {/each}
 </div>
@@ -419,6 +441,44 @@
     transition:
       transform 240ms ease-out,
       width 240ms ease-out;
+  }
+  .tabwait {
+    font-size: 0.9375rem;
+    font-weight: 600;
+  }
+  .tabwait[data-level='warn'] {
+    color: var(--amber);
+  }
+  .tabwait[data-level='late'] {
+    color: var(--accent);
+  }
+  /* narrow (portrait) iPad: five tabs need the room, so the words go to screen readers
+     only and the count itself turns amber / red */
+  @media (max-width: 900px) {
+    .tabwait {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+  }
+  .stabs .n[data-level] {
+    display: inline-grid;
+    place-items: center;
+    min-width: 24px;
+    height: 24px;
+    padding: 0 7px;
+    border-radius: var(--pill);
+  }
+  .stabs .n[data-level='warn'] {
+    background: var(--caramel);
+    color: var(--ink);
+  }
+  .stabs .n[data-level='late'] {
+    background: var(--accent);
+    color: #fff;
   }
   .stabs .n {
     font-size: 0.875rem;

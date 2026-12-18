@@ -26,9 +26,10 @@ import {
   type StaffSession
 } from './types.ts';
 
-export type BoardTab = 'new' | 'preparing' | 'ready' | 'done';
-export const BOARD_TABS: readonly BoardTab[] = ['new', 'preparing', 'ready', 'done'];
-const TAB_STATUS: Record<Exclude<BoardTab, 'done'>, OrderStatus> = {
+/** 'open' = New + Preparing + Ready in one list (the lunch rush: no switching tabs). */
+export type BoardTab = 'open' | 'new' | 'preparing' | 'ready' | 'done';
+export const BOARD_TABS: readonly BoardTab[] = ['open', 'new', 'preparing', 'ready', 'done'];
+const TAB_STATUS: Record<Exclude<BoardTab, 'done' | 'open'>, OrderStatus> = {
   new: 'received',
   preparing: 'preparing',
   ready: 'ready'
@@ -118,6 +119,11 @@ export function ordersForTab(orders: readonly BoardOrder[], tab: BoardTab, today
         (o) => (o.status === 'collected' || o.status === 'cancelled') && o.business_date === today
       )
       .sort((a, b) => b.status_updated_at.localeCompare(a.status_updated_at));
+  }
+  if (tab === 'open') {
+    return orders
+      .filter((o) => o.status === 'received' || o.status === 'preparing' || o.status === 'ready')
+      .sort((a, b) => a.paid_at.localeCompare(b.paid_at));
   }
   return orders
     .filter((o) => o.status === TAB_STATUS[tab])
@@ -368,7 +374,7 @@ class StaffStore {
   async startShift(): Promise<void> {
     const sound = unlockAudio();
     this.soundOk = await sound;
-    if (this.soundOk) chime();
+    if (this.soundOk) chime({ check: true });
     this.wake = await requestWakeLock();
     this.shiftStarted = true;
   }
