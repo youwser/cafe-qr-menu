@@ -57,6 +57,24 @@ describe('cart draft', () => {
     expect(parseDraft('garbage', NOW).method).toBe('tng');
     expect(parseDraft(null, NOW).lines).toEqual([]);
   });
+
+  it('an old draft drops the lines and note but keeps the name and payment method', () => {
+    // a regular coming back the next day should not retype their name
+    const old = {
+      v: 1,
+      savedAt: NOW - CART_TTL_MS - 1,
+      lines: [{ item_id: 'latte', qty: 1, options: {}, note: null }],
+      pickupName: 'Siti',
+      note: 'no ice',
+      method: 'fpx'
+    };
+    expect(parseDraft(old, NOW)).toMatchObject({
+      lines: [],
+      note: '',
+      pickupName: 'Siti',
+      method: 'fpx'
+    });
+  });
 });
 
 describe('recent orders', () => {
