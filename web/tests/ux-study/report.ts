@@ -4,7 +4,7 @@ import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { OUT, type JourneyResult } from './study.ts';
 
-const PERSONA_ORDER = ['first-timer', 'hurry', 'group', 'mistake', 'returning'];
+const PERSONA_ORDER = ['first-timer', 'hurry', 'group', 'mistake', 'returning', 'regular'];
 const SCREENS = ['menu', 'menu+sheet', 'cart', 'cart+sheet', 'gateway', 'status'];
 
 interface Summary {

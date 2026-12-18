@@ -80,6 +80,12 @@ export interface TapRecord {
   screen: string;
   at_ms: number;
   dead: boolean;
+  /** Time spent finding the control (scrolling it into view), ms. */
+  find_ms: number;
+  /** Time inside the tap itself (waiting for the control to be stable and hittable), ms. */
+  tap_ms: number;
+  /** Distance scrolled while finding it, px. */
+  scroll_px: number;
 }
 
 export interface JourneyResult {
@@ -125,6 +131,23 @@ export class Subject {
     }
     await this.page.goto(path, { waitUntil: 'commit' });
     this.arrive(await this.screenName());
+  }
+
+  /** Put a localStorage value in place before the first page script runs (once per key). */
+  async seedStorage(key: string, value: unknown): Promise<void> {
+    await this.ctx.addInitScript(
+      ([k, v]) => {
+        try {
+          if (!sessionStorage.getItem('seeded:' + String(k))) {
+            localStorage.setItem(String(k), String(v));
+            sessionStorage.setItem('seeded:' + String(k), '1');
+          }
+        } catch {
+          /* storage blocked */
+        }
+      },
+      [key, JSON.stringify(value)]
+    );
   }
 
   /** Start the clock (after any unmeasured setup). */
@@ -211,9 +234,11 @@ export class Subject {
           ? scroller.getBoundingClientRect()
           : { top: 0, bottom: window.innerHeight };
         // pinned bars at the bottom (cart bar, sheet footer) and the sticky tabs on top
+        // (a control that lives inside a pinned bar is already in reach: it is not hidden by it)
         const pinned = [
           ...document.querySelectorAll('[data-testid="bottom-bar"], [data-testid="sheet-pinned"]')
         ]
+          .filter((b) => !b.contains(el))
           .map((b) => b.getBoundingClientRect())
           .filter((b) => b.height > 0 && b.top > view.top && b.top < view.bottom)
           .reduce((m, b) => Math.min(m, b.top), view.bottom);
@@ -250,7 +275,11 @@ export class Subject {
   /** One tap, as a person: find it, react, tap, see whether anything happened. */
   async tap(loc: Locator, label: string, opts: { back?: boolean } = {}): Promise<void> {
     const target = loc.first();
+    const tFind = Date.now();
+    const sc0 = (await this.counters()).scroll;
     await this.bringIntoView(target);
+    const findMs = Date.now() - tFind;
+    const scrolled = Math.round((await this.counters()).scroll - sc0);
     await this.page.waitForTimeout(REACT_MS);
     const url0 = this.page.url();
     const c0 = await this.counters();
@@ -258,13 +287,22 @@ export class Subject {
     const screen = this.screen;
     const at = Date.now();
     await target.tap({ timeout: 15_000 });
+    const tapMs = Date.now() - at;
     await this.page.waitForTimeout(SETTLE_MS);
     const url1 = this.page.url();
     const c1 = url1 === url0 ? await this.counters() : null;
     const f1 = url1 === url0 ? await this.formState() : '';
     const dead = url1 === url0 && c1 !== null && c1.mut === c0.mut && f1 === f0;
     if (opts.back) this.backs++;
-    this.taps.push({ label, screen, at_ms: at - this.t0, dead });
+    this.taps.push({
+      label,
+      screen,
+      at_ms: at - this.t0,
+      dead,
+      find_ms: findMs,
+      tap_ms: tapMs,
+      scroll_px: scrolled
+    });
     if (!dead && !(screen in this.firstTap)) this.firstTap[screen] = at - this.arrived;
     this.arrive(await this.screenName());
   }

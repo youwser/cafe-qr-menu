@@ -70,6 +70,35 @@ const PERSONAS: Record<string, (s: Subject) => Promise<void>> = {
     await checkout(s, 'Aisyah');
   },
 
+  /**
+   * A regular who ordered yesterday morning ("Aisyah", draft 13 h old) and wants the same
+   * iced latte. A name the phone still knows should not be typed again.
+   */
+  regular: async (s) => {
+    await s.seedStorage('kopi-cart-v1', {
+      v: 1,
+      savedAt: Date.now() - 13 * 3_600_000,
+      lines: [],
+      pickupName: 'Aisyah',
+      note: '',
+      method: 'tng'
+    });
+    await s.open('/');
+    s.start();
+    await menuReady(s);
+    await add(s, { id: 'latte', iced: true });
+    await s.tap(s.page.getByTestId('cart-bar'), 'cart bar');
+    const field = s.page.getByTestId('pickup-name');
+    if (!(await field.inputValue())) {
+      await s.tap(field, 'name field');
+      await s.type(field, 'Aisyah');
+    }
+    const pay = s.page.getByTestId('pay');
+    await s.tap((await pay.isVisible()) ? pay : s.page.getByTestId('pay-slim-go'), 'Pay');
+    await s.tap(s.page.getByTestId('mock-pay'), 'gateway Pay');
+    await s.until(s.page.getByTestId('order-no'));
+  },
+
   /** In a hurry: "any coffee, fast". Takes the first coffee offered, as it comes. */
   hurry: async (s) => {
     await s.open('/');
