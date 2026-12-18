@@ -7,6 +7,19 @@ type AudioCtor = typeof AudioContext;
 
 let ctx: AudioContext | null = null;
 
+/**
+ * Orders that arrive together (a lunch rush) share one chime: it plays at most once in
+ * this many ms. The count on the New tab says how many came; the sound only says "look".
+ */
+export const CHIME_GAP_MS = 4_000;
+let lastChimeAt = -Infinity;
+
+/** Test hook: forget the audio context and the last chime. */
+export function resetChimeForTests(): void {
+  ctx = null;
+  lastChimeAt = -Infinity;
+}
+
 function audioCtor(): AudioCtor | null {
   const w = globalThis as unknown as { AudioContext?: AudioCtor; webkitAudioContext?: AudioCtor };
   return w.AudioContext ?? w.webkitAudioContext ?? null;
@@ -29,9 +42,15 @@ export function audioReady(): boolean {
   return ctx?.state === 'running';
 }
 
-/** Two soft notes (E5 -> A5). Returns false if audio is not unlocked. */
-export function chime(): boolean {
+/** Two soft notes (E5 -> A5), at most once per CHIME_GAP_MS. Returns false if audio is not unlocked. */
+export function chime(opts: { check?: boolean } = {}): boolean {
   if (!ctx || ctx.state !== 'running') return false;
+  if (!opts.check) {
+    // `check` = the sound check when a shift starts: always plays, uses up no gap
+    const at = Date.now();
+    if (at - lastChimeAt < CHIME_GAP_MS) return true; // part of the same burst: stay quiet
+    lastChimeAt = at;
+  }
   const t0 = ctx.currentTime;
   for (const [i, freq] of [659.25, 880].entries()) {
     const osc = ctx.createOscillator();
