@@ -9,8 +9,9 @@ Effective: {{EFFECTIVE_DATE}}
 ## What we collect, from you and your device
 - Your pickup name (required) and any notes on your order or items (optional).
 - Order details: items, price, payment method, status and time.
-- Payment confirmations from {{GATEWAY_NAME}}. These may include payer details.
+- Payment confirmations from {{GATEWAY_NAME}}: references, amount, currency and status. We don't store any name, email, phone, card or bank details from them.
 - A scrambled (salted hash) form of your IP address. Our app never stores the raw address. Our hosting providers may process it.
+- If enabled, Cloudflare Turnstile checks at checkout for bots, using browser signals.
 
 We don't ask for your phone number or email. Please don't put sensitive information in notes.
 
@@ -26,7 +27,7 @@ Your order status link contains a secret code. Anyone with the link can see that
 
 ## Who receives data
 - Supabase (database, Singapore)
-- Cloudflare (website hosting)
+- Cloudflare (website hosting and, if enabled, the bot check)
 - {{GATEWAY_NAME}} and your bank or e-wallet (payment)
 - Authorities, when the law requires
 
@@ -38,13 +39,14 @@ Your order data is stored in Singapore. Cloudflare may process data in other cou
 ## How long we keep it
 - Unpaid orders: expire after 15 minutes, deleted 7 days later.
 - IP hashes: about one day.
+- Pickup name and notes on finished orders: cleared daily once 90 days old. Amounts and status stay.
 - Paid orders and payment records: up to 7 years. [OWNER TO CONFIRM]
 
 ## Your rights
-You may ask to access or correct your data, withdraw consent, or limit how we use it. We may ask for your order number or status link as proof. We reply within 21 days, or tell you if we need longer.
+You may ask to access or correct your data, withdraw consent, or limit how we use it. We may ask for your order number or status link. We reply within 21 days, or say if we need longer.
 
 ## Data breaches
-If the law requires, we will notify the Personal Data Protection Commissioner within 72 hours. We will also tell affected people if significant harm is likely.
+If the law requires, we notify the Personal Data Protection Commissioner within 72 hours, and tell affected people if significant harm is likely.
 
 ## Contact
 {{PRIVACY_CONTACT}}

@@ -9,8 +9,9 @@ Berkuat kuasa: {{EFFECTIVE_DATE}}
 ## Data yang dikumpul, daripada anda dan peranti anda
 - Nama untuk ambil pesanan (wajib) dan nota pada pesanan atau item (pilihan).
 - Butiran pesanan: item, harga, cara bayar, status dan masa.
-- Pengesahan bayaran daripada {{GATEWAY_NAME}}. Ia mungkin mengandungi butiran pembayar.
+- Pengesahan bayaran daripada {{GATEWAY_NAME}}: rujukan, jumlah, mata wang dan status. Kami tidak menyimpan nama, e-mel, telefon, butiran kad atau bank anda daripadanya.
 - Alamat IP anda dalam bentuk yang diacak (hash bergaram). Aplikasi kami tidak menyimpan alamat asal. Penyedia hosting kami mungkin memprosesnya.
+- Jika diaktifkan, semakan bot semasa bayar (Cloudflare Turnstile): Cloudflare memproses isyarat daripada pelayar anda untuk membezakan manusia daripada bot.
 
 Kami tidak minta nombor telefon atau e-mel anda. Jangan tulis maklumat sensitif dalam nota.
 
@@ -26,7 +27,7 @@ Pautan status pesanan mengandungi kod rahsia. Sesiapa yang ada pautan itu boleh 
 
 ## Siapa terima data
 - Supabase (pangkalan data, Singapura)
-- Cloudflare (hosting laman web)
+- Cloudflare (hosting laman web dan, jika diaktifkan, semakan bot)
 - {{GATEWAY_NAME}} dan bank atau e-dompet anda (bayaran)
 - Pihak berkuasa, jika dikehendaki undang-undang
 
@@ -38,6 +39,7 @@ Data pesanan anda disimpan di Singapura. Cloudflare mungkin memproses data di ne
 ## Berapa lama disimpan
 - Pesanan belum dibayar: luput selepas 15 minit, dipadam 7 hari kemudian.
 - Hash IP: kira-kira sehari.
+- Pesanan selesai (sudah diambil, dibatalkan atau luput): tugas harian memadam nama dan nota selepas 90 hari. Jumlah dan status disimpan.
 - Pesanan berbayar dan rekod bayaran: sehingga 7 tahun. [OWNER TO CONFIRM]
 
 ## Hak anda

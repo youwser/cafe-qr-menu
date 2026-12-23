@@ -30,7 +30,7 @@ Your order is accepted when payment is confirmed. You then get an order number a
 If you made a mistake after paying, tell us quickly. We may not be able to change a drink already being made.
 
 ## Payment
-- Online: Touch 'n Go, DuitNow or FPX through {{GATEWAY_NAME}}.
+- Online: Touch 'n Go eWallet or FPX online banking through {{GATEWAY_NAME}}.
 - At the truck: cash.
 - Unpaid online orders expire after 15 minutes. For late payments, see our Refund Policy.
 
