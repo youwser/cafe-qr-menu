@@ -77,6 +77,28 @@ export const en = {
   'menu.backToMenu': 'Back to menu',
   'menu.removedOne': 'Removed 1 × {name}',
 
+  // policy pages, seller details (CP(ETT) 2024) and the links to them
+  'legal.nav': 'Policies',
+  'legal.terms': 'Terms',
+  'legal.refunds': 'Refunds',
+  'legal.privacy': 'Privacy',
+  'legal.language': 'Language',
+  'legal.english': 'English',
+  'legal.malay': 'Bahasa Malaysia',
+  'legal.draft': 'DRAFT — not yet reviewed',
+  'legal.tbp': 'To be provided',
+  'legal.loadError': 'Could not load the business details. Check your connection.',
+  'legal.agreeBefore': 'By paying you agree to the',
+  'legal.agreeTerms': 'Terms',
+  'legal.agreeAnd': 'and',
+  'legal.agreeRefund': 'Refund policy',
+  'seller.title': 'Seller info',
+  'seller.name': 'Business',
+  'seller.ssm': 'SSM no.',
+  'seller.address': 'Address',
+  'seller.phone': 'Phone',
+  'seller.email': 'Email',
+
   // checkout progress (cart, payment, status)
   'steps.label': 'Checkout steps',
   'steps.choose': 'Choose',

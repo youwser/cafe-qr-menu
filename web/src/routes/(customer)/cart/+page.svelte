@@ -41,6 +41,7 @@
   import { charLimitUnits, clampInput } from '#lib/customer/textlimit.ts';
   import ItemSheet from '#lib/customer/components/ItemSheet.svelte';
   import PaymentMethods from '#lib/customer/components/PaymentMethods.svelte';
+  import SellerInfo from '#lib/customer/components/SellerInfo.svelte';
   import Steps from '#lib/customer/components/Steps.svelte';
   import TopBar from '#lib/customer/components/TopBar.svelte';
 
@@ -691,6 +692,12 @@
 
     <p class="block hint">{t('cart.priceNote')}</p>
   {/if}
+
+  {#if menu}
+    <footer class="block" data-testid="site-foot">
+      <SellerInfo name={menu.settings?.business_name} phone={menu.settings?.contact_phone} />
+    </footer>
+  {/if}
 </main>
 
 {#if cart.lines.length > 0}
@@ -732,6 +739,14 @@
         {t('cart.pay', { price: formatSen(total), method: t(`cart.payWith.${cart.method}`) })}
       {/if}
     </button>
+    {#if !paused}
+      <p class="agree" data-testid="pay-agree">
+        {t('legal.agreeBefore')}
+        <a href={resolve('/(customer)/legal/terms')}>{t('legal.agreeTerms')}</a>
+        {t('legal.agreeAnd')}
+        <a href={resolve('/(customer)/legal/refund')}>{t('legal.agreeRefund')}</a>
+      </p>
+    {/if}
   </div>
   {#if barStatic && !paused}
     <!-- the full panel scrolls with the page: one slim pinned line says where Pay is -->
@@ -894,25 +909,44 @@
     font-size: 0.875rem;
   }
   .paybar {
-    padding-top: 18px;
+    padding-top: 10px;
     background: var(--bg);
   }
   .method {
-    padding-bottom: 10px;
+    padding-bottom: 6px;
   }
   .payto {
-    padding-bottom: 8px;
+    padding-bottom: 4px;
     font-size: 0.8125rem;
     line-height: 1.4;
     color: var(--ink2);
     text-align: center;
     overflow-wrap: anywhere;
   }
+  /* 44 px tall links in an 18 px line. The extra touch area reaches down into the bar's
+     bottom padding, never up over Pay. The bar's other gaps are tight so that it stays
+     under 40 % of a 360×640 screen (above that it is no longer pinned). */
+  .agree {
+    margin: 0 -18px -20px;
+    padding: 4px 0 22px;
+    font-size: 0.8125rem;
+    line-height: 1.385;
+    color: var(--ink2);
+    text-align: center;
+  }
+  .agree a {
+    display: inline-block;
+    min-width: 44px;
+    margin: -4px 0 -22px;
+    padding: 4px 0 22px;
+    font-weight: 600;
+    color: var(--label);
+  }
   .totals {
     display: flex;
     justify-content: space-between;
     align-items: baseline;
-    padding-bottom: 10px;
+    padding-bottom: 4px;
     font-size: 0.9375rem;
     color: var(--ink2);
   }

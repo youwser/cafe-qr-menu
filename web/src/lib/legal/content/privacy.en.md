@@ -1,0 +1,54 @@
+<!-- Draft — not legal advice; have a lawyer review before use. -->
+
+# Privacy Notice
+
+Effective: {{EFFECTIVE_DATE}}
+
+{{BUSINESS_NAME}} (SSM {{SSM_NO}}), {{ADDRESS}}, decides how your data is used under the Personal Data Protection Act 2010 (PDPA).
+
+## What we collect, from you and your device
+- Your pickup name (required) and any notes on your order or items (optional).
+- Order details: items, price, payment method, status and time.
+- Payment confirmations from {{GATEWAY_NAME}}. These may include payer details.
+- A scrambled (salted hash) form of your IP address. Our app never stores the raw address. Our hosting providers may process it.
+
+We don't ask for your phone number or email. Please don't put sensitive information in notes.
+
+## Why
+To take, make and hand over your order, handle payments and refunds, stop abuse and keep sales records. Without a pickup name, we can't accept your order.
+
+## Stored on your phone
+Your browser's local storage keeps your cart, last pickup name and payment method, recent order links, a checkout ID and a copy of the menu. Clear your browser data to remove them.
+
+No accounts, tracking, analytics or marketing.
+
+Your order status link contains a secret code. Anyone with the link can see that order.
+
+## Who receives data
+- Supabase (database, Singapore)
+- Cloudflare (website hosting)
+- {{GATEWAY_NAME}} and your bank or e-wallet (payment)
+- Authorities, when the law requires
+
+We don't sell your data.
+
+## Outside Malaysia
+Your order data is stored in Singapore. Cloudflare may process data in other countries.
+
+## How long we keep it
+- Unpaid orders: expire after 15 minutes, deleted 7 days later.
+- IP hashes: about one day.
+- Paid orders and payment records: up to 7 years. [OWNER TO CONFIRM]
+
+## Your rights
+You may ask to access or correct your data, withdraw consent, or limit how we use it. We may ask for your order number or status link as proof. We reply within 21 days, or tell you if we need longer.
+
+## Data breaches
+If the law requires, we will notify the Personal Data Protection Commissioner within 72 hours. We will also tell affected people if significant harm is likely.
+
+## Contact
+{{PRIVACY_CONTACT}}
+Phone: {{CONTACT_PHONE}}
+Email: {{CONTACT_EMAIL}}
+
+You may also complain to the Personal Data Protection Commissioner.

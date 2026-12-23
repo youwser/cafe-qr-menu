@@ -1,0 +1,73 @@
+import { describe, expect, it } from 'vitest';
+import { parsePolicy, PLACEHOLDERS, type Block, type Seg, type Values } from './policy.ts';
+import privacyEn from './content/privacy.en.md?raw';
+import privacyMs from './content/privacy.ms.md?raw';
+import refundEn from './content/refund.en.md?raw';
+import refundMs from './content/refund.ms.md?raw';
+import termsEn from './content/terms.en.md?raw';
+import termsMs from './content/terms.ms.md?raw';
+
+const DOCS = {
+  privacy: [privacyEn, privacyMs],
+  refund: [refundEn, refundMs],
+  terms: [termsEn, termsMs]
+} as const;
+
+const lines = (b: Block): Seg[][] => ('segs' in b ? [b.segs] : 'lines' in b ? b.lines : b.items);
+const text = (blocks: Block[]) =>
+  blocks
+    .flatMap(lines)
+    .map((l) => l.map((s) => s.text).join(''))
+    .join('\n');
+
+const all = Object.fromEntries(PLACEHOLDERS.map((p) => [p, `<${p}>`])) as Values;
+const parse = (md: string, values: Values = {}, draft = true) =>
+  parsePolicy(md, { values, missing: 'To be provided', draft });
+
+describe('policy markdown', () => {
+  for (const [name, [en, ms]] of Object.entries(DOCS)) {
+    it(`${name}: both languages have the same shape and no leftover markup`, () => {
+      const [a, b] = [parse(en, all), parse(ms, all)];
+      expect(a.map((x) => x.type)).toEqual(b.map((x) => x.type));
+      expect(a[0]!.type).toBe('h1');
+      for (const out of [text(a), text(b)]) {
+        expect(out).not.toMatch(/\{\{|\*\*|<!--|not legal advice/);
+      }
+      // every placeholder the file uses is one the page fills
+      for (const md of [en, ms]) {
+        for (const [, p] of md.matchAll(/\{\{(\w+)\}\}/g)) expect(PLACEHOLDERS).toContain(p);
+      }
+    });
+  }
+
+  it('fills placeholders, and shows "To be provided" for empty ones', () => {
+    expect(text(parse(termsEn, { BUSINESS_NAME: 'Kopi Sdn Bhd', SSM_NO: '  ' }))).toContain(
+      'Business name: Kopi Sdn Bhd\nSSM registration no.: To be provided'
+    );
+  });
+
+  it('shows the effective date only when set', () => {
+    expect(text(parse(privacyEn))).not.toContain('Effective:');
+    expect(text(parse(privacyEn, { EFFECTIVE_DATE: '1 Feb 2027' }))).toContain(
+      'Effective: 1 Feb 2027'
+    );
+  });
+
+  it('keeps the [OWNER TO CONFIRM] marks only while draft', () => {
+    for (const md of [privacyEn, refundEn, refundMs, termsMs]) {
+      expect(text(parse(md, all, true))).toContain('[OWNER TO CONFIRM]');
+      expect(text(parse(md, all, false))).not.toContain('OWNER TO CONFIRM');
+    }
+    // the rule itself stays
+    expect(text(parse(refundEn, all, false))).toContain('We refund it in full.');
+  });
+
+  it('treats a filled value as plain text, never as markup', () => {
+    const blocks = parse(termsEn, { BUSINESS_NAME: '**<img src=x>**' });
+    const seg = blocks
+      .flatMap(lines)
+      .flat()
+      .find((s) => s.text.includes('<img'))!;
+    expect(seg).toEqual({ text: 'Business name: **<img src=x>**' });
+  });
+});

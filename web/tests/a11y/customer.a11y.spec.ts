@@ -141,3 +141,17 @@ async function paidStatusAgain(page: Page) {
   await page.getByTestId('mock-pay').click();
   await expect(page.getByTestId('order-no')).toHaveText('A014');
 }
+
+test('A11Y-C9 policy pages in both languages, footers', async ({ page }) => {
+  for (const path of ['/legal/privacy', '/legal/refund', '/legal/terms']) {
+    await page.goto(path);
+    for (const lang of ['en', 'ms']) {
+      await page.getByTestId(`lang-${lang}`).click();
+      await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+      await scan(page, `${path} (${lang})`);
+    }
+  }
+  await menu(page);
+  await page.getByTestId('about-open').click();
+  await scan(page, 'about sheet with seller info');
+});

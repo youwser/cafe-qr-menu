@@ -7,16 +7,21 @@
   import { t } from '#lib/i18n/index.svelte.ts';
   import type { Settings } from '#lib/api/public.ts';
   import Icon from './Icon.svelte';
+  import LegalLinks from './LegalLinks.svelte';
+  import SellerInfo from './SellerInfo.svelte';
 
   let {
     open,
     name,
+    seller,
     info,
     sample = false,
     onclose
   }: {
     open: boolean;
     name: string;
+    /** Full business name from settings, for the seller block. */
+    seller: string | null;
     info: Pick<
       Settings,
       | 'halal_status'
@@ -131,6 +136,10 @@
         </section>
       {/if}
       <p class="sec">{t('menu.allergens')}</p>
+      <div class="sec">
+        <SellerInfo name={seller} phone={info.contact_phone} />
+        <LegalLinks onfollow={close} />
+      </div>
     </div>
   {/if}
 </dialog>
