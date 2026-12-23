@@ -24,6 +24,8 @@
   import Banner from '#lib/customer/components/Banner.svelte';
   import AboutSheet from '#lib/customer/components/AboutSheet.svelte';
   import BrandHeader from '#lib/customer/components/BrandHeader.svelte';
+  import LegalLinks from '#lib/customer/components/LegalLinks.svelte';
+  import SellerInfo from '#lib/customer/components/SellerInfo.svelte';
   import CartBar from '#lib/customer/components/CartBar.svelte';
   import FeaturedCard from '#lib/customer/components/FeaturedCard.svelte';
   import Hint from '#lib/customer/components/Hint.svelte';
@@ -426,6 +428,12 @@
       <p class="foot">{t('menu.footer')}</p>
       <p class="foot foot--more" data-testid="allergen-note">{t('menu.allergens')}</p>
     {/if}
+    {#if !searching}
+      <footer class="foot" data-testid="site-foot">
+        <SellerInfo name={menu.settings?.business_name} phone={menu.settings?.contact_phone} />
+        <LegalLinks />
+      </footer>
+    {/if}
   {/if}
 </main>
 
@@ -439,6 +447,7 @@
     open={aboutOpen}
     name={brand.replace(/\s*\(.*\)\s*$/, '') || brand}
     {info}
+    seller={menu?.settings?.business_name ?? null}
     sample={menuStore.demo}
     onclose={() => (aboutOpen = false)}
   />
