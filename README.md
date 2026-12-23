@@ -6,7 +6,7 @@ and watch their order status live. The owner runs the order board on an iPad.
 
 > **Status: foundation only.** Database, security model, payment plumbing, Edge
 > Functions, tests and CI are in place. Customer and staff UIs are placeholders that
-> prove the wiring. Only a **mock** payment provider works; CHIP / HitPay are stubs.
+> prove the wiring. The **mock** provider and **HitPay** (see `docs/hitpay-setup.md`) work; CHIP is a stub.
 
 Agents and contributors: read [`CLAUDE.md`](./CLAUDE.md) first. It lists the rules
 that must not be broken (money in sen, RLS, secrets, status lifecycle).
@@ -81,7 +81,7 @@ cash order (owner) ────────────────────�
 │   │   │   ├── money.ts          formatSen (integer sen only)
 │   │   │   ├── store.ts          RPC-only data access (RpcClient interface)
 │   │   │   ├── config.ts         env loading/validation
-│   │   │   ├── providers/        PaymentProvider + MockProvider, Chip/HitPay stubs
+│   │   │   ├── providers/        PaymentProvider + MockProvider, HitPayProvider, Chip stub
 │   │   │   └── handlers/         create-order, payment-webhook, mock-gateway
 │   │   ├── create-order/index.ts      Deno entrypoints (thin)
 │   │   ├── payment-webhook/index.ts
