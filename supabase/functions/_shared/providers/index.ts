@@ -13,6 +13,7 @@ export {
   MOCK_REF_PATTERN
 } from './mock.ts';
 export { chipPurchaseClient } from './chip.ts';
+export { HitPayProvider, HITPAY_SIGNATURE_HEADER } from './hitpay.ts';
 
 export function createProvider(config: FunctionConfig): PaymentProvider {
   switch (config.paymentProvider) {
@@ -29,6 +30,14 @@ export function createProvider(config: FunctionConfig): PaymentProvider {
     case 'chip':
       return new ChipProvider({ businessEmail: config.businessEmail ?? '' });
     case 'hitpay':
-      return new HitPayProvider({});
+      // loadConfig validated these; the constructor checks again (defence in depth).
+      return new HitPayProvider({
+        apiKey: config.hitpayApiKey ?? '',
+        webhookSalt: config.hitpayWebhookSalt ?? '',
+        env: config.hitpayEnv ?? ('' as never),
+        appEnv: config.appEnv,
+        allowSandboxInProduction: config.hitpayAllowSandboxInProduction === true,
+        ...(config.hitpaySandboxMethods ? { sandboxMethods: config.hitpaySandboxMethods } : {})
+      });
   }
 }

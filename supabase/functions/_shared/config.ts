@@ -6,6 +6,8 @@
  */
 import type { ProviderName } from './providers/types.ts';
 
+export type HitPayEnvName = 'sandbox' | 'live';
+
 /** Deployment environment marker (APP_ENV). Mock payments are refused in production. */
 export const APP_ENVS = ['development', 'test', 'staging', 'production'] as const;
 export type AppEnv = (typeof APP_ENVS)[number];
@@ -45,6 +47,15 @@ export interface FunctionConfig {
    * Turnstile token. Unset = the check is off.
    */
   turnstileSecret: string | undefined;
+  /** HitPay (PAYMENT_PROVIDER=hitpay only; undefined otherwise). See docs/hitpay-setup.md. */
+  hitpayApiKey?: string | undefined;
+  /** Per-webhook salt (Developers > Webhook Endpoints), NOT the API-key salt. */
+  hitpayWebhookSalt?: string | undefined;
+  hitpayEnv?: HitPayEnvName | undefined;
+  /** HITPAY_ALLOW_SANDBOX_IN_PRODUCTION=true: explicit opt-in to sandbox with APP_ENV=production. */
+  hitpayAllowSandboxInProduction?: boolean;
+  /** HITPAY_SANDBOX_METHODS: sandbox-only payment_methods[] override (e.g. card). */
+  hitpaySandboxMethods?: string[] | undefined;
 }
 
 export class ConfigError extends Error {
@@ -126,6 +137,65 @@ export function loadConfig(get: (key: string) => string | undefined): FunctionCo
     throw new ConfigError('TURNSTILE_SECRET is the .env.example placeholder: use the real secret');
   }
 
+  let hitpay: Pick<
+    FunctionConfig,
+    | 'hitpayApiKey'
+    | 'hitpayWebhookSalt'
+    | 'hitpayEnv'
+    | 'hitpayAllowSandboxInProduction'
+    | 'hitpaySandboxMethods'
+  > = {};
+  if (provider === 'hitpay') {
+    const apiKey = get('HITPAY_API_KEY')?.trim() ?? '';
+    const salt = get('HITPAY_WEBHOOK_SALT')?.trim() ?? '';
+    const hpEnv = get('HITPAY_ENV')?.trim() ?? '';
+    const absent = [
+      ['HITPAY_API_KEY', apiKey],
+      ['HITPAY_WEBHOOK_SALT', salt],
+      ['HITPAY_ENV', hpEnv]
+    ]
+      .filter(([, v]) => !v)
+      .map(([k]) => k);
+    if (absent.length) {
+      throw new ConfigError(`PAYMENT_PROVIDER=hitpay requires ${absent.join(', ')}`);
+    }
+    if (hpEnv !== 'sandbox' && hpEnv !== 'live') {
+      throw new ConfigError('HITPAY_ENV must be sandbox | live');
+    }
+    if (isPlaceholder(apiKey)) {
+      throw new ConfigError('HITPAY_API_KEY is the .env.example placeholder: use the real key');
+    }
+    if (isPlaceholder(salt)) {
+      throw new ConfigError(
+        'HITPAY_WEBHOOK_SALT is the .env.example placeholder: use the webhook endpoint salt'
+      );
+    }
+    const allowSandboxInProduction = get('HITPAY_ALLOW_SANDBOX_IN_PRODUCTION') === 'true';
+    if (appEnv === 'production' && hpEnv === 'sandbox' && !allowSandboxInProduction) {
+      throw new ConfigError(
+        'HITPAY_ENV=sandbox is not allowed when APP_ENV=production (set HITPAY_ALLOW_SANDBOX_IN_PRODUCTION=true to override)'
+      );
+    }
+    const methodsRaw = get('HITPAY_SANDBOX_METHODS')?.trim() ?? '';
+    let sandboxMethods: string[] | undefined;
+    if (methodsRaw) {
+      if (hpEnv !== 'sandbox') {
+        throw new ConfigError('HITPAY_SANDBOX_METHODS is only allowed with HITPAY_ENV=sandbox');
+      }
+      sandboxMethods = methodsRaw.split(',').map((m) => m.trim());
+      if (!sandboxMethods.every((m) => /^[a-z][a-z0-9_]{0,39}$/.test(m))) {
+        throw new ConfigError('HITPAY_SANDBOX_METHODS must be comma-separated HitPay method codes');
+      }
+    }
+    hitpay = {
+      hitpayApiKey: apiKey,
+      hitpayWebhookSalt: salt,
+      hitpayEnv: hpEnv,
+      hitpayAllowSandboxInProduction: allowSandboxInProduction,
+      hitpaySandboxMethods: sandboxMethods
+    };
+  }
+
   const allowedOrigins = (get('ALLOWED_ORIGINS') ?? siteUrl)
     .split(',')
     .map((s) => s.trim().replace(/\/+$/, ''))
@@ -143,6 +213,7 @@ export function loadConfig(get: (key: string) => string | undefined): FunctionCo
     rateLimitSalt,
     webhookUrl: get('PAYMENT_WEBHOOK_URL')?.trim() || `${supabaseUrl}/functions/v1/payment-webhook`,
     businessEmail,
-    turnstileSecret
+    turnstileSecret,
+    ...hitpay
   };
 }
