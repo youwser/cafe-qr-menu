@@ -28,6 +28,12 @@ export interface CreatedOrder {
   /** Set when this is a retry of a checkout whose payment was already created. */
   gatewayRef: string | null;
   paymentUrl: string | null;
+  /**
+   * SR-01. 'create': this caller holds the claim (`paymentClaim`) and calls the gateway;
+   * 'ready': the payment exists; 'pending': another caller is creating it right now.
+   */
+  payment: 'create' | 'ready' | 'pending';
+  paymentClaim: string | null;
 }
 
 export interface AttachedPayment {
@@ -73,6 +79,8 @@ export interface OrderStore {
     gatewayRef: string,
     paymentUrl?: string | null
   ): Promise<AttachedPayment>;
+  /** Give up a payment claim after a failed gateway call (SR-01). True = released. */
+  releasePaymentClaim(orderId: string, claim: string): Promise<boolean>;
   /** Count a rejected create-order attempt for this client. False = over the limit. */
   noteRejectedAttempt(rateKey: string | null): Promise<boolean>;
   applyPaymentEvent(
@@ -111,6 +119,8 @@ export function createRpcStore(client: RpcClient): OrderStore {
         expires_at: string;
         gateway_ref?: string | null;
         payment_url?: string | null;
+        payment?: 'create' | 'ready' | 'pending';
+        payment_claim?: string | null;
       }>(client, 'create_online_order', {
         p_lines: input.lines,
         p_pickup_name: input.pickupName,
@@ -126,8 +136,19 @@ export function createRpcStore(client: RpcClient): OrderStore {
         totalSen: r.total_sen,
         expiresAt: r.expires_at,
         gatewayRef: r.gateway_ref ?? null,
-        paymentUrl: r.payment_url ?? null
+        paymentUrl: r.payment_url ?? null,
+        payment: r.payment ?? (r.gateway_ref ? 'ready' : 'create'),
+        paymentClaim: r.payment_claim ?? null
       };
+    },
+
+    async releasePaymentClaim(orderId, claim) {
+      return (
+        (await call<boolean>(client, 'release_payment_claim', {
+          p_order_id: orderId,
+          p_claim: claim
+        })) === true
+      );
     },
 
     async attachPaymentRef(orderId, gatewayRef, paymentUrl = null) {
@@ -159,6 +180,7 @@ export function createRpcStore(client: RpcClient): OrderStore {
           p_gateway_ref: event.gatewayRef,
           p_amount_sen: event.amountSen,
           p_currency: event.currency,
+          p_status: event.status,
           p_raw: event.raw ?? {}
         }
       );

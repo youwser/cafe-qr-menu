@@ -68,7 +68,8 @@ describe('parseCreateOrderRequest', () => {
       pickup_name: 'Siti',
       note: null,
       method: 'fpx',
-      request_id: null
+      request_id: null,
+      turnstile_token: null
     });
   });
 

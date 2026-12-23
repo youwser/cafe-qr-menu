@@ -66,7 +66,8 @@ export interface BoardOrder {
   status: OrderStatus;
   payment_method: PaymentMethod;
   total_sen: number;
-  pickup_name: string;
+  /** NULL once retention removed it (finished orders older than the retention period). */
+  pickup_name: string | null;
   note: string | null;
   created_at: string;
   paid_at: string;

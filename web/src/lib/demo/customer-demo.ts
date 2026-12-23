@@ -171,7 +171,7 @@ export function createDemoCustomerApi(
         return {
           order_no: o.order_no,
           status: effectiveStatus(o),
-          pickup_name: o.pickup_name,
+          pickup_name: o.pickup_name ?? '', // as get_order_status: a removed name reads as ""
           total_sen: o.total_sen,
           method: o.payment_method,
           items: o.items.map((i) => ({

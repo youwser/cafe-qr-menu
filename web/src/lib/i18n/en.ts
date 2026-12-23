@@ -208,6 +208,9 @@ export const en = {
   'checkout.noteTooLong': 'Notes can be at most 80 characters.',
   'checkout.limit': 'An order can have at most 30 lines and 20 of each item.',
   'checkout.generic': 'Something went wrong. Please try again.',
+  'checkout.paymentPending': 'Your payment page is still being prepared. Tap Retry in a moment.',
+  'checkout.expired': 'That checkout timed out and you were not charged. Tap Pay to start again.',
+  'checkout.captcha': 'We couldn’t confirm you’re not a robot. Please tap Retry.',
   'checkout.thisItem': 'An item',
 
   // order status

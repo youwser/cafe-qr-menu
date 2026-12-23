@@ -10,11 +10,15 @@
 //   - img-src https: for menu pictures (menu_items.image_url must be https, DB-checked);
 //   - style-src 'unsafe-inline': Svelte renders style="" attributes from templates.
 //     Scripts stay locked down; style injection cannot run code.
-// When a real payment gateway is added, extend form-action / connect-src for it here.
+//   - Cloudflare Turnstile (RT-02), only when VITE_TURNSTILE_SITE_KEY is set: script-src
+//     and frame-src https://challenges.cloudflare.com.
+// The policy text itself is built in ./csp-policy.mjs (unit-tested).
+// When a real payment gateway is added, extend form-action / connect-src for it there.
 import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { loadEnv } from 'vite';
+import { buildPolicy } from './csp-policy.mjs';
 
 const web = resolve(import.meta.dirname, '..');
 const dir = process.argv[2] ?? 'build';
@@ -27,28 +31,13 @@ const hashes = [...html.matchAll(/<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/scrip
 );
 if (!hashes.length) throw new Error(`csp: no inline <script> found in ${dir}/index.html`);
 
-let connect = ["'self'"];
-if (!demo) {
-  const env = loadEnv('production', web, 'VITE_');
-  const raw = process.env.VITE_SUPABASE_URL ?? env.VITE_SUPABASE_URL;
-  if (raw) {
-    const u = new URL(raw);
-    connect = ["'self'", u.origin, `${u.protocol === 'http:' ? 'ws:' : 'wss:'}//${u.host}`];
-  }
-}
-
-const policy = [
-  "default-src 'self'",
-  `script-src 'self' ${hashes.join(' ')}`,
-  "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
-  "font-src 'self' https://fonts.gstatic.com",
-  "img-src 'self' data: https:",
-  `connect-src ${connect.join(' ')}`,
-  "object-src 'none'",
-  "base-uri 'none'",
-  "form-action 'self'",
-  "frame-ancestors 'none'"
-].join('; ');
+const env = demo ? {} : loadEnv('production', web, 'VITE_');
+const supabaseUrl = demo ? undefined : (process.env.VITE_SUPABASE_URL ?? env.VITE_SUPABASE_URL);
+const turnstileSiteKey = demo
+  ? undefined
+  : (process.env.VITE_TURNSTILE_SITE_KEY ?? env.VITE_TURNSTILE_SITE_KEY);
+const policy = buildPolicy({ hashes, supabaseUrl, turnstileSiteKey, demo });
+const connect = /connect-src ([^;]*)/.exec(policy)[1].split(' ');
 
 const file = join(out, '_headers');
 const lines = readFileSync(file, 'utf8').split('\n');
@@ -60,5 +49,7 @@ if (at < 0) throw new Error(`csp: no "/*" block in ${dir}/_headers`);
 lines.splice(at + 1, 0, `  Content-Security-Policy: ${policy}`);
 writeFileSync(file, lines.join('\n'));
 console.log(
-  `csp: ${dir}/_headers (${hashes.length} inline script hash, connect ${connect.join(' ')})`
+  `csp: ${dir}/_headers (${hashes.length} inline script hash, connect ${connect.join(' ')}${
+    policy.includes('challenges.cloudflare.com') ? ', Turnstile' : ''
+  })`
 );

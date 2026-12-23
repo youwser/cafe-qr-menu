@@ -211,7 +211,10 @@ run the same device emulation on Chromium:
 5. Secrets: `supabase secrets set --env-file <prod env file>` with `APP_ENV=production`,
    `SITE_URL`, `ALLOWED_ORIGINS`, `PAYMENT_PROVIDER`, `RATE_LIMIT_SALT`, the gateway keys
    and `BUSINESS_EMAIL` (a business-owned address; CHIP requires a payer email and we
-   never ask customers for one). **Never set `ALLOW_MOCK_PAYMENTS=true` in production**;
+   never ask customers for one). Optional: `TURNSTILE_SECRET` turns on the Cloudflare
+   Turnstile robot check at checkout (set it together with the web app's
+   `VITE_TURNSTILE_SITE_KEY`, see `docs/security-review.md` RT-02).
+   **Never set `ALLOW_MOCK_PAYMENTS=true` in production**;
    with `APP_ENV=production` every mock payment path refuses to load anyway.
 6. `supabase functions deploy create-order payment-webhook` (do not deploy
    `mock-gateway` to production; it is inert anyway without the flag).
@@ -222,7 +225,9 @@ run the same device emulation on Chromium:
 
 - Connect the GitHub repo. Root directory: repository root.
 - Build command: `npm ci && npm run build`. Output directory: `web/build`.
-- Environment variables: `NODE_VERSION=22`, `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`.
+- Environment variables: `NODE_VERSION=22`, `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`,
+  and optionally `VITE_TURNSTILE_SITE_KEY` (public Turnstile site key; the CSP then allows
+  `https://challenges.cloudflare.com` for its script and iframe).
 - No `404.html` is emitted, so Pages serves `index.html` for every path (SPA mode);
   `web/static/_headers` sets security and cache headers, and the build adds a
   Content-Security-Policy to `build/_headers` (`web/scripts/csp.mjs`: inline bootstrap

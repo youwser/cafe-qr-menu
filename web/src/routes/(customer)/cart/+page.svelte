@@ -5,11 +5,13 @@
   import { onMount, tick, untrack } from 'svelte';
   import { afterNavigate, goto } from '$app/navigation';
   import { resolve } from '$app/paths';
-  import { BRAND_FALLBACK } from '#lib/config.ts';
+  import { BRAND_FALLBACK, TURNSTILE_SITE_KEY } from '#lib/config.ts';
   import { loadCustomerApi } from '#lib/customer/api.ts';
   import { cart } from '#lib/customer/cart.svelte.ts';
   import { describeCheckoutError, type CheckoutProblem } from '#lib/customer/errors.ts';
-  import { ApiError } from '#lib/api/public.ts';
+  import { ApiError, type CreateOrderBody } from '#lib/api/public.ts';
+  import type { CustomerApi } from '#lib/customer/types.ts';
+  import type { Turnstile } from '#lib/turnstile.ts';
   import { addedMessage } from '#lib/customer/labels.ts';
   import { buzz, live } from '#lib/customer/live.svelte.ts';
   import {
@@ -48,6 +50,9 @@
   let problem = $state<CheckoutProblem | null>(null);
   let problemItem = $state<string | null>(null); // item id the server rejected
   let submitting = $state(false);
+  /** Where Cloudflare Turnstile may show a box, only if it needs the customer (RT-02). */
+  let robotBox = $state<HTMLElement>();
+  let robot: Turnstile | null = null;
   let editIndex = $state<number | null>(null);
   let nameInput = $state<HTMLInputElement>();
   let noteInput = $state<HTMLTextAreaElement>();
@@ -342,7 +347,7 @@
       // Same id for every try of this checkout until a reply arrives (Q9): if a reply is
       // lost and Pay is tapped again, the server returns the order it already made.
       const request_id = attemptId(browserStorage(), signature, Date.now());
-      const r = await api.createOrder({ ...body, request_id });
+      const r = await placeOrder(api, { ...body, request_id });
       // The server's price is not the one on the button: show it and ask again. The
       // unpaid order expires by itself; the next tap makes one at the new price.
       if (r.totalSen !== seenTotal && r.totalSen !== confirmedSen) {
@@ -379,7 +384,35 @@
       setTimeout(() => (submitting = false), 10_000);
     } catch (e) {
       submitting = false;
-      await showProblem(describeCheckoutError(e));
+      const p = describeCheckoutError(e);
+      // that checkout can no longer be paid: the next tap starts a new one
+      if (p.newAttempt) clearAttempt(browserStorage());
+      await showProblem(p);
+    }
+  }
+
+  /**
+   * create-order, with a fresh robot-check token per request when Turnstile is on
+   * (RT-02; the module is only loaded then), and a short automatic wait while another
+   * copy of this checkout is still preparing its payment page (SR-01).
+   */
+  async function placeOrder(api: CustomerApi, body: CreateOrderBody) {
+    for (let attempt = 0; ; attempt++) {
+      let turnstile_token: string | undefined;
+      if (TURNSTILE_SITE_KEY && !api.demo) {
+        const { browserHost, createTurnstile } = await import('#lib/turnstile.ts');
+        robot ??= createTurnstile(TURNSTILE_SITE_KEY, browserHost());
+        turnstile_token = (await robot.token(robotBox ?? document.body)) ?? undefined;
+      }
+      try {
+        return await api.createOrder(turnstile_token ? { ...body, turnstile_token } : body);
+      } catch (e) {
+        if (e instanceof ApiError && e.code === 'payment_pending' && attempt < 2) {
+          await new Promise((r) => setTimeout(r, 2_000));
+          continue;
+        }
+        throw e;
+      }
     }
   }
 
@@ -732,6 +765,9 @@
         {t('cart.pay', { price: formatSen(total), method: t(`cart.payWith.${cart.method}`) })}
       {/if}
     </button>
+    {#if TURNSTILE_SITE_KEY}
+      <div class="robot" bind:this={robotBox} data-testid="robot-check"></div>
+    {/if}
   </div>
   {#if barStatic && !paused}
     <!-- the full panel scrolls with the page: one slim pinned line says where Pay is -->
@@ -1006,5 +1042,14 @@
     margin-top: 3px;
     font-size: 0.8125rem;
     color: var(--ink2);
+  }
+  /* Cloudflare Turnstile (RT-02): empty unless Cloudflare asks the customer to tick */
+  .robot {
+    display: flex;
+    justify-content: center;
+    margin-top: 8px;
+  }
+  .robot:empty {
+    display: none;
   }
 </style>

@@ -40,6 +40,11 @@ export interface FunctionConfig {
    * email (CHIP). Customers are never asked for an email (see CLAUDE.md section 7).
    */
   businessEmail: string | undefined;
+  /**
+   * TURNSTILE_SECRET (RT-02): when set, create-order requires a valid Cloudflare
+   * Turnstile token. Unset = the check is off.
+   */
+  turnstileSecret: string | undefined;
 }
 
 export class ConfigError extends Error {
@@ -116,6 +121,11 @@ export function loadConfig(get: (key: string) => string | undefined): FunctionCo
     );
   }
 
+  const turnstileSecret = get('TURNSTILE_SECRET')?.trim() || undefined;
+  if (turnstileSecret !== undefined && isPlaceholder(turnstileSecret)) {
+    throw new ConfigError('TURNSTILE_SECRET is the .env.example placeholder: use the real secret');
+  }
+
   const allowedOrigins = (get('ALLOWED_ORIGINS') ?? siteUrl)
     .split(',')
     .map((s) => s.trim().replace(/\/+$/, ''))
@@ -132,6 +142,7 @@ export function loadConfig(get: (key: string) => string | undefined): FunctionCo
     mockWebhookSecret,
     rateLimitSalt,
     webhookUrl: get('PAYMENT_WEBHOOK_URL')?.trim() || `${supabaseUrl}/functions/v1/payment-webhook`,
-    businessEmail
+    businessEmail,
+    turnstileSecret
   };
 }

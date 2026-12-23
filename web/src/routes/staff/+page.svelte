@@ -182,7 +182,7 @@
   // Both buttons close the dialog; a second quick tap would land on the board below.
   function cancelEyebrow(o: BoardOrder): string {
     const paid = o.cash_pending ? t('board.unpaid') : t('board.paid');
-    return `${o.pickup_name} · ${paid} · ${methodShort(o.payment_method)}`;
+    return `${o.pickup_name ?? ''} · ${paid} · ${methodShort(o.payment_method)}`;
   }
 
   // "To make" strip: at most two rows, the rest behind "+N more" (a busy board must not
@@ -410,7 +410,7 @@
           : t('cancel.cash', { total })}
     </p>
     {#if cancelling.payment_method !== 'cash'}
-      <p class="confirm__sub">{t('cancel.onlineSub', { name: cancelling.pickup_name })}</p>
+      <p class="confirm__sub">{t('cancel.onlineSub', { name: cancelling.pickup_name ?? '' })}</p>
     {/if}
   {/if}
 </ConfirmDialog>

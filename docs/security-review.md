@@ -33,7 +33,7 @@ minimal fix, test now passing.
 | SEC-04 | Low | Invisible / bidi-control characters accepted in pickup name and notes. `U+202E` (RLO) reverses the rest of the line on the owner board (spoofed names/notes); a name of only `U+200B` renders blank yet passes "1–30 chars". | `private.clean_text`, `cleanText` | `security.test.ts` "SEC-04" (3 tests incl. SQL/TS parity) | **Fixed** 608cac1 (migration `20261210000200`) |
 | SEC-05 | Low | `loadConfig` accepted the committed `.env.example` placeholders for `MOCK_WEBHOOK_SECRET` (≥ 32 chars) and `RATE_LIMIT_SALT` (≥ 16 chars). A dev/staging deploy copied from the example has public secrets: anyone can sign mock "paid" webhooks. | `_shared/config.ts` | `_shared/security.test.ts` "SEC-05" | **Fixed** a0971c9 |
 | SEC-06 | Low | `readTextLimited` buffered a chunked body without `content-length` completely before checking the size (memory DoS on the function). | `_shared/http.ts` | `_shared/security.test.ts` "SEC-06" (10 MB stream) | **Fixed** a0971c9 |
-| SEC-07 | Low | Status token goes to the gateway: `returnUrl = SITE_URL/order/<token>` is passed to `provider.createPayment` (a third party; CLAUDE.md §7). Low impact (token shows name + items only) and the redirect needs to land somewhere. | `handlers/create-order.ts` | Code review | **Open** (decide when implementing CHIP/HitPay, checklist below) |
+| SEC-07 | Low | (= RT-04 below) Status token goes to the gateway: `returnUrl = SITE_URL/order/<token>` is passed to `provider.createPayment` (a third party; CLAUDE.md §7). Low impact (token shows name + items only) and the redirect needs to land somewhere. | `handlers/create-order.ts` | Code review | **Open** (decide when implementing CHIP/HitPay, checklist below) |
 | SEC-08 | Info | `U+0000` inside a line note reached Postgres (jsonb rejects it) → generic 500 instead of a 4xx. No data impact. | `validation.ts` | `security.test.ts` "SEC-08" | **Fixed** 608cac1 |
 | SEC-09 | Info | CSV guard missed a leading LF and the full-width `＝ ＋ － ＠` forms (some spreadsheet locales normalise them). Hardening; pickup text is already cleaned of control chars. | `web/src/lib/util/csv.ts` | `csv.test.ts` | **Fixed** 53c931b |
 | SEC-10 | Info | No `Strict-Transport-Security` header. | `web/static/_headers` | `security-headers.prod.spec.ts` SEC-H1 | **Fixed** 53c931b |
@@ -69,6 +69,98 @@ below were the sketch for the rejected "once" rule.
 `advance_order`, require `advanced_at > now() - 60 s` in `undo_advance_order` and clear
 it there; update `staff.test.ts` (it currently asserts two undos in a row), the demo
 adapter (`staff-demo.ts`), and un-skip the PoC.
+
+## Hardening pass, 2026-12-24 (SR-01, RT-02, RT-04, privacy)
+
+Sources: `review/security-review` (SR-01), `review/redteam-2` (RT-02, RT-04),
+`review/policies` (privacy gaps). Tests first; all in `supabase/tests/hardening.test.ts`
+unless noted.
+
+| ID | Sev | Finding | Status |
+| --- | --- | --- | --- |
+| SR-01 | Low | A repeated `request_id` skipped the rate limit and, while the order had no payment page yet, called `provider.createPayment()` again for every copy (N parallel copies = N gateway purchases; also after expiry). | **Fixed** (migration `20261224000100`) |
+| RT-02 | Medium | The global 100-order cap is a cheap outage lever (≈4 IPs fill it). | **Mitigation ready, off by default**: Cloudflare Turnstile behind `TURNSTILE_SECRET` / `VITE_TURNSTILE_SITE_KEY` |
+| RT-04 | Low/Info | The 192-bit status token travels to the gateway in `returnUrl`. | **Open, design below** (do with the real gateway) |
+| PRIV-1 | Privacy | `payment_events.raw` stored the whole webhook (may hold payer name, email, phone, bank details). | **Fixed** (migration `20261224000200`) |
+| PRIV-2 | Privacy | No retention: names and notes on old orders were kept forever. | **Fixed** (migration `20261224000300`) |
+
+**SR-01 fix.** `orders.payment_started_at` is a claim on creating the order's payment.
+`create_online_order` gives it to the creator of a new order; for a repeated id
+`private.replayed_order` takes it with one atomic
+`UPDATE … WHERE gateway_ref IS NULL AND status = 'awaiting_payment' AND expires_at > now()
+AND (payment_started_at IS NULL OR payment_started_at < now() - 30 s) RETURNING`, and
+answers `payment: 'create' | 'ready' | 'pending'`. Only `'create'` calls the gateway; a
+failed call frees the claim with `release_payment_claim(order, claim)` (service role) so
+the customer's retry works at once. A `'pending'` caller waits up to 3 s in-request for
+the winner's page, then gets `409 payment_pending` + `Retry-After: 2`; the phone retries
+by itself (same id, twice). An order that can no longer be paid (expired, past
+`expires_at`, cancelled) raises `order_expired` (409) without a gateway call; the phone
+then starts a new checkout id. Every repeat of a request id now counts toward the
+per-IP limit (30 / 10 min). Stale-claim timeout: 30 s, so the gateway call must time out
+sooner than that. Tests: 20 parallel copies → 1 `createPayment` and 1 gateway payment;
+20 parallel retries after a failed first call → 1 new call; 31st repeat → 429; expired /
+cancelled → `order_expired`, no call; stale claim taken over; release only by the holder,
+service role only. Q9 idempotency tests unchanged and green. Phone: `hardening.net.spec.ts` H1/H2.
+
+**RT-02 (Turnstile).** Off unless configured.
+- Server: with `TURNSTILE_SECRET` set (Edge env), create-order verifies `turnstile_token`
+  at `https://challenges.cloudflare.com/turnstile/v0/siteverify` before any DB work
+  (`_shared/turnstile.ts`; `fetch` injected, tests use a fake). Missing / invalid /
+  reused / wrong-action token → `403 captcha_failed` (counted toward the limit);
+  Cloudflare unreachable or slow (5 s) → `503 captcha_unavailable`. Only secret + token
+  are sent (no IP).
+- Web: with `VITE_TURNSTILE_SITE_KEY` set (public site key), the cart imports
+  `#lib/customer/turnstile.ts` only when Pay is tapped, loads Cloudflare's script once,
+  and gets a fresh token per create-order request from an invisible widget
+  (`execution: 'execute'`, `appearance: 'interaction-only'`; a box appears only if
+  Cloudflare needs a tick). Failures show "We couldn't confirm you're not a robot. Please
+  tap Retry." Unset key: nothing loads, no token is sent (demo build unchanged).
+- CSP (`web/scripts/csp-policy.mjs`): `script-src` and `frame-src` get
+  `https://challenges.cloudflare.com` only when the key is set; never in the demo build.
+- To turn on: create a Turnstile widget (managed mode) for the site's domain, set
+  `TURNSTILE_SECRET` with `supabase secrets set`, build the web app with
+  `VITE_TURNSTILE_SITE_KEY`, deploy both together (a secret without the key = every
+  online order refused). Owner decision still open: per-IP budget / cap size.
+- Note for the project manager: CLAUDE.md §1 lists only two `VITE_*` variables for `web/`;
+  `VITE_TURNSTILE_SITE_KEY` is a third public value and should be added there.
+
+**RT-04 design (not implemented: not clean without the real gateway).** Replace
+`returnUrl = SITE_URL/order/<public_token>` with `SITE_URL/order/return?ref=<return_ref>`:
+1. Migration: `orders.return_ref text not null unique default encode(gen_random_bytes(16),'hex')`
+   (separate from `public_token`).
+2. `create-order` passes the return ref to `createPayment` and also returns `returnRef` to
+   the phone, which stores it beside the token in `recentOrders`.
+3. New route `/order/return`: if `recentOrders` has that ref, go to `/order/<token>`
+   (the usual case: same browser). Otherwise (the payment app reopened the link in
+   another browser) call a new anon RPC `get_order_status_by_return_ref(ref)` that
+   returns status, order number and total only (no name, no items), valid while the
+   order is open, and show a reduced status page.
+4. `MockProvider` must keep the query string (`pathname + search`) and the mock page's
+   return check must accept `/order/return?ref=[0-9a-f]{32}`; e2e fixtures that expect
+   `/order/<token>` after paying change with it.
+Why not now: it touches the mock gateway, the fixtures of four Playwright suites and a
+new customer page, and the real gateway may impose its own return parameters (CHIP
+`success_redirect`, HitPay `redirect_url` + `reference`). Do it with the CHIP/HitPay work.
+
+**PRIV-1 (payment_events).** Kept per event: provider, event_id, event_type,
+gateway_ref, amount_sen, currency, `gateway_status` (new), outcome, timestamps, and
+`raw` = a redacted copy with an allowlist of non-personal keys (`id, type, event,
+event_type, created, created_at, status, ref, reference, amount, amount_sen, currency,
+payment_id, purchase_id`, scalars only, one nested `data` level). Redacted twice:
+`parseEvent` (`_shared/providers/redact.ts`) and `apply_payment_event`
+(`private.redact_payment_payload`, keep the two lists in sync). Existing rows are
+scrubbed by the migration. Real providers must build `raw` with `redactPayload()`.
+Tests: a webhook full of payer name / email / phone / card digits through the real
+handler stores none of them; the SQL function redacts a raw payload by itself.
+
+**PRIV-2 (retention).** `settings.personal_data_retention_days` (default 90, 7–3650,
+public read). Daily pg_cron job `anonymise-finished-orders` (19:53 UTC) runs
+`private.anonymise_finished_orders()`: collected / cancelled / expired orders older than
+the period lose `pickup_name`, `note` and item notes; amounts, items, status, order number
+and timestamps stay. `pickup_name` may be NULL only on finished orders (check
+constraint); `get_order_status` returns `''` for it; the owner board / CSV export show
+blank. Expired unpaid orders are still deleted after 7 days (`purge_expired_orders`).
+`payment_events` hold no personal data after PRIV-1, so they are kept for accounting.
 
 ## Tried and held up
 
@@ -126,8 +218,9 @@ All kept as regression tests in `supabase/tests/security.test.ts` unless noted.
       webhook marks paid. Consider a server-side "fetch purchase status" fallback for
       missed webhooks, still through `apply_payment_event`.
 - [ ] Refunds stay manual; `cancel_order` reports `refund_required`.
-- [ ] SEC-07: prefer a return URL without the status token (e.g. `/order/return?ref=…`
-      looked up server-side) or accept and document the gateway as a processor.
+- [ ] SEC-07 / RT-04: return URL without the status token, per the RT-04 design above.
+- [ ] `parseEvent` builds `raw` with `redactPayload()` and fills `status` (PRIV-1).
+- [ ] Gateway `createPayment` call times out in < 30 s (SR-01 stale-claim window).
 - [ ] Secrets only via `supabase secrets set`; add the new names to `.env.example` as
       placeholders (the SEC-05 check rejects `replace-with…` values).
 - [ ] CSP: extend `form-action` / `connect-src` only for the gateway origin, if needed.
@@ -155,3 +248,9 @@ T2_DEMO_PORT=4511 T2_PROD_PORT=4512 PW_FORCE_CHROMIUM=1 PW_CHROMIUM_EXECUTABLE=/
 The new migration `20261210000200_clean_text_invisible_chars.sql` is **not** applied to the
 live project (out of scope: read-only). Apply it with the normal `supabase db push` after
 fixing SEC-11.
+
+Migrations of the 2026-12-24 hardening pass, **not** applied live; apply in this order:
+`20261224000100_payment_creation_claim.sql`, `20261224000200_payment_events_redaction.sql`,
+`20261224000300_personal_data_retention.sql` (deploy the Edge Functions from the same
+commit right after: the new `create-order` expects the `payment` field, and the new store
+sends `p_status`).

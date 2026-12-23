@@ -90,6 +90,7 @@ export function orderErrorStatus(code: OrderErrorCode): number {
     case 'item_unavailable':
     case 'stale_status':
     case 'invalid_transition':
+    case 'order_expired':
       return 409;
     default:
       return 400;

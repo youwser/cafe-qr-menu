@@ -139,6 +139,8 @@ export interface CreateOrderBody {
   method: 'tng' | 'fpx';
   /** Random id of this checkout attempt (Q9): a retry returns the same order. */
   request_id?: string;
+  /** Cloudflare Turnstile token (RT-02), only when the site key is configured. */
+  turnstile_token?: string;
 }
 
 export interface CreateOrderResult {

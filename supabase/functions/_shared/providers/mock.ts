@@ -12,6 +12,7 @@
  */
 import type { AppEnv } from '../config.ts';
 import { hmacSha256Hex, randomHex, timingSafeEqual } from '../crypto.ts';
+import { redactPayload } from './redact.ts';
 import type {
   CreatePaymentInput,
   CreatePaymentResult,
@@ -115,13 +116,23 @@ export class MockProvider implements PaymentProvider {
     }
     const type: PaymentEventType =
       body.type === 'payment.paid' || body.type === 'payment.failed' ? body.type : 'payment.other';
+    const given = (d as { status?: unknown }).status;
+    const status =
+      typeof given === 'string' && given.length <= 40
+        ? given
+        : type === 'payment.paid'
+          ? 'paid'
+          : type === 'payment.failed'
+            ? 'failed'
+            : null;
     return {
       eventId: body.id,
       type,
       gatewayRef: d.ref,
       amountSen: d.amount_sen,
       currency: d.currency,
-      raw: body
+      status,
+      raw: redactPayload(body)
     };
   }
 }

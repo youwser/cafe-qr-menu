@@ -119,7 +119,8 @@ describe('privilege matrix', () => {
       'attach_payment_ref',
       'create_online_order',
       'get_order_by_gateway_ref',
-      'note_rejected_order_attempt'
+      'note_rejected_order_attempt',
+      'release_payment_claim'
     ];
     for (const r of rows) {
       const name = r.fn.split('.')[1]!;

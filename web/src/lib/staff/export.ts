@@ -41,7 +41,7 @@ export function ordersCsv(orders: readonly BoardOrder[], tz = DEFAULT_TZ): strin
       t(`status.${o.status}`),
       methodShort(o.payment_method),
       o.cash_pending ? t('board.unpaid') : t('board.paid'),
-      o.pickup_name,
+      o.pickup_name ?? '',
       o.note ?? ''
     ];
     for (const l of o.items) {

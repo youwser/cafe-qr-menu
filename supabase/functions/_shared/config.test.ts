@@ -120,3 +120,19 @@ describe('loadConfig', () => {
     }
   });
 });
+
+describe('TURNSTILE_SECRET (RT-02)', () => {
+  it('is optional: unset means the check is off', () => {
+    expect(loadConfig(env()).turnstileSecret).toBeUndefined();
+    expect(loadConfig(env({ TURNSTILE_SECRET: '  ' })).turnstileSecret).toBeUndefined();
+  });
+
+  it('is loaded when set, and the .env.example placeholder is refused', () => {
+    expect(loadConfig(env({ TURNSTILE_SECRET: '0x4AAAAAAA-secret-value' })).turnstileSecret).toBe(
+      '0x4AAAAAAA-secret-value'
+    );
+    expect(() => loadConfig(env({ TURNSTILE_SECRET: 'replace-with-turnstile-secret' }))).toThrow(
+      /TURNSTILE_SECRET/
+    );
+  });
+});

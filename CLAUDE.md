@@ -61,7 +61,8 @@ seems to need breaking one, stop and ask the project manager.
   `get_today_stats`. Service-role-only RPCs: `create_online_order` (takes `p_request_id`, an
   idempotency key: a retry returns the same order), `attach_payment_ref` (also stores
   `payment_url`), `apply_payment_event`, `get_order_by_gateway_ref`, `note_rejected_order_attempt`
-  (rejected create-order attempts count toward the per-IP rate limit).
+  (rejected create-order attempts count toward the per-IP rate limit), `release_payment_claim`
+  (frees a payment-creation claim after a failed gateway call).
 - `private` schema is not exposed by the API. Put helpers there.
 - Errors for clients: `private.order_error(code, detail)` (hint `order_error`). Codes are
   listed in `_shared/validation.ts` `ORDER_ERROR_CODES`. Never leak raw DB errors.

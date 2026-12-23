@@ -31,7 +31,8 @@ export const ORDER_ERROR_CODES = [
   'rate_limited',
   'busy',
   'invalid_transition',
-  'stale_status'
+  'stale_status',
+  'order_expired'
 ] as const;
 
 export type OrderErrorCode = (typeof ORDER_ERROR_CODES)[number];
@@ -109,6 +110,8 @@ export interface CreateOrderRequest {
   method: OnlinePaymentMethod;
   /** Client-generated id of this checkout attempt: a retry returns the same order. */
   request_id: string | null;
+  /** Cloudflare Turnstile token (RT-02); required only when the server enables it. */
+  turnstile_token: string | null;
 }
 
 /** RFC 4122 UUID (any version), lower or upper case, with hyphens. */
@@ -123,7 +126,14 @@ export function parseCreateOrderRequest(body: unknown): CreateOrderRequest {
     throw new OrderError('invalid_cart');
   }
   const b = body as Record<string, unknown>;
-  const allowed = new Set(['lines', 'pickup_name', 'note', 'method', 'request_id']);
+  const allowed = new Set([
+    'lines',
+    'pickup_name',
+    'note',
+    'method',
+    'request_id',
+    'turnstile_token'
+  ]);
   for (const key of Object.keys(b)) {
     // Reject unexpected fields such as "total" or "price": prices are never accepted.
     if (!allowed.has(key)) throw new OrderError('invalid_cart', `unexpected field ${key}`);
@@ -165,11 +175,20 @@ export function parseCreateOrderRequest(body: unknown): CreateOrderRequest {
     }
     requestId = b.request_id.toLowerCase();
   }
+  // RT-02: the Cloudflare Turnstile token (verified by the handler when enabled).
+  let turnstileToken: string | null = null;
+  if (b.turnstile_token !== undefined && b.turnstile_token !== null) {
+    if (typeof b.turnstile_token !== 'string' || b.turnstile_token.length > 2048) {
+      throw new OrderError('invalid_cart', 'turnstile_token');
+    }
+    turnstileToken = b.turnstile_token;
+  }
   return {
     lines: b.lines,
     pickup_name: name,
     note,
     method: b.method as OnlinePaymentMethod,
-    request_id: requestId
+    request_id: requestId,
+    turnstile_token: turnstileToken
   };
 }

@@ -9,6 +9,7 @@
  *  - amountSen is integer sen. The database re-checks it against orders.total_sen.
  */
 import type { OnlinePaymentMethod } from '../validation.ts';
+import type { RedactedPayload } from './redact.ts';
 
 export type ProviderName = 'mock' | 'chip' | 'hitpay';
 
@@ -42,8 +43,13 @@ export interface PaymentEvent {
   gatewayRef: string;
   amountSen: number | null;
   currency: string | null;
-  /** Parsed payload, stored in payment_events.raw. Must not contain secrets. */
-  raw: unknown;
+  /** The gateway's own status word (e.g. 'paid'), stored as payment_events.gateway_status. */
+  status: string | null;
+  /**
+   * Stored in payment_events.raw: ONLY redactPayload() output (./redact.ts allowlist).
+   * Never the whole webhook: it may carry payer name, email, phone or bank details.
+   */
+  raw: RedactedPayload;
 }
 
 export interface PaymentProvider {

@@ -42,4 +42,29 @@ describe('checkout errors', () => {
     const { en } = await import('#lib/i18n/en.ts');
     expect(en['checkout.busy']).toMatch(/very busy.*try again in a minute/i);
   });
+
+  it('SR-01: a payment still being prepared is retried with the same checkout id', () => {
+    expect(d('payment_pending', undefined, 409)).toMatchObject({
+      key: 'checkout.paymentPending',
+      retryable: true,
+      sameAttempt: true
+    });
+  });
+
+  it('SR-01: an expired checkout starts a new one on the next tap', () => {
+    expect(d('order_expired', undefined, 409)).toMatchObject({
+      key: 'checkout.expired',
+      retryable: true,
+      newAttempt: true
+    });
+  });
+
+  it('RT-02: a failed or unavailable robot check is a friendly retry', () => {
+    for (const code of ['captcha_failed', 'captcha_unavailable']) {
+      expect(d(code, undefined, 403)).toMatchObject({
+        key: 'checkout.captcha',
+        retryable: true
+      });
+    }
+  });
 });
