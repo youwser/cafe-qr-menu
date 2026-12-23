@@ -204,6 +204,29 @@ All kept as regression tests in `supabase/tests/security.test.ts` unless noted.
   execute only `get_order_status`, `pg_graphql` not installed, cron jobs active. Advisor
   WARNs (SECURITY DEFINER callable by anon/authenticated) are the intended RPC surface.
 
+## HitPay provider (2026-12-24)
+
+`_shared/providers/hitpay.ts`, setup in `docs/hitpay-setup.md`. Checklist status for
+HitPay: **done** — raw-body HMAC-SHA256 (`Hitpay-Signature`, per-webhook salt),
+constant-time, 64 KiB cap, fixture tests (valid / wrong salt / tampered / missing /
+malformed / replay = duplicate); exact decimal → sen (> 2 decimals refused); "paid" only
+when the signed body says `completed` (the unsigned `Hitpay-Event-*` headers can only
+downgrade); event id = `payment_request.<status>:<payment id>`; `raw` via
+`redactPayload()`; 10 s gateway timeout (< 30 s SR-01 window); secrets only in Edge env;
+production refuses `HITPAY_ENV=sandbox` unless `HITPAY_ALLOW_SANDBOX_IN_PRODUCTION=true`.
+CSP: no change needed (the cart navigates to the checkout with `location.assign`, which
+CSP does not restrict). `reference_number` is the internal order id, not the status token.
+
+Still open:
+- **RT-04**: HitPay's `redirect_url` still carries `/order/<token>` (HitPay appends
+  `?reference=<payment request id>&status=…`). The RT-04 design above is unchanged and
+  needs a migration + a new customer route; left for a separate change because another
+  branch is editing the cart.
+- HitPay signatures have **no timestamp**: a captured delivery can be replayed, but it is a
+  duplicate event id or `already_paid`, never a second payment.
+- No "fetch payment request status" fallback for missed webhooks yet; HitPay's retry
+  policy for failed deliveries is UNVERIFIED (not in the docs read).
+
 ## Checklist for the real gateway (CHIP / HitPay)
 
 - [ ] `verifyWebhook`: verify over the **raw** body with the gateway's documented scheme
