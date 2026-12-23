@@ -167,6 +167,8 @@ for (const z of [1.5, 2]) {
       const bar = page.getByTestId('bottom-bar');
       // QC6: only total + Pay, short enough (≤ 40 % of the screen) to stay pinned
       await expect(bar).toHaveCSS('position', 'fixed');
+      // a docked "Added" toast is not part of the bar: measure once it has gone
+      await expect(bar.getByTestId('toast')).toHaveCount(0);
       const vh = page.viewportSize()!.height;
       await page
         .getByTestId('pickup-name')
