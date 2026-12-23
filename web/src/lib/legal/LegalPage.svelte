@@ -9,7 +9,7 @@
   import { browserStorage } from '#lib/customer/persist.ts';
   import Icon from '#lib/customer/components/Icon.svelte';
   import LegalLinks from '#lib/customer/components/LegalLinks.svelte';
-  import { t } from '#lib/i18n/index.svelte.ts';
+  import { t, tIn } from '#lib/i18n/index.svelte.ts';
   import { readLang, writeLang, type Lang } from './lang.ts';
   import { parsePolicy, type Seg } from './policy.ts';
 
@@ -27,7 +27,7 @@
     const fromDb = (v: string | null | undefined) => (loading ? '…' : v);
     return parsePolicy(lang === 'ms' ? ms : en, {
       draft: POLICIES_DRAFT,
-      missing: lang === 'ms' ? 'Akan dimaklumkan' : t('legal.tbp'),
+      missing: tIn(lang, 'legal.tbp'),
       values: {
         BUSINESS_NAME: fromDb(settings?.business_name),
         CONTACT_PHONE: fromDb(settings?.contact_phone),
@@ -77,11 +77,11 @@
     <a
       class="cbtn"
       href={resolve('/(customer)')}
-      aria-label={t('menu.backToMenu')}
+      aria-label={tIn(lang, 'menu.backToMenu')}
       onclick={back}
       data-testid="back"><Icon name="back" size={18} stroke={1.8} /></a
     >
-    <div class="langs" role="group" aria-label={t('legal.language')}>
+    <div class="langs" role="group" aria-label={tIn(lang, 'legal.language')}>
       <button
         type="button"
         class="lang"
@@ -102,13 +102,15 @@
   </div>
 
   {#if POLICIES_DRAFT}
-    <p class="draft" role="note" data-testid="draft-banner">{t('legal.draft')}</p>
+    <p class="draft" role="note" data-testid="draft-banner" {lang}>
+      {tIn(lang, 'legal.draft')}
+    </p>
   {/if}
   {#if menuStore.failed}
     <div class="failed" role="status">
-      <p>{t('legal.loadError')}</p>
+      <p>{tIn(lang, 'legal.loadError')}</p>
       <button type="button" class="pbtn pbtn--ghost" onclick={() => menuStore.load()}
-        >{t('app.retry')}</button
+        >{tIn(lang, 'app.retry')}</button
       >
     </div>
   {/if}
@@ -131,7 +133,7 @@
     {/each}
   </article>
 
-  <div class="more"><LegalLinks /></div>
+  <div class="more"><LegalLinks {lang} /></div>
 </main>
 
 <style>

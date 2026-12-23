@@ -5,6 +5,7 @@
  * Because `current` is reactive ($state), templates re-render on locale change.
  */
 import { en, type MessageKey, type Messages } from './en.ts';
+import { ms } from './ms.ts';
 import { pluralKey, translate, type Vars } from './translate.ts';
 
 export const LOCALES = ['en'] as const;
@@ -25,6 +26,11 @@ export function setLocale(next: Locale): void {
 
 export function t(key: MessageKey, vars?: Vars): string {
   return translate(dictionaries[current], en, key, vars);
+}
+
+/** A page with its own language switch (the policy pages), whatever the app locale. */
+export function tIn(lang: 'en' | 'ms', key: MessageKey): string {
+  return translate(lang === 'ms' ? ms : en, en, key);
 }
 
 /** True if `key` exists in the English dictionary (for dynamic keys such as categories). */

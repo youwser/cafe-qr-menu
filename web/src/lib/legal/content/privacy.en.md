@@ -4,12 +4,12 @@
 
 Effective: {{EFFECTIVE_DATE}}
 
-{{BUSINESS_NAME}} (SSM {{SSM_NO}}), {{ADDRESS}}, decides how your data is used under the Personal Data Protection Act 2010 (PDPA).
+{{#BUSINESS_NAME}}{{BUSINESS_NAME}}{{/BUSINESS_NAME}}{{^BUSINESS_NAME}}The business that runs this coffee truck{{/BUSINESS_NAME}}{{#SSM_NO}} (SSM {{SSM_NO}}){{/SSM_NO}}{{#ADDRESS}}, {{ADDRESS}},{{/ADDRESS}} decides how your data is used under the Personal Data Protection Act 2010 (PDPA).
 
 ## What we collect, from you and your device
 - Your pickup name (required) and any notes on your order or items (optional).
 - Order details: items, price, payment method, status and time.
-- Payment confirmations from {{GATEWAY_NAME}}: references, amount, currency and status. We don't store any name, email, phone, card or bank details from them.
+- Payment confirmations from {{#GATEWAY_NAME}}{{GATEWAY_NAME}}{{/GATEWAY_NAME}}{{^GATEWAY_NAME}}our payment provider{{/GATEWAY_NAME}}: references, amount, currency and status. We don't store any name, email, phone, card or bank details from them.
 - A scrambled (salted hash) form of your IP address. Our app never stores the raw address. Our hosting providers may process it.
 - If enabled, Cloudflare Turnstile checks at checkout for bots, using browser signals.
 
@@ -28,7 +28,7 @@ Your order status link contains a secret code. Anyone with the link can see that
 ## Who receives data
 - Supabase (database, Singapore)
 - Cloudflare (website hosting and, if enabled, the bot check)
-- {{GATEWAY_NAME}} and your bank or e-wallet (payment)
+- {{#GATEWAY_NAME}}{{GATEWAY_NAME}}{{/GATEWAY_NAME}}{{^GATEWAY_NAME}}Our payment provider{{/GATEWAY_NAME}} and your bank or e-wallet (payment)
 - Authorities, when the law requires
 
 We don't sell your data.
@@ -49,8 +49,8 @@ You may ask to access or correct your data, withdraw consent, or limit how we us
 If the law requires, we notify the Personal Data Protection Commissioner within 72 hours, and tell affected people if significant harm is likely.
 
 ## Contact
-{{PRIVACY_CONTACT}}
-Phone: {{CONTACT_PHONE}}
-Email: {{CONTACT_EMAIL}}
+{{#PRIVACY_CONTACT}}{{PRIVACY_CONTACT}}{{/PRIVACY_CONTACT}}{{^PRIVACY_CONTACT}}Contact us at the truck.{{/PRIVACY_CONTACT}}
+{{#CONTACT_PHONE}}Phone: {{CONTACT_PHONE}}{{/CONTACT_PHONE}}
+{{#CONTACT_EMAIL}}Email: {{CONTACT_EMAIL}}{{/CONTACT_EMAIL}}
 
 You may also complain to the Personal Data Protection Commissioner.

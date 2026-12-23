@@ -3,7 +3,7 @@
 # Polisi Bayaran Balik
 
 Berkuat kuasa: {{EFFECTIVE_DATE}}
-{{BUSINESS_NAME}} (No. SSM {{SSM_NO}})
+{{#BUSINESS_NAME}}{{BUSINESS_NAME}}{{/BUSINESS_NAME}}{{#SSM_NO}} (No. SSM {{SSM_NO}}){{/SSM_NO}}
 
 ## Bila kami pulangkan duit
 - **Item salah atau tertinggal.** Kami pulangkan harga item itu. [OWNER TO CONFIRM]
@@ -32,9 +32,11 @@ Simpan bukti bayaran. Tunjukkan di trak atau hubungi kami.
 - Bayaran tunai dipulangkan secara tunai. [OWNER TO CONFIRM]
 
 ## Syarat lain dan tempoh
-{{REFUND_RULES}}
+{{#REFUND_RULES}}{{REFUND_RULES}}{{/REFUND_RULES}}
+{{^REFUND_RULES}}Tanya kami di trak tentang tempoh bayaran balik.{{/REFUND_RULES}}
 
 ## Hubungi kami
-Telefon: {{CONTACT_PHONE}}
-E-mel: {{CONTACT_EMAIL}}
-Alamat: {{ADDRESS}}
+Hubungi kami di trak.
+{{#CONTACT_PHONE}}Telefon: {{CONTACT_PHONE}}{{/CONTACT_PHONE}}
+{{#CONTACT_EMAIL}}E-mel: {{CONTACT_EMAIL}}{{/CONTACT_EMAIL}}
+{{#ADDRESS}}Alamat: {{ADDRESS}}{{/ADDRESS}}

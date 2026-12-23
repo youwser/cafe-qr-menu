@@ -70,4 +70,26 @@ describe('policy markdown', () => {
       .find((s) => s.text.includes('<img'))!;
     expect(seg).toEqual({ text: 'Business name: **<img src=x>**' });
   });
+
+  it('keeps or drops {{#NAME}} and {{^NAME}} parts by whether the value is set', () => {
+    const md =
+      'Pay{{#SSM_NO}} (SSM {{SSM_NO}}){{/SSM_NO}} now.\n{{^ADDRESS}}At the truck.{{/ADDRESS}}';
+    expect(text(parse(md))).toBe('Pay now.\nAt the truck.');
+    expect(text(parse(md, { SSM_NO: '1', ADDRESS: 'x' }))).toBe('Pay (SSM 1) now.');
+  });
+
+  it('reads well with no owner details: "To be provided" only in the seller list', () => {
+    for (const [name, pair] of Object.entries(DOCS)) {
+      for (const md of pair) {
+        const out = parse(md);
+        const seller = out.findIndex((b) => b.type === 'h2') + 1;
+        const rest = name === 'terms' ? out.filter((_, i) => i !== seller) : out;
+        expect(text(rest)).not.toMatch(/To be provided|\(SSM|SSM\)|\{\{|, ,/);
+        expect(text(rest)).not.toMatch(/^(Phone|Email|Address|Telefon|E-mel|Alamat):\s*$/m);
+      }
+    }
+    expect(text(parse(privacyEn))).toContain('Contact us at the truck.');
+    expect(text(parse(refundEn))).toContain('Contact us at the truck.');
+    expect(text(parse(termsEn))).toContain('through our payment provider.');
+  });
 });

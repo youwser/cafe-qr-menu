@@ -3,7 +3,7 @@
 # Refund Policy
 
 Effective: {{EFFECTIVE_DATE}}
-{{BUSINESS_NAME}} (SSM {{SSM_NO}})
+{{#BUSINESS_NAME}}{{BUSINESS_NAME}}{{/BUSINESS_NAME}}{{#SSM_NO}} (SSM {{SSM_NO}}){{/SSM_NO}}
 
 ## When we refund
 - **Wrong or missing item.** We refund that item. [OWNER TO CONFIRM]
@@ -32,9 +32,11 @@ Keep your payment proof. Show it at the truck or contact us.
 - Cash payments are refunded in cash. [OWNER TO CONFIRM]
 
 ## Other rules and timing
-{{REFUND_RULES}}
+{{#REFUND_RULES}}{{REFUND_RULES}}{{/REFUND_RULES}}
+{{^REFUND_RULES}}Ask us at the truck about refund timing.{{/REFUND_RULES}}
 
 ## Contact
-Phone: {{CONTACT_PHONE}}
-Email: {{CONTACT_EMAIL}}
-Address: {{ADDRESS}}
+Contact us at the truck.
+{{#CONTACT_PHONE}}Phone: {{CONTACT_PHONE}}{{/CONTACT_PHONE}}
+{{#CONTACT_EMAIL}}Email: {{CONTACT_EMAIL}}{{/CONTACT_EMAIL}}
+{{#ADDRESS}}Address: {{ADDRESS}}{{/ADDRESS}}

@@ -3,6 +3,8 @@
  * LegalPage.svelte renders as text nodes: no HTML is ever built from a string. Only the
  * markdown those files use is understood: # / ## headings, "- " and "1. " lists,
  * **bold**, paragraphs and HTML comments (dropped). {{NAMES}} are filled from `values`.
+ * {{#NAME}}…{{/NAME}} stays only when NAME is set, {{^NAME}}…{{/NAME}} only when it is
+ * empty (on one line), so a missing detail never leaves a broken sentence behind.
  */
 export interface Seg {
   text: string;
@@ -52,6 +54,19 @@ export function parsePolicy(md: string, { values, missing, draft }: Options): Bl
   // no effective date set: the line is left out altogether
   if (!values.EFFECTIVE_DATE?.trim()) src = src.replace(/^.*\{\{EFFECTIVE_DATE\}\}.*\n?/gm, '');
   if (!draft) src = src.replace(/ *\[OWNER TO CONFIRM\]/g, '');
+
+  src = src
+    .split('\n')
+    .flatMap((line) => {
+      const out = line.replace(
+        /\{\{([#^])([A-Z_]+)\}\}(.*?)\{\{\/\2\}\}/g,
+        (_, mode: string, name: string, part: string) =>
+          !!values[name as Placeholder]?.trim() === (mode === '#') ? part : ''
+      );
+      // a line that held only a dropped part goes too (it would split the paragraph)
+      return out !== line && !out.trim() ? [] : [out];
+    })
+    .join('\n');
 
   const fill = (s: string) =>
     s.replace(

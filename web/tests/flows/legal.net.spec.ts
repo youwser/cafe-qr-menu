@@ -11,7 +11,7 @@ test('nothing set: placeholders say "To be provided"', async ({ page }) => {
   const doc = page.getByTestId('policy');
   await expect(doc).toContainText('SSM registration no.: To be provided');
   await expect(doc).toContainText('Phone: To be provided');
-  await expect(doc).toContainText('FPX online banking through To be provided');
+  await expect(doc).toContainText('FPX online banking through our payment provider');
   await expect(doc).not.toContainText('{{');
   await page.getByTestId('lang-ms').click();
   await expect(doc).toContainText('Telefon: Akan dimaklumkan');

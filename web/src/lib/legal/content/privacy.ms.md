@@ -4,13 +4,13 @@
 
 Berkuat kuasa: {{EFFECTIVE_DATE}}
 
-{{BUSINESS_NAME}} (No. SSM {{SSM_NO}}), {{ADDRESS}}, menentukan cara data anda digunakan di bawah Akta Perlindungan Data Peribadi 2010 (PDPA).
+{{#BUSINESS_NAME}}{{BUSINESS_NAME}}{{/BUSINESS_NAME}}{{^BUSINESS_NAME}}Perniagaan yang mengendalikan trak kopi ini{{/BUSINESS_NAME}}{{#SSM_NO}} (No. SSM {{SSM_NO}}){{/SSM_NO}}{{#ADDRESS}}, {{ADDRESS}},{{/ADDRESS}} menentukan cara data anda digunakan di bawah Akta Perlindungan Data Peribadi 2010 (PDPA).
 
 ## Data yang dikumpul, daripada anda dan peranti anda
 - Nama untuk ambil pesanan (wajib) dan nota pada pesanan atau item (pilihan).
 - Butiran pesanan: item, harga, cara bayar, status dan masa.
-- Pengesahan bayaran daripada {{GATEWAY_NAME}}: rujukan, jumlah, mata wang dan status. Kami tidak menyimpan nama, e-mel, telefon, butiran kad atau bank anda daripadanya.
-- Alamat IP anda dalam bentuk yang diacak (hash bergaram). Aplikasi kami tidak menyimpan alamat asal. Penyedia hosting kami mungkin memprosesnya.
+- Pengesahan bayaran daripada {{#GATEWAY_NAME}}{{GATEWAY_NAME}}{{/GATEWAY_NAME}}{{^GATEWAY_NAME}}penyedia bayaran kami{{/GATEWAY_NAME}}: rujukan, jumlah, mata wang dan status. Kami tidak menyimpan nama, e-mel, telefon, butiran kad atau bank anda daripadanya.
+- Alamat IP anda dalam bentuk yang disulitkan sehala (tidak boleh dibaca semula). Aplikasi kami tidak menyimpan alamat asal. Penyedia hosting kami mungkin memprosesnya.
 - Jika diaktifkan, semakan bot semasa bayar (Cloudflare Turnstile): Cloudflare memproses isyarat daripada pelayar anda untuk membezakan manusia daripada bot.
 
 Kami tidak minta nombor telefon atau e-mel anda. Jangan tulis maklumat sensitif dalam nota.
@@ -28,7 +28,7 @@ Pautan status pesanan mengandungi kod rahsia. Sesiapa yang ada pautan itu boleh 
 ## Siapa terima data
 - Supabase (pangkalan data, Singapura)
 - Cloudflare (hosting laman web dan, jika diaktifkan, semakan bot)
-- {{GATEWAY_NAME}} dan bank atau e-dompet anda (bayaran)
+- {{#GATEWAY_NAME}}{{GATEWAY_NAME}}{{/GATEWAY_NAME}}{{^GATEWAY_NAME}}Penyedia bayaran kami{{/GATEWAY_NAME}} dan bank atau e-dompet anda (bayaran)
 - Pihak berkuasa, jika dikehendaki undang-undang
 
 Kami tidak menjual data anda.
@@ -49,8 +49,8 @@ Anda boleh minta akses atau betulkan data, tarik balik persetujuan, atau hadkan 
 Jika dikehendaki undang-undang, kami akan maklumkan Pesuruhjaya Perlindungan Data Peribadi dalam masa 72 jam. Kami juga akan maklumkan orang yang terjejas jika kemudaratan ketara mungkin berlaku.
 
 ## Hubungi kami
-{{PRIVACY_CONTACT}}
-Telefon: {{CONTACT_PHONE}}
-E-mel: {{CONTACT_EMAIL}}
+{{#PRIVACY_CONTACT}}{{PRIVACY_CONTACT}}{{/PRIVACY_CONTACT}}{{^PRIVACY_CONTACT}}Hubungi kami di trak.{{/PRIVACY_CONTACT}}
+{{#CONTACT_PHONE}}Telefon: {{CONTACT_PHONE}}{{/CONTACT_PHONE}}
+{{#CONTACT_EMAIL}}E-mel: {{CONTACT_EMAIL}}{{/CONTACT_EMAIL}}
 
 Anda juga boleh membuat aduan kepada Pesuruhjaya Perlindungan Data Peribadi.
