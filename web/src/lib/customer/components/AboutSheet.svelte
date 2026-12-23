@@ -6,6 +6,7 @@
   import { ghostExit } from '#lib/motion.ts';
   import { t } from '#lib/i18n/index.svelte.ts';
   import type { Settings } from '#lib/api/public.ts';
+  import ContactButtons from './ContactButtons.svelte';
   import Icon from './Icon.svelte';
   import LegalLinks from './LegalLinks.svelte';
   import SellerInfo from './SellerInfo.svelte';
@@ -122,17 +123,7 @@
         <section class="sec" data-testid="about-contact">
           <h3 class="eyebrow">{t('about.contact')}</h3>
           <p>{info.contact_phone}</p>
-          <div class="acts">
-            <a class="pbtn pbtn--ghost" href={`tel:${digits}`}
-              ><Icon name="call" size={18} />{t('about.call')}</a
-            >
-            <a
-              class="pbtn pbtn--ghost"
-              href={`https://wa.me/${digits.replace(/^\+/, '')}`}
-              target="_blank"
-              rel="noopener noreferrer"><Icon name="chat" size={18} />{t('about.whatsapp')}</a
-            >
-          </div>
+          <ContactButtons phone={info.contact_phone} testid="about-actions" />
         </section>
       {/if}
       <p class="sec">{t('menu.allergens')}</p>
@@ -211,16 +202,6 @@
   }
   .sec .tlink {
     margin-top: 4px;
-  }
-  .acts {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 10px;
-    margin-top: 12px;
-  }
-  .acts .pbtn {
-    min-height: 48px;
-    padding: 0 20px;
   }
   @keyframes about-up {
     from {

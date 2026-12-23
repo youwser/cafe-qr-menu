@@ -29,7 +29,7 @@ const box = async (page: Page, testid: string) =>
 test.describe('iPhone SE 375×667', () => {
   test.use(SE);
 
-  test('QC2-1 cart: no toast follows from the menu; name first; Pay without a name shows the whole error', async ({
+  test('QC2-1 cart: no toast follows from the menu; items first; Pay without a name shows the whole error', async ({
     page
   }) => {
     await openMenu(page);
@@ -39,9 +39,9 @@ test.describe('iPhone SE 375×667', () => {
     await expect(page).toHaveURL(/\/cart$/);
     // the "Added …" toast stays on the menu
     await expect(page.getByTestId('toast')).toHaveCount(0);
-    // the name field comes before the items
+    // QC6: the order comes first, the name field follows it
     const name = await box(page, 'pickup-name');
-    expect(name.y).toBeLessThan((await box(page, 'cart-line')).y);
+    expect(name.y).toBeGreaterThan((await box(page, 'cart-line')).y);
 
     // the page reserves exactly the pay bar's height (measured, not guessed)
     const bar = await box(page, 'bottom-bar');
@@ -115,7 +115,7 @@ test.describe('iPhone SE 375×667', () => {
     await item(page, 'latte').locator('.item__main').click();
     const sheet = page.getByTestId('item-sheet');
     const add = sheet.getByTestId('item-add');
-    await expect(add).toHaveText('Add to order · RM 12.00');
+    await expect(add).toHaveText(/^Add( to order)?\s·\sRM\s12\.00$/);
     const priceLines = await add
       .locator('[data-testid="item-add-price"]')
       .evaluate((el) => el.getClientRects().length);
@@ -138,7 +138,7 @@ for (const z of [1.5, 2]) {
   test.describe(`${z * 100}% zoom on a 375×667 phone`, () => {
     test.use(zoom(z));
 
-    test(`QC2-2 item sheet: quantity above a full-width Add; cart bar scrolls when tall (${z * 100}%)`, async ({
+    test(`QC2-2 item sheet: quantity above a full-width Add; cart bar pins only when short (${z * 100}%)`, async ({
       page
     }) => {
       await openMenu(page);
@@ -165,14 +165,17 @@ for (const z of [1.5, 2]) {
 
       await toCart(page);
       const bar = page.getByTestId('bottom-bar');
-      // too tall to pin (> 40 % of the screen): it scrolls with the page
-      await expect(bar).toHaveCSS('position', 'static');
+      // QC6: only total + Pay, short enough (≤ 40 % of the screen) to stay pinned
+      await expect(bar).toHaveCSS('position', 'fixed');
       const vh = page.viewportSize()!.height;
-      await page.getByTestId('pickup-name').scrollIntoViewIfNeeded();
+      await page
+        .getByTestId('pickup-name')
+        .evaluate((el) => el.scrollIntoView({ block: 'center' }));
       const nb = await box(page, 'pickup-name');
       const bb = (await bar.boundingBox())!;
+      expect(bb.height).toBeLessThanOrEqual(vh * 0.4);
       // nothing is pinned over the name field
-      expect(nb.y + nb.height <= bb.y || bb.y >= vh).toBe(true);
+      expect(nb.y + nb.height).toBeLessThanOrEqual(bb.y);
       await fillName(page, 'Mei');
       await page.getByTestId('pay').scrollIntoViewIfNeeded();
       await expect(page.getByTestId('pay')).toBeInViewport();

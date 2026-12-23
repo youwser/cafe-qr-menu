@@ -2,7 +2,7 @@
   // Customer order status. Polls get_order_status every 5 s (STATUS_POLL_MS), pauses
   // while the tab is hidden and refreshes on return, stops at terminal statuses.
   // The token is only ever sent to get_order_status (Referrer-Policy: no-referrer).
-  import { tick } from 'svelte';
+  import { onMount, tick } from 'svelte';
   import { resolve } from '$app/paths';
   import { page } from '$app/state';
   import { TOKEN_PATTERN } from '#lib/api/public.ts';
@@ -19,6 +19,7 @@
   import { cleanText, formatSen } from '#lib/shared.ts';
   import { isTerminal, type OrderStatus } from '#lib/status.ts';
   import { poll } from '#lib/util/poll.ts';
+  import ContactButtons from '#lib/customer/components/ContactButtons.svelte';
   import Icon from '#lib/customer/components/Icon.svelte';
   import Steps from '#lib/customer/components/Steps.svelte';
   import StatusTracker from '#lib/customer/components/StatusTracker.svelte';
@@ -106,6 +107,9 @@
       heading?.focus();
     }
   }
+
+  // the truck's number, for Call / WhatsApp
+  onMount(() => void menuStore.ensureFresh());
 
   $effect(() => {
     const tk = token;
@@ -373,6 +377,9 @@
     {/if}
 
     <div class="foot">
+      <div class="contact">
+        <ContactButtons phone={menuStore.menu?.settings?.contact_phone} testid="order-contact" />
+      </div>
       {#if paid}
         {#if order.status === 'ready'}
           <div class="sumrow">
@@ -861,5 +868,12 @@
   }
   .back {
     color: var(--label);
+  }
+  .contact :global(.acts) {
+    justify-content: center;
+    margin: 0 0 8px;
+  }
+  .contact:empty {
+    display: none;
   }
 </style>

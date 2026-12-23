@@ -29,7 +29,7 @@ test('C1 one drink with default options: menu → name → TNG → Received → 
   const sheet = page.getByTestId('item-sheet');
   await expect(sheet.getByRole('radio', { name: /^Hot/ })).toBeChecked();
   await expect(sheet.getByRole('radio', { name: /^Regular/ })).toBeChecked();
-  await expect(sheet.getByTestId('item-add')).toHaveText('Add to order · RM 12.00');
+  await expect(sheet.getByTestId('item-add')).toHaveText(/^Add( to order)?\s·\sRM\s12\.00$/);
   await sheet.getByTestId('item-add').click();
   await expect(sheet).toBeHidden();
   await expect(page.getByTestId('cart-bar')).toContainText('RM 12.00');
@@ -41,7 +41,7 @@ test('C1 one drink with default options: menu → name → TNG → Received → 
   await expect(page.getByTestId('cart-line')).not.toContainText('Large');
   await expect(page.getByTestId('cart-total')).toHaveText('RM 12.00');
   await fillName(page, 'Aiman');
-  await expect(page.getByTestId('pay')).toHaveText('Pay RM 12.00 with Touch ’n Go');
+  await expect(page.getByTestId('pay')).toHaveText('Pay RM 12.00 · Touch ’n Go');
   await noSideways(page);
 
   const no = await payTng(page);

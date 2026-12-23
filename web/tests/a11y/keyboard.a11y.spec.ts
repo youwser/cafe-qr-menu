@@ -68,7 +68,7 @@ test('A11Y-K1 keyboard only: iced latte with options + croissant, name, pay, sta
   await tabTo(page, '[data-testid="pickup-name"]', 'pickup name');
   await page.keyboard.type('Kay');
   await tabTo(page, '[data-testid="pay"]', 'Pay');
-  await expect(page.getByTestId('pay')).toHaveText('Pay RM 21.00 with Touch ’n Go');
+  await expect(page.getByTestId('pay')).toHaveText('Pay RM 21.00 · Touch ’n Go');
   await page.keyboard.press('Enter');
 
   // Mock TNG

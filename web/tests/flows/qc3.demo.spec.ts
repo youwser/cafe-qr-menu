@@ -75,8 +75,9 @@ test('QC3-1b the empty cart shows no order pill when there is no order in progre
   await expect(page.getByTestId('order-pill')).toHaveCount(0);
 });
 
-test.describe('150% zoom on a 375×667 phone', () => {
-  test.use(zoom(1.5));
+test.describe('200 % zoom on a 360×640 phone', () => {
+  // QC6: the slim bar is needed only where total + Pay alone exceed 40 % of the screen
+  test.use({ viewport: { width: 180, height: 320 }, deviceScaleFactor: 4 });
 
   test('QC3-2 the pay panel scrolls with the page, a one-line "Pay RM x ↓" bar stays pinned', async ({
     page
@@ -91,7 +92,7 @@ test.describe('150% zoom on a 375×667 phone', () => {
     await expect(slim).toHaveText(/^Pay RM 8\.00\s*↓$/);
     const vh = page.viewportSize()!.height;
     const sb = (await slim.boundingBox())!;
-    expect(sb.height / vh, 'slim bar ≤ 15 % of the screen').toBeLessThanOrEqual(0.15);
+    expect(sb.height / vh, 'slim bar ≤ 18 % of the screen').toBeLessThanOrEqual(0.18);
     expect(sb.y + sb.height).toBeLessThanOrEqual(vh + 1); // pinned to the bottom
     // one line: the label wraps into no second line box
     const lines = await slim

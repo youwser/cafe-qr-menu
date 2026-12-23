@@ -5,11 +5,11 @@ import { pluralKey, translate } from './translate.ts';
 describe('translate', () => {
   it('interpolates placeholders', () => {
     expect(translate(en, en, 'cart.pay', { price: 'RM 12.00', method: 'FPX' })).toBe(
-      'Pay RM 12.00 with FPX'
+      'Pay RM 12.00 · FPX'
     );
   });
   it('leaves unknown placeholders intact', () => {
-    expect(translate(en, en, 'cart.pay', {})).toBe('Pay {price} with {method}');
+    expect(translate(en, en, 'cart.pay', {})).toBe('Pay {price} · {method}');
   });
   it('falls back to English for missing keys in another locale', () => {
     const zh = { 'cart.title': '您的订单' };

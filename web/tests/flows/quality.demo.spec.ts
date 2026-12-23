@@ -108,7 +108,7 @@ test('Q3 item page: every extra is visible without scrolling on a 390×844 phone
 });
 
 // ---- Q4 -------------------------------------------------------------------------------
-test('Q4 cart: the payment choice sits directly above Pay and matches its label', async ({
+test('Q4 cart: the pinned Pay names the chosen method; the switch sits above it', async ({
   page
 }) => {
   await openMenu(page);
@@ -116,19 +116,16 @@ test('Q4 cart: the payment choice sits directly above Pay and matches its label'
   await toCart(page);
   const pay = page.getByTestId('pay');
   const methods = page.getByTestId('pay-method');
-  await expect(methods).toBeInViewport();
   await expect(pay).toBeInViewport();
-  const m = await box(methods);
-  const p = await box(pay);
-  expect(m.y + m.height).toBeLessThanOrEqual(p.y);
-  expect(p.y - (m.y + m.height)).toBeLessThanOrEqual(24);
   await expect(pay).toContainText('Touch ’n Go');
   await expect(page.getByTestId('pay-tng')).toBeChecked();
+  // the switch is in the page, above the pinned bar once scrolled to
+  await methods.scrollIntoViewIfNeeded();
+  const m = await box(methods);
+  const bar = await box(page.getByTestId('bottom-bar'));
+  expect(m.y + m.height).toBeLessThanOrEqual(bar.y);
   await page.getByTestId('pay-fpx').check();
   await expect(pay).toContainText('FPX');
-  // still right there after scrolling the page
-  await page.mouse.wheel(0, 400);
-  await expect(methods).toBeInViewport();
 });
 
 // ---- Q5 -------------------------------------------------------------------------------

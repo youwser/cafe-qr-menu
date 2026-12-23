@@ -470,6 +470,10 @@
     online = navigator.onLine;
     const onOnline = () => {
       online = true;
+      // "No connection" is old news now
+      if (problem?.key === 'checkout.network' || problem?.key === 'checkout.networkUnsure') {
+        problem = null;
+      }
       void menuStore.load();
     };
     const onOffline = () => (online = false);
@@ -635,53 +639,6 @@
       </div>
     {/if}
 
-    <!-- the name comes first: it is the one thing Pay needs from the customer -->
-    {#if !paused}
-      <section class="block pickup" aria-labelledby="pickup-h" bind:this={nameBlock}>
-        <h2 class="sr-only" id="pickup-h">{t('cart.pickup')}</h2>
-        <label class="fld">
-          <span class="fld__l">
-            <span class="eyebrow">{t('cart.pickupName')}</span><span class="req"
-              >{t('cart.required')}</span
-            >
-          </span>
-          <input
-            bind:this={nameInput}
-            bind:value={cart.pickupName}
-            type="text"
-            autocomplete="given-name"
-            autocapitalize="words"
-            enterkeyhint="done"
-            maxlength={charLimitUnits(LIMITS.maxPickupName)}
-            required
-            aria-required="true"
-            aria-invalid={nameError ? 'true' : undefined}
-            aria-describedby={nameError ? 'name-err name-hint' : 'name-hint'}
-            oninput={(e) => {
-              cart.pickupName = clampInput(e.currentTarget, LIMITS.maxPickupName);
-              if (nameError && nameOk()) nameError = false;
-            }}
-            data-testid="pickup-name"
-          />
-        </label>
-        {#if nameError}<p class="err" id="name-err" data-testid="name-error">
-            {t('cart.nameError')}
-          </p>{/if}
-        {#if nameTip}
-          <div class="nametip">
-            <Hint
-              id="name-hint"
-              text={t('hint.cart')}
-              testid="hint-cart"
-              ondismiss={() => (nameTip = false)}
-            />
-          </div>
-        {:else}
-          <p class="hint" id="name-hint">{t('cart.nameHint')}</p>
-        {/if}
-      </section>
-    {/if}
-
     <section class="block lines-block" aria-labelledby="items-h">
       <h2 class="sr-only" id="items-h">{t('cart.yourItems')}</h2>
       <ul>
@@ -705,6 +662,58 @@
       >
     </section>
 
+    <!-- the name follows the items, so the order is what you see first; Pay without a
+         name scrolls here -->
+    {#if !paused}
+      <section class="block pickup" aria-labelledby="pickup-h" bind:this={nameBlock}>
+        <h2 class="sr-only" id="pickup-h">{t('cart.pickup')}</h2>
+        <label class="fld">
+          <span class="fld__l">
+            <span class="eyebrow">{t('cart.pickupName')}</span><span class="req"
+              >{t('cart.required')}</span
+            >
+          </span>
+          <input
+            bind:this={nameInput}
+            bind:value={cart.pickupName}
+            type="text"
+            autocomplete="given-name"
+            autocapitalize="words"
+            enterkeyhint="done"
+            maxlength={charLimitUnits(LIMITS.maxPickupName)}
+            required
+            aria-required="true"
+            aria-invalid={nameError ? 'true' : undefined}
+            aria-describedby={[nameError && 'name-err', nameTip && 'name-hint', 'name-use']
+              .filter(Boolean)
+              .join(' ')}
+            oninput={(e) => {
+              cart.pickupName = clampInput(e.currentTarget, LIMITS.maxPickupName);
+              if (nameError && nameOk()) nameError = false;
+            }}
+            data-testid="pickup-name"
+          />
+        </label>
+        {#if nameError}<p class="err" id="name-err" data-testid="name-error">
+            {t('cart.nameError')}
+          </p>{/if}
+        {#if nameTip}
+          <div class="nametip">
+            <Hint
+              id="name-hint"
+              text={t('hint.cart')}
+              testid="hint-cart"
+              ondismiss={() => (nameTip = false)}
+            />
+          </div>
+        {/if}
+        <p class="hint use" id="name-use" data-testid="name-use">
+          {t('cart.nameUse')} ·
+          <a href={resolve('/(customer)/legal/privacy')}>{t('legal.privacy')}</a>
+        </p>
+      </section>
+    {/if}
+
     <div class="block">
       <label class="fld">
         <span class="fld__l">
@@ -724,6 +733,23 @@
     </div>
 
     <p class="block hint">{t('cart.priceNote')}</p>
+
+    {#if !paused}
+      <!-- how to pay: directly above the pinned total and Pay, which names the choice -->
+      <div class="block checkout">
+        <PaymentMethods bind:value={cart.method} />
+        <p class="payto" data-testid="pay-to">
+          {t('cart.payTo', { price: formatSen(total), ...payTo })}
+        </p>
+        <p class="payto" data-testid="pay-next">{t('cart.next')}</p>
+        <p class="agree" data-testid="pay-agree">
+          {t('legal.agreeBefore')}
+          <a href={resolve('/(customer)/legal/terms')}>{t('legal.agreeTerms')}</a>
+          {t('legal.agreeAnd')}
+          <a href={resolve('/(customer)/legal/refund')}>{t('legal.agreeRefund')}</a>
+        </p>
+      </div>
+    {/if}
   {/if}
 
   {#if menu}
@@ -747,12 +773,6 @@
         >{formatSen(total)}</span
       >
     </div>
-    {#if !paused}
-      <p class="payto" data-testid="pay-to">
-        {t('cart.payTo', { price: formatSen(total), ...payTo })}
-      </p>
-      <div class="method"><PaymentMethods bind:value={cart.method} /></div>
-    {/if}
     <button
       type="button"
       class="pbtn pbtn--go pbtn--lg pbtn--block"
@@ -774,14 +794,6 @@
     </button>
     {#if TURNSTILE_SITE_KEY}
       <div class="robot" bind:this={robotBox} data-testid="robot-check"></div>
-    {/if}
-    {#if !paused}
-      <p class="agree" data-testid="pay-agree">
-        {t('legal.agreeBefore')}
-        <a href={resolve('/(customer)/legal/terms')}>{t('legal.agreeTerms')}</a>
-        {t('legal.agreeAnd')}
-        <a href={resolve('/(customer)/legal/refund')}>{t('legal.agreeRefund')}</a>
-      </p>
     {/if}
   </div>
   {#if barStatic && !paused}
@@ -948,38 +960,42 @@
     padding-top: 10px;
     background: var(--bg);
   }
-  .method {
-    padding-bottom: 6px;
+  .checkout .payto {
+    margin-top: 8px;
   }
   .payto {
-    padding-bottom: 4px;
     font-size: 0.8125rem;
     line-height: 1.4;
     color: var(--ink2);
     text-align: center;
     overflow-wrap: anywhere;
   }
-  /* 44 px tall links in an 18 px line. The extra touch area reaches down into the bar's
-     bottom padding, never up over Pay. The bar's other gaps are tight so that it stays
-     under 40 % of a 360×640 screen (above that it is no longer pinned). */
   .agree {
-    margin: 0 -18px -20px;
-    padding: 4px 0 22px;
+    margin: 4px -18px 0;
     font-size: 0.8125rem;
     line-height: 1.385;
     color: var(--ink2);
     text-align: center;
   }
-  .agree a {
+  /* 44 px touch targets in an 18 px line */
+  .agree a,
+  .use a {
     display: inline-block;
     min-width: 44px;
-    margin: -4px 0 -22px;
-    padding: 4px 0 22px;
+    padding: 13px 0;
     font-weight: 600;
     color: var(--label);
   }
+  .agree a {
+    margin: 0;
+  }
+  .use {
+    margin-top: 0;
+  }
   .totals {
     display: flex;
+    flex-wrap: wrap;
+    column-gap: 8px;
     justify-content: space-between;
     align-items: baseline;
     padding-bottom: 4px;
@@ -987,8 +1003,46 @@
     color: var(--ink2);
   }
   .totals__n {
+    margin-left: auto;
+    white-space: nowrap;
     font-size: 1.625rem;
     color: var(--ink);
+  }
+  .paybar :global(.pbtn) {
+    border-radius: 29px;
+  }
+  /* 200 % zoom (about 180 px wide): give the words the width */
+  @media (max-width: 240px) {
+    .block {
+      padding-left: 12px;
+      padding-right: 12px;
+    }
+    .paybar {
+      padding-left: 8px;
+      padding-right: 8px;
+    }
+    .paybar :global(.pbtn) {
+      gap: 4px;
+      padding: 8px;
+      font-size: 0.9375rem;
+      border-radius: 20px;
+    }
+    /* the tip takes the full width; its close button drops below */
+    .nametip :global(.hint) {
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      gap: 0;
+      padding: 8px 2px 0 10px;
+    }
+    .nametip :global(.hint p) {
+      flex-basis: 100%;
+    }
+    .nametip :global(.hint__dot) {
+      display: none;
+    }
+    .fld .eyebrow {
+      letter-spacing: 0.04em;
+    }
   }
   .empty {
     padding: 0 32px;

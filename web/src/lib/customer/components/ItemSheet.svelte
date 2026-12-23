@@ -120,6 +120,8 @@
    *  bar's margins) the stepper and the button no longer fit side by side. */
   let barW = $state(0);
   const narrow = $derived(barW > 0 && barW < 292);
+  /** Beside the stepper on a 360–375 px phone, "Add to order · RM x" would break. */
+  const short = $derived(!narrow && barW > 0 && barW < 340);
 
   function submit() {
     if (line && unit !== null && !hold) onsubmit(line);
@@ -304,7 +306,7 @@
           onclick={submit}
           data-testid="item-add"
         >
-          {t(initial ? 'opt.updateLabel' : 'opt.addLabel')}
+          {t(initial ? 'opt.updateLabel' : short ? 'opt.addShort' : 'opt.addLabel')}
           {#if !narrow}<span class="addbar__price" data-testid="item-add-price"
               >·&nbsp;{lineTotal}</span
             >{/if}

@@ -116,7 +116,7 @@ test('happy path: search, options, cart, TNG success, live status from the staff
   await sheet.getByRole('checkbox', { name: /^Oat milk/ }).check();
   await sheet.getByTestId('item-note').fill('less ice');
   await sheet.getByTestId('item-qty-more').click();
-  await expect(sheet.getByTestId('item-add')).toHaveText('Add to order · RM 34.00');
+  await expect(sheet.getByTestId('item-add')).toHaveText(/^Add( to order)?\s·\sRM\s34\.00$/);
   await expect(sheet.getByTestId('item-add')).toHaveCSS('background-color', RED);
   await sheet.getByTestId('item-add').click();
   await expect(sheet).toBeHidden();
@@ -148,7 +148,7 @@ test('happy path: search, options, cart, TNG success, live status from the staff
   await expect(page.getByTestId('pickup-name')).toBeFocused();
   await page.getByTestId('pickup-name').fill('Aiman');
   await expect(page.getByTestId('pay-tng')).toBeChecked();
-  await expect(page.getByTestId('pay')).toHaveText('Pay RM 42.00 with Touch ’n Go');
+  await expect(page.getByTestId('pay')).toHaveText('Pay RM 42.00 · Touch ’n Go');
   await expect(page.getByTestId('steps')).toHaveAttribute('data-current', '1');
   // red means "next step": the Pay button, the bar on the menu and the item page's add
   await expect(page.getByTestId('pay')).toHaveCSS('background-color', RED);

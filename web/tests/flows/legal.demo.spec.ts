@@ -86,15 +86,17 @@ test('About sheet has the seller block and links, and leaves no scroll lock', as
   await expect(page.locator('html')).not.toHaveClass(/is-locked/);
 });
 
-test('cart: agreement line under Pay, seller block, Back returns to the cart', async ({ page }) => {
+test('cart: agreement line above Pay, seller block, Back returns to the cart', async ({ page }) => {
   await toCart(page);
   const agree = page.getByTestId('pay-agree');
   await expect(agree).toHaveText('By paying you agree to the Terms and Refund policy');
   await tall(page, agree.getByRole('link'));
-  // the links do not take taps meant for Pay
-  const pay = (await page.getByTestId('pay').boundingBox())!;
+  // once scrolled to, the links are clear of the pinned bar (no taps meant for Pay)
+  await agree.scrollIntoViewIfNeeded();
+  const bar = (await page.getByTestId('bottom-bar').boundingBox())!;
   for (const a of await agree.getByRole('link').all()) {
-    expect((await a.boundingBox())!.y).toBeGreaterThanOrEqual(pay.y + pay.height - 0.5);
+    const b = (await a.boundingBox())!;
+    expect(b.y + b.height).toBeLessThanOrEqual(bar.y + 0.5);
   }
   await expect(page.getByTestId('site-foot').getByTestId('seller-info')).toBeVisible();
   await agree.getByRole('link', { name: 'Refund policy' }).click();

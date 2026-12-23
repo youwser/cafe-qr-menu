@@ -45,7 +45,8 @@ test('D1 offline on the Pay tap: in-app error with Retry, nothing lost, no brows
   await expect(page.getByTestId('cart-line')).toHaveCount(1);
 
   await page.context().setOffline(false);
-  await err.getByRole('button', { name: 'Retry' }).click();
+  await expect(err).toHaveCount(0); // QC6: the stale "No connection" goes by itself
+  await page.getByTestId('pay').click();
   await expect(page).toHaveURL(/\/pay\/mock\/mock_/);
 });
 
@@ -238,7 +239,7 @@ test('D9 expired and cancelled pages never claim nothing was charged', async ({ 
   await page.reload();
   await expect(page.getByTestId('order-status')).toHaveAttribute('data-status', 'cancelled');
   await expect(page.locator('main')).toContainText(
-    'If money was taken, it will be refunded — show this screen at the truck.'
+    'Any money taken will be refunded.'
   );
 });
 
