@@ -243,7 +243,7 @@ test('QC2-9 Menu: pausing asks first; sold out / back in stock can be undone', a
   await expect(almond).toHaveText('Sold out');
 });
 
-test('QC2-12 card header stays on one line; "Not now" is remembered for the business day', async ({
+test('QC2-12 card age is never cut off or overlapping; "Not now" is remembered for the business day', async ({
   page
 }) => {
   await signIn(page);
@@ -261,11 +261,16 @@ test('QC2-12 card header stays on one line; "Not now" is remembered for the busi
       c.locator('.ono').boundingBox(),
       c.getByTestId('card-age').boundingBox()
     ]);
-    // same line: the age's middle lies within the number's height
+    // QC6: beside the number, or (narrow card) whole on the line below it; never cut
     const mid = a!.y + a!.height / 2;
-    expect(mid, `${no} age on the number's line`).toBeGreaterThan(n!.y);
-    expect(mid, `${no} age on the number's line`).toBeLessThan(n!.y + n!.height);
+    expect(mid, `${no} age not above the number`).toBeGreaterThan(n!.y);
+    if (mid >= n!.y + n!.height)
+      expect(a!.y, `${no} age below`).toBeGreaterThanOrEqual(n!.y + n!.height - 1);
     expect(a!.height, `${no} age is one line`).toBeLessThan(30);
+    const cut = await c
+      .getByTestId('card-age')
+      .evaluate((el) => el.scrollWidth > el.clientWidth + 1);
+    expect(cut, `${no} age cut off`).toBe(false);
   }
 
   const prompt = page.getByRole('dialog', { name: 'Start your shift' });

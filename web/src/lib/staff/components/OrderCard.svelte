@@ -332,14 +332,12 @@
     font-size: 1rem;
     font-weight: 600;
   }
+  /* never cut off: a long "5 min · waiting" drops under the number and may wrap */
   .ometa {
     margin-left: auto;
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    text-align: right;
     font-size: 1rem;
     color: var(--ink2);
-    white-space: nowrap;
   }
   .ometa[data-level='warn'] {
     color: var(--amber);
@@ -355,7 +353,7 @@
     position: relative;
   }
   .ocard__top {
-    flex-wrap: nowrap;
+    flex-wrap: wrap;
     padding-right: 40px;
   }
   .ono {
