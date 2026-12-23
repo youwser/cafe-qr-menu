@@ -5,6 +5,7 @@
   import { onMount, tick, untrack } from 'svelte';
   import { afterNavigate, goto } from '$app/navigation';
   import { resolve } from '$app/paths';
+  import { BRAND_FALLBACK } from '#lib/config.ts';
   import { loadCustomerApi } from '#lib/customer/api.ts';
   import { cart } from '#lib/customer/cart.svelte.ts';
   import { describeCheckoutError, type CheckoutProblem } from '#lib/customer/errors.ts';
@@ -18,10 +19,11 @@
     reconcileCart,
     unitPrice
   } from '#lib/customer/menu.ts';
-  import { menuStore } from '#lib/customer/menu.svelte.ts';
+  import { CART_POLL_MS, menuStore } from '#lib/customer/menu.svelte.ts';
   import { attemptId, clearAttempt } from '#lib/customer/checkout-id.ts';
   import { browserStorage, checkoutSignature, reusableOrder } from '#lib/customer/persist.ts';
   import { recentOrders } from '#lib/customer/recent.svelte.ts';
+  import { canLeaveFor } from '#lib/customer/reach.ts';
   import { onResume } from '#lib/customer/resume.ts';
   import { blocked, settle } from '#lib/customer/tapguard.ts';
   import type { MenuItem } from '#lib/customer/types.ts';
@@ -57,6 +59,10 @@
   let barStatic = $state(false);
   /** The scrolling pay panel is on screen (the slim pinned bar then steps aside). */
   let panelInView = $state(false);
+  /** The browser's own offline flag (online / offline events). */
+  let online = $state(true);
+  /** The server's total the customer was last shown after it differed from ours. */
+  let confirmedSen: number | null = null;
   /** First checkout on this phone: the name hint is a highlighted, dismissible tip. */
   let nameTip = $state(cart.lines.length > 0 && firstVisit('cart'));
 
@@ -66,6 +72,11 @@
   const issueAt = $derived(new Map(issues.map((i) => [i.index, i.code])));
   const total = $derived(catalog ? cartTotal(cart.lines, catalog) : 0);
   const paused = $derived(menuStore.paused);
+  // who the money goes to, said before the redirect
+  const payTo = $derived({
+    business: menu?.settings?.business_name ?? BRAND_FALLBACK,
+    gateway: menu?.settings?.payment_gateway ?? t('cart.gatewayUnnamed')
+  });
   function nameOk(): boolean {
     const n = cleanText(cart.pickupName);
     return n !== null && charLength(n) <= LIMITS.maxPickupName;
@@ -244,6 +255,13 @@
     window.location.assign(u.href);
   }
 
+  /** No network: say so in the app. `unsure`: an earlier try may have taken money. */
+  async function showOffline(unsure: boolean) {
+    submitting = false;
+    const p = describeCheckoutError(new ApiError(0, 'network'));
+    await showProblem(unsure ? { ...p, key: 'checkout.networkUnsure' } : p);
+  }
+
   async function pay() {
     if (submitting || blocked()) return; // a double tap never sends twice
     const name = cleanText(cart.pickupName);
@@ -257,13 +275,22 @@
     problem = null;
     problemItem = null;
     const seenTotal = total;
+    if (navigator.onLine === false) {
+      const sig = checkoutSignature({
+        lines: cart.lines,
+        pickup_name: name,
+        note: cleanText(cart.note),
+        method: cart.method
+      });
+      await showOffline(!!reusableOrder(recentOrders.list, sig, Date.now()));
+      return;
+    }
     // Never pay from the cached menu (stale-while-revalidate): wait for the fresh one,
     // then stop if it changed anything (the lines show what is sold out; paused shows).
     if (menuStore.stale) {
       await menuStore.load();
       if (menuStore.stale) {
-        submitting = false;
-        await showProblem(describeCheckoutError(new ApiError(0, 'network')));
+        await showOffline(false);
         return;
       }
       if (issues.length || menuStore.paused) {
@@ -294,11 +321,19 @@
       const prev = reusableOrder(recentOrders.list, signature, Date.now());
       if (prev) {
         const st = await api.getOrderStatus(prev.token).catch(() => null);
-        if (st?.status === 'awaiting_payment') {
+        if (
+          (!st || st.status === 'awaiting_payment') &&
+          !(await canLeaveFor(prev.redirectUrl, window.location.href))
+        ) {
+          await showOffline(true);
+          return;
+        }
+        // an order at an older price is left to expire: a new one is made below
+        if (st?.status === 'awaiting_payment' && st.total_sen === seenTotal) {
           redirect(prev.redirectUrl);
           return;
         }
-        if (st && st.status !== 'expired') {
+        if (st && st.status !== 'expired' && st.status !== 'awaiting_payment') {
           await goto(resolve('/(customer)/order/[token]', { token: prev.token }));
           return;
         }
@@ -308,6 +343,24 @@
       // lost and Pay is tapped again, the server returns the order it already made.
       const request_id = attemptId(browserStorage(), signature, Date.now());
       const r = await api.createOrder({ ...body, request_id });
+      // The server's price is not the one on the button: show it and ask again. The
+      // unpaid order expires by itself; the next tap makes one at the new price.
+      if (r.totalSen !== seenTotal && r.totalSen !== confirmedSen) {
+        confirmedSen = r.totalSen;
+        clearAttempt(browserStorage());
+        await menuStore.load();
+        menuStore.priceChange = r.totalSen;
+        submitting = false;
+        await tick();
+        priceBox?.focus();
+        return;
+      }
+      // Keep the request id until the payment page can be reached: a retry then gets
+      // this same order.
+      if (!(await canLeaveFor(r.redirectUrl, window.location.href))) {
+        await showOffline(false);
+        return;
+      }
       clearAttempt(browserStorage());
       menuStore.priceChange = null;
       recentOrders.add({
@@ -380,6 +433,14 @@
   });
 
   onMount(() => {
+    online = navigator.onLine;
+    const onOnline = () => {
+      online = true;
+      void menuStore.load();
+    };
+    const onOffline = () => (online = false);
+    window.addEventListener('online', onOnline);
+    window.addEventListener('offline', onOffline);
     // Always re-check sold-out / paused before paying (the cached menu may be stale).
     void menuStore.load();
     void checkPaidOnReturn();
@@ -395,8 +456,10 @@
       cart.reload();
       recentOrders.reload();
     });
-    const stopLive = menuStore.liveWhileVisible();
+    const stopLive = menuStore.liveWhileVisible(CART_POLL_MS);
     return () => {
+      window.removeEventListener('online', onOnline);
+      window.removeEventListener('offline', onOffline);
       stopLive();
       window.removeEventListener('pageshow', reset);
       stop();
@@ -482,6 +545,14 @@
       </div>
     {/if}
 
+    {#if !online || menuStore.unreachable}
+      <div class="block">
+        <Banner alert icon="alert" testid="cart-offline">
+          {online ? t('cart.unreachable') : t('cart.offline')}
+        </Banner>
+      </div>
+    {/if}
+
     <MenuFreshness><p>{t('cart.staleWhy')}</p></MenuFreshness>
 
     {#if menuStore.priceChange !== null}
@@ -501,6 +572,11 @@
       <div class="block" bind:this={problemBox} tabindex="-1">
         <Banner alert testid="checkout-error">
           {t(problem.key, { name: problemItem ? itemName(problemItem) : '' })}
+          {#if problem.key === 'checkout.network' || problem.key === 'checkout.networkUnsure'}
+            <button type="button" class="pbtn pbtn--ghost rm" aria-busy={submitting} onclick={pay}
+              >{t('checkout.retry')}</button
+            >
+          {/if}
           {#if problemItem && cart.lines.some((l) => l.item_id === problemItem)}
             <button
               type="button"
@@ -631,7 +707,12 @@
         >{formatSen(total)}</span
       >
     </div>
-    {#if !paused}<div class="method"><PaymentMethods bind:value={cart.method} /></div>{/if}
+    {#if !paused}
+      <p class="payto" data-testid="pay-to">
+        {t('cart.payTo', { price: formatSen(total), ...payTo })}
+      </p>
+      <div class="method"><PaymentMethods bind:value={cart.method} /></div>
+    {/if}
     <button
       type="button"
       class="pbtn pbtn--go pbtn--lg pbtn--block"
@@ -733,7 +814,7 @@
   }
   .title {
     margin: 18px var(--gutter) 0;
-    font-size: 2rem;
+    font-size: min(2rem, 14vw);
     line-height: 1.25;
   }
   .block {
@@ -818,6 +899,14 @@
   }
   .method {
     padding-bottom: 10px;
+  }
+  .payto {
+    padding-bottom: 8px;
+    font-size: 0.8125rem;
+    line-height: 1.4;
+    color: var(--ink2);
+    text-align: center;
+    overflow-wrap: anywhere;
   }
   .totals {
     display: flex;

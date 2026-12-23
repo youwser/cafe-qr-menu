@@ -31,6 +31,7 @@
 <style>
   .track {
     margin-top: 44px;
+    container-type: inline-size;
   }
   .rail {
     display: flex;
@@ -100,5 +101,25 @@
   li.is-cur {
     color: var(--ink);
     font-weight: 600;
+  }
+  /* no room for three words in a row (large text): one step per line, its own mark */
+  @container (max-width: 15rem) {
+    .rail {
+      display: none;
+    }
+    ol {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 6px;
+      margin: 0;
+    }
+    li,
+    li:first-child,
+    li:nth-child(2),
+    li:last-child {
+      text-align: center;
+    }
+    li.is-cur::before {
+      content: '● ';
+    }
   }
 </style>

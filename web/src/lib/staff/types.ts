@@ -30,6 +30,8 @@ export interface StaffCategory {
 
 export interface StaffMenuItem extends PricingItem {
   description: string;
+  /** Demo data only: the staff app neither reads nor edits it. */
+  allergens?: string | null;
   icon: string;
   sort: number;
   /** In the customer menu's "Popular" row. */

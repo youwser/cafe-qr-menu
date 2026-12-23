@@ -83,3 +83,19 @@ on conflict (id) do update set
     else excluded.featured
   end;
 
+
+-- PLACEHOLDER allergens: only the obvious ones from each item's name / description. The
+-- owner must check every item against supplier labels and then edit the text. A re-run
+-- never overwrites what is already there; items left NULL show no "Contains" line.
+update public.menu_items m set allergens = v.allergens || ' (placeholder)'
+from (values
+  ('latte', 'Milk'), ('cappuccino', 'Milk'), ('flatwhite', 'Milk'), ('spanish', 'Milk'),
+  ('mocha', 'Milk'), ('caramel', 'Milk'), ('kopipeng', 'Milk'), ('choc', 'Milk'),
+  ('matcha', 'Milk'), ('hojicha', 'Milk'), ('strawberry', 'Milk'), ('tehtarik', 'Milk'),
+  ('tehc3', 'Milk'), ('gulamelaka', 'Milk'), ('seasalt', 'Milk'),
+  ('croissant', 'Wheat, milk'), ('almond', 'Almond, wheat, milk, egg'),
+  ('painchoc', 'Wheat, milk'), ('banana', 'Wheat'), ('kaya', 'Wheat, egg, milk'),
+  ('currypuff', 'Wheat'), ('cookie', 'Wheat, milk'), ('basque', 'Milk, egg'),
+  ('oat', 'Oats'), ('eggs', 'Egg')
+) as v(id, allergens)
+where m.id = v.id and m.allergens is null;

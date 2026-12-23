@@ -93,7 +93,7 @@ test('happy path: search, options, cart, TNG success, live status from the staff
   const search = page.getByTestId('menu-search');
   await search.fill('zzz');
   await expect(page.getByTestId('no-results')).toContainText('Nothing matches “zzz”');
-  await expect(page.getByTestId('no-results')).toContainText('Popular today');
+  await expect(page.getByTestId('no-results')).toContainText('Recommended');
   await expect(
     page.getByTestId('no-results').getByRole('button', { name: 'Teh Tarik' })
   ).toBeVisible();

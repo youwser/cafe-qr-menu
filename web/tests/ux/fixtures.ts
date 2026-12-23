@@ -133,6 +133,31 @@ const json = (route: Route, body: unknown, status = 200) =>
     body: JSON.stringify(body)
   });
 
+/** What the server would charge for this create-order body. */
+function totalOf(body: unknown): number {
+  const price = (id: string) =>
+    (ITEMS as readonly { id: string; price_sen: number }[]).find((i) => i.id === id)!.price_sen;
+  const extra = (code: string) => OPTIONS.find((o) => o.code === code)?.price_sen ?? 0;
+  const { lines } = body as {
+    lines: {
+      item_id: string;
+      qty: number;
+      options: { temp?: string; size?: string; extras?: string[] };
+    }[];
+  };
+  return lines.reduce(
+    (sum, l) =>
+      sum +
+      l.qty *
+        (price(l.item_id) +
+          [l.options.temp, l.options.size, ...(l.options.extras ?? [])].reduce(
+            (n, c) => n + (c ? extra(c) : 0),
+            0
+          )),
+    0
+  );
+}
+
 /** Install the fake backend on a page. Mutate the returned object to change server state. */
 export async function fakeBackend(page: Page, init: Partial<Backend> = {}): Promise<Backend> {
   const b: Backend = {
@@ -251,7 +276,7 @@ export async function fakeBackend(page: Page, init: Partial<Backend> = {}): Prom
       return json(route, {
         token: TOKEN,
         redirectUrl: `${req.headers()['origin'] ?? ''}/pay/mock/${MOCK_REF}`,
-        totalSen: 2100,
+        totalSen: totalOf(body),
         expiresAt: new Date(Date.now() + 15 * 60_000).toISOString()
       });
     }

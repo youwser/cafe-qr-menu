@@ -224,7 +224,8 @@ test('Q7 About sheet from the menu header (demo shows labelled sample info)', as
   const sheet = page.getByRole('dialog', { name: /About/ });
   await expect(sheet).toBeVisible();
   await expect(sheet.getByTestId('about-sample')).toHaveText(/sample/i);
-  await expect(sheet.getByTestId('about-halal')).toBeVisible();
+  // no certificate number, so nothing about halal
+  await expect(sheet.getByTestId('about-halal')).toHaveCount(0);
   await expect(sheet.getByTestId('about-hours')).toBeVisible();
   await expect(sheet.getByTestId('about-location')).toBeVisible();
   await expect(sheet.getByRole('link', { name: /Open in maps/ })).toHaveAttribute(

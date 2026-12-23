@@ -153,8 +153,8 @@ test.fixme(
 
 // ---- clarity: every state has a clear message --------------------------------------
 for (const [status, text] of [
-  ['expired', 'not paid in time. You have not been charged'],
-  ['cancelled', 'Please speak to us at the truck'],
+  ['expired', 'If money was taken, it will still be honoured or refunded'],
+  ['cancelled', 'If money was taken, it will be refunded. Show this screen at the truck'],
   ['awaiting_payment', 'Waiting for the payment confirmation']
 ] as const) {
   test(`CU-5 status "${status}" explains what happened and what to do`, async ({ page }, info) => {

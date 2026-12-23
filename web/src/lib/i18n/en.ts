@@ -15,7 +15,7 @@ export const en = {
 
   // menu
   'menu.title': 'Menu',
-  'menu.search': 'Search the menu',
+  'menu.search': 'Search',
   'menu.soldOut': 'Sold out',
   'menu.loadError': 'Could not load the menu. Check your connection and try again.',
   'menu.paused': 'Online ordering is paused. You can still look through the menu.',
@@ -41,8 +41,11 @@ export const en = {
   'menu.cartBar': '{items} · {total}',
   'menu.results.one': '1 result for “{q}”',
   'menu.results.other': '{n} results for “{q}”',
-  'menu.popular': 'Popular today',
-  'menu.popularRow': 'Popular',
+  'menu.popular': 'Recommended',
+  'menu.popularRow': 'Recommended',
+  'menu.allergens': 'Ask us about allergens.',
+  'opt.contains': 'Contains: {list}',
+  'opt.chooseCue': 'Choose options',
   'menu.addShort': 'Add',
   'menu.addedShort': 'Added',
   'menu.customise': 'Customise {name}',
@@ -52,6 +55,7 @@ export const en = {
   'about.title': 'About {name}',
   'about.sample': 'Sample info (demo)',
   'about.halal': 'Halal',
+  'about.halalCert': 'Certificate no. {no}',
   'about.hours': 'Opening hours',
   'about.location': 'Find us',
   'about.maps': 'Open in maps',
@@ -181,6 +185,10 @@ export const en = {
   'cart.fixItems': 'Remove or change the marked items to continue.',
   'cart.summary': '{items}, total {total}',
   'cart.removed': 'Removed {name}',
+  'cart.payTo': 'You’ll pay {price} to {business} via {gateway}',
+  'cart.gatewayUnnamed': 'our payment provider',
+  'cart.offline': 'You’re offline. Your order is saved on this phone.',
+  'cart.unreachable': 'Can’t reach the truck right now. Your order is saved on this phone.',
   'cart.priceNote': 'Prices are confirmed by the truck when you pay.',
 
   // checkout errors
@@ -189,7 +197,10 @@ export const en = {
   'checkout.rateLimited':
     'Too many orders from this connection. Please wait a few minutes, then try again.',
   'checkout.busy': 'We’re very busy right now. Please try again in a minute.',
-  'checkout.network': 'No connection. Check your mobile data or Wi-Fi, then tap Pay again.',
+  'checkout.network': 'No connection — you have not been charged. Try again.',
+  // an earlier try may already have reached the payment page: claim nothing about money
+  'checkout.networkUnsure': 'No connection, so we can’t check your earlier payment. Try again.',
+  'checkout.retry': 'Retry',
   'checkout.paymentUnavailable':
     'The payment service is not responding. Please try again in a moment.',
   'checkout.invalid':
@@ -222,14 +233,13 @@ export const en = {
   'order.notPaid': 'Not paid',
   'order.expiredTitle': 'This order expired',
   'order.expiredSub':
-    'It wasn’t paid within 15 minutes, so we let it go. You have not been charged.',
-  'order.latePaid': 'Paid just a moment ago? It will still go through and this page will update.',
+    'This order expired before payment was confirmed. If money was taken, it will still be honoured or refunded — show this screen at the truck.',
   'order.sameAgain': 'Order the same again',
   'order.itemsFor': '{items} for {name}',
   'order.cancelledTag': 'Order {no} · Cancelled',
   'order.cancelledTitle': 'Order cancelled',
   'order.cancelledSub':
-    'Sorry, {name}, we couldn’t make this one. Your refund is being arranged at the truck.',
+    'Sorry, {name}, we couldn’t make this one. If money was taken, it will be refunded — show this screen at the truck.',
   'order.refund': 'Refund',
   'order.refundSub': 'Show this screen at the window and we’ll sort it out with you.',
   'track.received': 'Received',
@@ -261,8 +271,9 @@ export const en = {
   'statusMsg.ready': 'Ready! Please collect at the truck.',
   'statusMsg.collected': 'Collected. Enjoy, and thank you.',
   'statusMsg.expired':
-    'Payment window expired. This order was not paid in time. You have not been charged.',
-  'statusMsg.cancelled': 'Cancelled. Please speak to us at the truck.',
+    'Payment window expired. If money was taken, it will still be honoured or refunded. Show this screen at the truck.',
+  'statusMsg.cancelled':
+    'Cancelled. If money was taken, it will be refunded. Show this screen at the truck.',
   'method.tng': "Touch 'n Go eWallet",
   'method.fpx': 'FPX',
   'method.cash': 'Cash',
@@ -289,7 +300,7 @@ export const en = {
   'mock.tryAgain': 'Try again',
   'mock.cancel': 'Cancel',
   'mock.alreadyPaid': 'This order is already paid.',
-  'mock.expired': 'This payment has expired. You have not been charged.',
+  'mock.expired': 'This payment expired. If money was taken, show your order page at the truck.',
   'mock.viewOrder': 'View order',
   'mock.paying': 'Paying',
   'mock.approveTng':
@@ -320,6 +331,7 @@ export const en = {
   'staff.notOwner': 'This account is not allowed to manage orders.',
   'staff.sessionExpired': 'Your session ended. Please sign in again.',
   'staff.signingIn': 'Signing in…',
+  'staff.gettingReady': 'Getting ready…',
   'staff.orders': 'Orders',
   'staff.stats': 'Sales',
   'staff.menu': 'Menu',
@@ -497,13 +509,13 @@ export const en = {
   'menuMgr.saved': '{name}: {state}',
   'menuMgr.markedSoldOut': '{name} marked sold out',
   'menuMgr.backInStock': '{name} back in stock',
-  'menuMgr.popular': 'Popular',
-  'menuMgr.popularLabel': '{name}: show in Popular',
+  'menuMgr.popular': 'Recommended',
+  'menuMgr.popularLabel': '{name}: show in Recommended',
   'menuMgr.popularHint':
-    'Starred items show first on the customer menu, in the Popular row (4–6 work best).',
-  'menuMgr.popularCount': '{n} in Popular',
-  'menuMgr.featuredOn': '{name} added to Popular',
-  'menuMgr.featuredOff': '{name} removed from Popular',
+    'Starred items show first on the customer menu, in the Recommended row (4–6 work best).',
+  'menuMgr.popularCount': '{n} in Recommended',
+  'menuMgr.featuredOn': '{name} added to Recommended',
+  'menuMgr.featuredOff': '{name} removed from Recommended',
   'menuMgr.pausedToast': 'Online orders paused',
   'menuMgr.resumedToast': 'Online orders are on again',
   'menuMgr.pauseTitle': 'Pause online orders?',

@@ -111,11 +111,13 @@ describe('demo customer api', () => {
     const { api } = setup();
     const m = await api.fetchMenu();
     expect(m.settings).toMatchObject({
-      halal_status: expect.stringMatching(/sample/i),
+      payment_gateway: 'Test payment',
       opening_hours: expect.any(String),
       location: expect.any(String),
       location_url: expect.stringMatching(/^https:\/\//),
       contact_phone: expect.stringMatching(/^\+?[0-9 -]+$/)
     });
+    // no certificate, so no halal or pork claim anywhere in the sample
+    expect(JSON.stringify(m.settings)).not.toMatch(/halal|pork|lard/i);
   });
 });

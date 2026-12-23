@@ -2,8 +2,8 @@
   // Staff shell (iPad): auth gate, left rail (brand, Orders / Sales / Menu, sign out).
   // Each page draws its own top bar with StaffHeader (live state, clock, banners).
   // Owns the live connection so the chime and board keep working on every staff page.
-  import { onDestroy, onMount } from 'svelte';
-  import { afterNavigate, beforeNavigate, goto } from '$app/navigation';
+  import { onDestroy, onMount, tick } from 'svelte';
+  import { afterNavigate, beforeNavigate, goto, pushState, replaceState } from '$app/navigation';
   import { clearGhosts } from '#lib/motion.ts';
   import { resolve } from '$app/paths';
   import { page } from '$app/state';
@@ -57,6 +57,23 @@
       // eslint-disable-next-line svelte/no-navigation-without-resolve -- validated /staff path or resolve()
       void goto(next, { replaceState: true });
     }
+  });
+
+  // Back must never leave the app (a single history entry drops the owner on a blank
+  // page). The entry below the staff pages is marked; landing on it steps forward again.
+  // Back between staff pages and Back closing a sheet work as usual.
+  let armed = false;
+  $effect(() => {
+    if (!authed || isLogin) {
+      armed = false;
+      return;
+    }
+    const atBase = !!page.state.staffBase;
+    void tick().then(() => {
+      if (atBase) pushState('', {});
+      else if (!armed) replaceState('', { ...page.state, staffBase: true });
+      armed = true;
+    });
   });
 
   $effect(() => {

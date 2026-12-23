@@ -76,4 +76,25 @@
     background: var(--ink);
     color: var(--surface);
   }
+  /* very narrow for the text size: one row of numbers, only the current step named, so
+     the page heading stays clear of the pinned Pay bar */
+  @media (max-width: 12rem) {
+    .steps {
+      gap: 4px;
+    }
+    li {
+      gap: 5px;
+    }
+    li + li::before {
+      content: none;
+    }
+    li:not(.is-now) .l {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+  }
 </style>

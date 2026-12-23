@@ -187,6 +187,8 @@ test.describe('200% zoom on a 375×667 phone', () => {
     await expect(pinned).toBeVisible();
     const pb = (await pinned.boundingBox())!;
     expect(pb.height / vh, 'pinned bar ≤ 20 % of the screen').toBeLessThanOrEqual(0.2);
+    // required choices out of sight: "Choose options" first, then the Add bar
+    await pinned.getByTestId('item-choose-cue').click();
     const slim = pinned.getByTestId('item-add-slim');
     await expect(slim).toHaveText(/^Add · RM 12\.00$/);
     expect(await notCut(slim.getByTestId('item-add-slim-label')), 'price not cut off').toBe(true);

@@ -17,10 +17,12 @@
 
   async function submit(e: SubmitEvent) {
     e.preventDefault();
-    if (busy || !staff.api) return;
+    if (busy || !available) return;
     busy = true;
     error = '';
     try {
+      // submitted while the app was still loading: keep it and sign in once ready
+      if (!staff.ready) await staff.init();
       await staff.signIn(email, password);
       password = '';
     } catch (err) {
@@ -116,8 +118,13 @@
       <button
         class="s-btn s-btn--block login__go"
         type="submit"
-        disabled={!available || busy || !staff.ready}
-        >{busy ? t('staff.signingIn') : t('staff.signIn')}</button
+        disabled={!available || busy}
+        aria-busy={busy || (available && !staff.ready)}
+        >{available && !staff.ready
+          ? t('staff.gettingReady')
+          : busy
+            ? t('staff.signingIn')
+            : t('staff.signIn')}</button
       >
       <p class="login__foot">{t('staff.signInFoot')}</p>
     </form>

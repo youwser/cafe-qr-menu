@@ -77,10 +77,43 @@ const ITEMS: Omit<DemoItem, 'featured'>[] = [
   { id: 'eggs', category_id: 'addon', name: "Soft-boiled eggs (2)", description: "With soy sauce and white pepper.", price_sen: 300, has_temp: false, iced_only: false, has_size: false, has_sugar: false, has_extras: false, icon: 'egg', sold_out: false, sort: 50, active: true },
 ];
 
-/** The "Popular" row: same five picks as the `featured` update at the end of seed.sql. */
+/** The "Recommended" row: same five picks as the `featured` update at the end of seed.sql. */
 export const DEMO_FEATURED = ['kopio', 'latte', 'americano', 'tehtarik', 'croissant'];
+
+/** Sample "Contains: …" text for the demo (not a real ingredient sheet). */
+const MILK = [
+  'latte',
+  'cappuccino',
+  'flatwhite',
+  'spanish',
+  'mocha',
+  'caramel',
+  'kopipeng',
+  'choc',
+  'matcha',
+  'hojicha',
+  'strawberry',
+  'tehtarik',
+  'tehc3',
+  'gulamelaka',
+  'seasalt'
+];
+const DEMO_ALLERGENS: Record<string, string> = {
+  ...Object.fromEntries(MILK.map((id) => [id, 'Milk'])),
+  croissant: 'Wheat, milk',
+  almond: 'Almond, wheat, milk, egg',
+  painchoc: 'Wheat, milk',
+  banana: 'Wheat, egg, walnut',
+  kaya: 'Wheat, egg, milk',
+  currypuff: 'Wheat',
+  cookie: 'Wheat, egg, milk',
+  basque: 'Milk, egg',
+  oat: 'Oats',
+  eggs: 'Egg, soy'
+};
 
 export const DEMO_ITEMS: DemoItem[] = ITEMS.map((i) => ({
   ...i,
-  featured: DEMO_FEATURED.includes(i.id)
+  featured: DEMO_FEATURED.includes(i.id),
+  allergens: DEMO_ALLERGENS[i.id] ?? null
 }));

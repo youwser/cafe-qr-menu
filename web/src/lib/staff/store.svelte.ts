@@ -40,7 +40,8 @@ const NEXT: Partial<Record<OrderStatus, OrderStatus>> = {
   ready: 'collected'
 };
 
-export const UNDO_MS = 5000;
+/** How long a toast with Undo stays (the server allows 60 s; the card keeps its own). */
+export const UNDO_MS = 10_000;
 /** Per-order undo stays on the card this long (the server allows 60 s; keep a margin). */
 export const UNDO_WINDOW_MS = 50_000;
 /**
@@ -201,8 +202,18 @@ class StaffStore {
   #curTap: { t: number; x: number; y: number; action: boolean } | null = null;
   #recentTimers = new Map<string, ReturnType<typeof setTimeout>>();
 
-  async init(): Promise<void> {
-    if (this.api) return;
+  #initing: Promise<void> | null = null;
+
+  /** Load the adapter and the session. Safe to call again: callers share one load. */
+  init(): Promise<void> {
+    this.#initing ??= this.#init().catch((e) => {
+      this.#initing = null;
+      throw e;
+    });
+    return this.#initing;
+  }
+
+  async #init(): Promise<void> {
     if (typeof document !== 'undefined')
       document.addEventListener(
         'click',

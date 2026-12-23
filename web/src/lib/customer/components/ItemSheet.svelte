@@ -69,6 +69,7 @@
     extras = [...(o.extras ?? [])];
     note = initial?.note ?? '';
     qty = initial?.qty ?? 1;
+    choicesSeen = false;
   });
 
   const choices = $derived(item ? optionChoices(item, options) : null);
@@ -86,6 +87,31 @@
 
   const unit = $derived(line ? unitPrice(catalog, line) : null);
   const noteLen = $derived(charLength(note));
+
+  /** The required choices have been on screen since this item was opened. */
+  let choicesSeen = $state(false);
+  let choicesEl = $state<HTMLElement>();
+  const hasChoices = $derived(
+    !!choices && (choices.temps.length || choices.sizes.length || choices.sugars.length) > 0
+  );
+  // while they are below the fold, the pinned bar points to them instead of offering Add
+  $effect(() => {
+    const el = choicesEl?.querySelector('.seg__opt');
+    if (!el) return;
+    const io = new IntersectionObserver(
+      ([e]) => {
+        if (e && e.intersectionRatio >= 0.9) choicesSeen = true;
+      },
+      { root: el.closest('.sheet__scroll'), threshold: 0.9 }
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  });
+  function showChoices() {
+    const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    choicesEl?.scrollIntoView({ block: 'start', behavior: reduce ? 'auto' : 'smooth' });
+    choicesEl?.querySelector<HTMLInputElement>('input:checked')?.focus({ preventScroll: true });
+  }
 
   const sugarLabel = (s: Sugar) => t(`opt.sugar${s}`);
   const lineTotal = $derived(formatSen((unit ?? 0) * qty));
@@ -146,59 +172,64 @@
     </div>
     {#if item.description}<p class="desc">{item.description}</p>{/if}
     {#if item.iced_only}<p class="desc">{t('opt.servedIced')}</p>{/if}
+    {#if item.allergens}<p class="desc" data-testid="item-allergens">
+        {t('opt.contains', { list: item.allergens })}
+      </p>{/if}
 
-    {#if choices.temps.length || choices.sizes.length}
-      <div class="pair" class:is-two={choices.temps.length > 0 && choices.sizes.length > 0}>
-        {#if choices.temps.length}
-          <fieldset class="fs">
-            <legend class="eyebrow">{t('opt.served')}</legend>
-            <div class="seg">
-              {#each choices.temps as c (c.value)}
-                <label class="seg__opt">
-                  <input type="radio" name="temp" value={c.value} bind:group={temp} />
-                  <span
-                    >{t(`opt.${c.value}`)}{#if c.price_sen}<small
-                        >{t('opt.surcharge', { price: formatSen(c.price_sen) })}</small
-                      >{/if}</span
-                  >
-                </label>
-              {/each}
-            </div>
-          </fieldset>
-        {/if}
-        {#if choices.sizes.length}
-          <fieldset class="fs">
-            <legend class="eyebrow">{t('opt.size')}</legend>
-            <div class="seg">
-              {#each choices.sizes as c (c.value)}
-                <label class="seg__opt">
-                  <input type="radio" name="size" value={c.value} bind:group={size} />
-                  <span
-                    >{t(`opt.${c.value}`)}{#if c.price_sen}<small
-                        >{t('opt.surcharge', { price: formatSen(c.price_sen) })}</small
-                      >{/if}</span
-                  >
-                </label>
-              {/each}
-            </div>
-          </fieldset>
-        {/if}
-      </div>
-    {/if}
-
-    {#if choices.sugars.length}
-      <fieldset class="fs sugar">
-        <legend class="eyebrow">{t('opt.sugar')}</legend>
-        <div class="seg">
-          {#each choices.sugars as c (c.value)}
-            <label class="seg__opt">
-              <input type="radio" name="sugar" value={c.value} bind:group={sugar} />
-              <span>{sugarLabel(c.value)}</span>
-            </label>
-          {/each}
+    <div bind:this={choicesEl}>
+      {#if choices.temps.length || choices.sizes.length}
+        <div class="pair" class:is-two={choices.temps.length > 0 && choices.sizes.length > 0}>
+          {#if choices.temps.length}
+            <fieldset class="fs">
+              <legend class="eyebrow">{t('opt.served')}</legend>
+              <div class="seg">
+                {#each choices.temps as c (c.value)}
+                  <label class="seg__opt">
+                    <input type="radio" name="temp" value={c.value} bind:group={temp} />
+                    <span
+                      >{t(`opt.${c.value}`)}{#if c.price_sen}<small
+                          >{t('opt.surcharge', { price: formatSen(c.price_sen) })}</small
+                        >{/if}</span
+                    >
+                  </label>
+                {/each}
+              </div>
+            </fieldset>
+          {/if}
+          {#if choices.sizes.length}
+            <fieldset class="fs">
+              <legend class="eyebrow">{t('opt.size')}</legend>
+              <div class="seg">
+                {#each choices.sizes as c (c.value)}
+                  <label class="seg__opt">
+                    <input type="radio" name="size" value={c.value} bind:group={size} />
+                    <span
+                      >{t(`opt.${c.value}`)}{#if c.price_sen}<small
+                          >{t('opt.surcharge', { price: formatSen(c.price_sen) })}</small
+                        >{/if}</span
+                    >
+                  </label>
+                {/each}
+              </div>
+            </fieldset>
+          {/if}
         </div>
-      </fieldset>
-    {/if}
+      {/if}
+
+      {#if choices.sugars.length}
+        <fieldset class="fs sugar">
+          <legend class="eyebrow">{t('opt.sugar')}</legend>
+          <div class="seg">
+            {#each choices.sugars as c (c.value)}
+              <label class="seg__opt">
+                <input type="radio" name="sugar" value={c.value} bind:group={sugar} />
+                <span>{sugarLabel(c.value)}</span>
+              </label>
+            {/each}
+          </div>
+        </fieldset>
+      {/if}
+    </div>
 
     {#if choices.extras.length}
       <fieldset class="fs extras">
@@ -284,16 +315,26 @@
 </Sheet>
 
 {#snippet addSlim()}
-  <button
-    type="button"
-    class="pbtn pbtn--go pbtn--block slim"
-    disabled={unit === null || hold}
-    onclick={submit}
-    data-testid="item-add-slim"
-    ><span class="slim__t" data-testid="item-add-slim-label"
-      >{t(initial ? 'opt.updateLabel' : 'opt.addShort')} · {lineTotal}</span
-    ></button
-  >
+  {#if hasChoices && !choicesSeen}
+    <button
+      type="button"
+      class="pbtn pbtn--go pbtn--block slim"
+      onclick={showChoices}
+      data-testid="item-choose-cue"
+      ><span class="cue">{t('opt.chooseCue')} <span aria-hidden="true">↓</span></span></button
+    >
+  {:else}
+    <button
+      type="button"
+      class="pbtn pbtn--go pbtn--block slim"
+      disabled={unit === null || hold}
+      onclick={submit}
+      data-testid="item-add-slim"
+      ><span class="slim__t" data-testid="item-add-slim-label"
+        >{t(initial ? 'opt.updateLabel' : 'opt.addShort')} · {lineTotal}</span
+      ></button
+    >
+  {/if}
 {/snippet}
 
 <style>
@@ -566,7 +607,14 @@
     padding: 0 12px;
     box-shadow: none;
   }
+  /* wraps rather than cuts on a very narrow screen */
+  .cue {
+    font-size: min(1rem, 8vw);
+    line-height: 1.2;
+    text-wrap: balance;
+  }
   .slim__t {
+    min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;

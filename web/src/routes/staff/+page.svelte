@@ -150,6 +150,27 @@
     };
   });
 
+  // large text can push the last tabs out of the strip: fade its edge and say "more"
+  let moreTabs = $state(false);
+  function checkMore() {
+    const el = tabsEl;
+    if (el) moreTabs = el.scrollWidth - el.clientWidth - el.scrollLeft > 4;
+  }
+  $effect(() => {
+    void staff.counts;
+    const el = tabsEl;
+    if (!el) return;
+    const raf = requestAnimationFrame(checkMore);
+    const ro = new ResizeObserver(checkMore);
+    ro.observe(el);
+    el.addEventListener('scroll', checkMore, { passive: true });
+    return () => {
+      cancelAnimationFrame(raf);
+      ro.disconnect();
+      el.removeEventListener('scroll', checkMore);
+    };
+  });
+
   function onTabKey(e: KeyboardEvent, i: number) {
     const d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
     if (!d) return;
@@ -265,44 +286,47 @@
   </div>
 {/if}
 
-<div
-  class="s-seg stabs"
-  role="tablist"
-  aria-label={t('board.tabs')}
-  bind:this={tabsEl}
-  data-thumb={thumb ? 'on' : 'off'}
->
-  {#if thumb}
-    <span
-      class="thumb"
-      class:is-ready={thumbReady}
-      aria-hidden="true"
-      data-testid="tab-thumb"
-      style:width="{thumb.w}px"
-      style:transform="translateX({thumb.x}px)"
-    ></span>
-  {/if}
-  {#each BOARD_TABS as tab, i (tab)}
-    <button
-      type="button"
-      role="tab"
-      id="tab-{tab}"
-      aria-selected={staff.tab === tab}
-      aria-controls="board-panel"
-      tabindex={staff.tab === tab ? 0 : -1}
-      data-testid="tab-{tab}"
-      onclick={() => (staff.tab = tab)}
-      onkeydown={(e) => onTabKey(e, i)}
-    >
-      {t(label[tab])}
-      {#if tab !== 'done'}{@const w = tabWait(tab)}<span
-          class="n"
-          data-testid="count-{tab}"
-          data-level={w?.level}>{staff.counts[tab]}</span
-        >{#if w}<span class="tabwait" data-level={w.level} data-testid="wait-{tab}">{w.text}</span
-          >{/if}{/if}
-    </button>
-  {/each}
+<div class="stabwrap">
+  <div
+    class="s-seg stabs"
+    role="tablist"
+    aria-label={t('board.tabs')}
+    bind:this={tabsEl}
+    data-thumb={thumb ? 'on' : 'off'}
+  >
+    {#if thumb}
+      <span
+        class="thumb"
+        class:is-ready={thumbReady}
+        aria-hidden="true"
+        data-testid="tab-thumb"
+        style:width="{thumb.w}px"
+        style:transform="translateX({thumb.x}px)"
+      ></span>
+    {/if}
+    {#each BOARD_TABS as tab, i (tab)}
+      <button
+        type="button"
+        role="tab"
+        id="tab-{tab}"
+        aria-selected={staff.tab === tab}
+        aria-controls="board-panel"
+        tabindex={staff.tab === tab ? 0 : -1}
+        data-testid="tab-{tab}"
+        onclick={() => (staff.tab = tab)}
+        onkeydown={(e) => onTabKey(e, i)}
+      >
+        {t(label[tab])}
+        {#if tab !== 'done'}{@const w = tabWait(tab)}<span
+            class="n"
+            data-testid="count-{tab}"
+            data-level={w?.level}>{staff.counts[tab]}</span
+          >{#if w}<span class="tabwait" data-level={w.level} data-testid="wait-{tab}">{w.text}</span
+            >{/if}{/if}
+      </button>
+    {/each}
+  </div>
+  {#if moreTabs}<span class="stabmore" aria-hidden="true" data-testid="tabs-more">›</span>{/if}
 </div>
 
 <div class="ogrid" role="tabpanel" id="board-panel" aria-labelledby="tab-{staff.tab}">
@@ -415,9 +439,32 @@
     color: var(--moss-2);
     font-weight: 600;
   }
+  .stabwrap {
+    position: relative;
+    width: fit-content;
+    max-width: 100%;
+    margin-top: 28px;
+  }
   .stabs {
     position: relative;
-    margin-top: 28px;
+  }
+  .stabmore {
+    position: absolute;
+    z-index: 2;
+    top: 0;
+    bottom: 0;
+    right: 0;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    width: 56px;
+    padding-right: 10px;
+    border-radius: 0 var(--pill) var(--pill) 0;
+    background: linear-gradient(90deg, transparent, var(--oat) 70%);
+    color: var(--ink);
+    font-size: 1.5rem;
+    font-weight: 700;
+    pointer-events: none;
   }
   .stabs > :global(button) {
     position: relative;

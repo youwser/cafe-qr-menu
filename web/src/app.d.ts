@@ -4,6 +4,8 @@ declare global {
     interface PageState {
       /** An item sheet is open in this history entry (Back closes it). */
       sheet?: number;
+      /** The entry under the staff pages: reaching it by Back steps forward again. */
+      staffBase?: boolean;
     }
   }
 }

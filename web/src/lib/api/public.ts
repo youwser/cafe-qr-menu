@@ -58,7 +58,9 @@ export interface MenuItem extends PricingItem {
   /** Optional https picture; null (or a failed load) shows the icon instead. */
   image_url: string | null;
   sort: number;
-  /** Shown in the "Popular" row at the top of the menu (owner's pick). */
+  /** "Contains: …" on the item page. NULL or absent: nothing shown. */
+  allergens?: string | null;
+  /** Shown in the "Recommended" row at the top of the menu (owner's pick). */
   featured?: boolean;
 }
 
@@ -68,6 +70,10 @@ export interface Settings {
   timezone: string;
   /** Business info for the About sheet (Q7). NULL = not shown. */
   halal_status?: string | null;
+  /** Without a certificate number nothing about halal is shown. */
+  halal_cert_no?: string | null;
+  /** Named before the redirect ("via …"). */
+  payment_gateway?: string | null;
   opening_hours?: string | null;
   location?: string | null;
   location_url?: string | null;
@@ -88,7 +94,7 @@ export interface Menu {
 }
 
 const ITEM_COLUMNS =
-  'id,category_id,name,description,i18n,price_sen,has_temp,iced_only,has_size,has_sugar,has_extras,icon,image_url,sold_out,sort,active,featured';
+  'id,category_id,name,description,i18n,price_sen,has_temp,iced_only,has_size,has_sugar,has_extras,icon,image_url,sold_out,sort,active,featured,allergens';
 
 export async function fetchMenu(): Promise<Menu> {
   const [categories, items, options, settings] = await Promise.all([
@@ -105,16 +111,23 @@ export async function fetchMenu(): Promise<Menu> {
 }
 
 const SETTINGS_COLUMNS =
-  'business_name,online_paused,timezone,halal_status,opening_hours,location,location_url,contact_phone';
+  'business_name,online_paused,timezone,halal_status,halal_cert_no,payment_gateway,opening_hours,location,location_url,contact_phone';
 
 /**
  * Sold-out flags + the pause switch only (Q8): about 1 KB, polled every 30 s while the
  * menu or cart is on screen. The full menu is fetched again only on resume.
  */
+/** A dead connection can leave a request hanging: give the live check up after 3 s. */
+const deadline = () => AbortSignal.timeout?.(3_000);
+
 export async function fetchLiveState(): Promise<LiveState> {
   const [items, settings] = await Promise.all([
-    request<{ id: string; sold_out: boolean }[]>('/rest/v1/menu_items?select=id,sold_out'),
-    request<{ online_paused: boolean }[]>('/rest/v1/settings?select=online_paused')
+    request<{ id: string; sold_out: boolean }[]>('/rest/v1/menu_items?select=id,sold_out', {
+      signal: deadline()
+    }),
+    request<{ online_paused: boolean }[]>('/rest/v1/settings?select=online_paused', {
+      signal: deadline()
+    })
   ]);
   return { items, online_paused: settings[0]?.online_paused ?? false };
 }

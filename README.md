@@ -202,6 +202,11 @@ run the same device emulation on Chromium:
 2. `supabase link --project-ref <ref>` then `supabase db push` (applies migrations;
    pg_cron jobs are scheduled automatically when the extension is available).
 3. Load the placeholder menu once: run `supabase/seed.sql` in the SQL editor.
+   Then fill in what customers are told (SQL editor): `settings.payment_gateway` (name shown
+   before the redirect), `settings.halal_cert_no` (nothing about halal is shown without
+   it) and `menu_items.allergens` (check every item; the seed's are placeholders).
+   When updating an existing project, run `supabase db push` **before** deploying the web
+   app: the menu query reads the new columns.
 4. Auth: keep sign-ups disabled; create the owner (see above).
 5. Secrets: `supabase secrets set --env-file <prod env file>` with `APP_ENV=production`,
    `SITE_URL`, `ALLOWED_ORIGINS`, `PAYMENT_PROVIDER`, `RATE_LIMIT_SALT`, the gateway keys

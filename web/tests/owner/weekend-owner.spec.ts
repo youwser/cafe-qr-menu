@@ -45,18 +45,18 @@ test('W1 the owner stars an item for the customer "Popular" row (with Undo)', as
   const star = (id: string) => page.getByTestId(`featured-${id}`);
   await expect(star('latte')).toHaveAttribute('aria-pressed', 'true');
   await expect(star('mocha')).toHaveAttribute('aria-pressed', 'false');
-  await expect(star('mocha')).toHaveAccessibleName('Mocha: show in Popular');
-  await expect(page.getByTestId('popular-hint')).toContainText('5 in Popular');
+  await expect(star('mocha')).toHaveAccessibleName('Mocha: show in Recommended');
+  await expect(page.getByTestId('popular-hint')).toContainText('5 in Recommended');
   const box = (await star('mocha').boundingBox())!;
   expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
 
   await star('mocha').click();
   await expect(star('mocha')).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.getByTestId('toast')).toContainText('Mocha added to Popular');
-  await expect(page.getByTestId('popular-hint')).toContainText('6 in Popular');
+  await expect(page.getByTestId('toast')).toContainText('Mocha added to Recommended');
+  await expect(page.getByTestId('popular-hint')).toContainText('6 in Recommended');
 
   await star('latte').click();
-  await expect(page.getByTestId('toast')).toContainText('Latte removed from Popular');
+  await expect(page.getByTestId('toast')).toContainText('Latte removed from Recommended');
   await page.getByTestId('toast').getByRole('button', { name: 'Undo' }).click();
   await expect(star('latte')).toHaveAttribute('aria-pressed', 'true');
 

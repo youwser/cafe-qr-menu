@@ -46,7 +46,7 @@ test.describe('W1 Popular row', () => {
   }) => {
     await openMenu(page);
     await expect(popular(page)).toBeVisible();
-    await expect(popular(page).getByRole('heading', { name: 'Popular' })).toBeVisible();
+    await expect(popular(page).getByRole('heading', { name: 'Recommended' })).toBeVisible();
     const ids = await popular(page)
       .getByTestId('popular-item')
       .evaluateAll((els) => els.map((e) => e.getAttribute('data-popular-id')));

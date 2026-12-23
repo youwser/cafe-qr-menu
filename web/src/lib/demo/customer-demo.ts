@@ -28,7 +28,7 @@ const RATE_LIMIT = 30;
  * ones come from public.settings, which the seed leaves NULL (nothing is shown).
  */
 const DEMO_BUSINESS_INFO = {
-  halal_status: 'Sample: no pork, no lard. Not halal-certified.',
+  payment_gateway: 'Test payment',
   opening_hours: 'Sample: Tue–Sun, 7:30 am – 2 pm\nClosed on Mondays',
   location: 'Sample: Jalan Kinari, outside Block C (blue truck)',
   location_url: 'https://www.google.com/maps/search/?api=1&query=Kuala+Lumpur',

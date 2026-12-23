@@ -10,6 +10,7 @@
   import { loadCustomerApi } from '#lib/customer/api.ts';
   import { cart } from '#lib/customer/cart.svelte.ts';
   import { optionSummary, statusAnnouncement } from '#lib/customer/labels.ts';
+  import { canLeaveFor } from '#lib/customer/reach.ts';
   import { menuStore } from '#lib/customer/menu.svelte.ts';
   import { checkoutSignature } from '#lib/customer/persist.ts';
   import { recentOrders } from '#lib/customer/recent.svelte.ts';
@@ -62,7 +63,11 @@
   );
 
   /** Back to the gateway page we were given for this order (http(s) only). */
-  function continuePay(url: string) {
+  async function continuePay(url: string) {
+    if (!(await canLeaveFor(url, window.location.href))) {
+      offline = true; // the next successful poll clears it
+      return;
+    }
     const u = new URL(url, window.location.href);
     if (u.protocol === 'https:' || u.protocol === 'http:') window.location.assign(u.href);
   }
@@ -360,7 +365,6 @@
           </div>
           <p>{names}</p>
         </div>
-        {#if order.status === 'expired'}<p class="fine">{t('order.latePaid')}</p>{/if}
       </div>
     {/if}
 
@@ -575,7 +579,7 @@
   }
   .no {
     margin-top: 6px;
-    font-size: 4.5rem;
+    font-size: min(4.5rem, 23vw);
     line-height: 1;
     letter-spacing: 0.06em;
   }
@@ -787,7 +791,7 @@
   }
   .no--big {
     margin-top: 8px;
-    font-size: 5.5rem;
+    font-size: min(5.5rem, 23vw);
   }
   .is-ready .now {
     margin-top: 22px;

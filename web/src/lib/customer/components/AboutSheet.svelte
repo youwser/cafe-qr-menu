@@ -19,7 +19,12 @@
     name: string;
     info: Pick<
       Settings,
-      'halal_status' | 'opening_hours' | 'location' | 'location_url' | 'contact_phone'
+      | 'halal_status'
+      | 'halal_cert_no'
+      | 'opening_hours'
+      | 'location'
+      | 'location_url'
+      | 'contact_phone'
     >;
     sample?: boolean;
     onclose: () => void;
@@ -81,10 +86,12 @@
           {t('about.sample')}
         </p>{/if}
 
-      {#if info.halal_status}
+      <!-- a halal statement needs a certificate number behind it -->
+      {#if info.halal_cert_no}
         <section class="sec" data-testid="about-halal">
           <h3 class="eyebrow">{t('about.halal')}</h3>
-          <p>{info.halal_status}</p>
+          {#if info.halal_status}<p>{info.halal_status}</p>{/if}
+          <p>{t('about.halalCert', { no: info.halal_cert_no })}</p>
         </section>
       {/if}
       {#if info.opening_hours}
@@ -123,6 +130,7 @@
           </div>
         </section>
       {/if}
+      <p class="sec">{t('menu.allergens')}</p>
     </div>
   {/if}
 </dialog>

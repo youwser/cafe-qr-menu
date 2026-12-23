@@ -56,13 +56,14 @@
     const s = menu?.settings;
     return {
       halal_status: s?.halal_status ?? null,
+      halal_cert_no: s?.halal_cert_no ?? null,
       opening_hours: s?.opening_hours ?? null,
       location: s?.location ?? null,
       location_url: s?.location_url ?? null,
       contact_phone: s?.contact_phone ?? null
     };
   });
-  const hasInfo = $derived(Object.values(info).some((v) => !!v));
+  const hasInfo = $derived(Object.entries(info).some(([k, v]) => k !== 'halal_status' && !!v));
   const catLabel = (c: { id: string; name: string }) => tOr(`cat.${c.id}`, c.name);
 
   const sections = $derived(
@@ -421,7 +422,10 @@
       {/if}
     {/each}
 
-    {#if !searching && sections.length}<p class="foot">{t('menu.footer')}</p>{/if}
+    {#if !searching && sections.length}
+      <p class="foot">{t('menu.footer')}</p>
+      <p class="foot foot--more" data-testid="allergen-note">{t('menu.allergens')}</p>
+    {/if}
   {/if}
 </main>
 
@@ -551,6 +555,10 @@
     border-radius: var(--pill);
     background: var(--surface);
     font-size: 0.875rem;
+  }
+  .foot.foot--more {
+    padding-top: 0;
+    margin-top: 4px;
   }
   .foot {
     padding: 28px var(--gutter) 0;

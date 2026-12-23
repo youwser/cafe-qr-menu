@@ -25,6 +25,8 @@ import type { Menu, MenuItem } from './types.ts';
 const STALE_MS = 15_000;
 /** While the menu or cart is on screen, sold-out / paused are re-checked this often (Q8). */
 export const LIVE_POLL_MS = 30_000;
+/** On the cart a dead connection must show within 15 s: it is checked more often. */
+export const CART_POLL_MS = 12_000;
 
 class MenuStore {
   menu = $state<Menu | null>(null);
@@ -36,6 +38,8 @@ class MenuStore {
   refreshFailed = $state(false);
   /** A fresh menu changed the cart's total to this (sen); null once seen or none. */
   priceChange = $state<number | null>(null);
+  /** The last live check did not get through (the browser may still say "online"). */
+  unreachable = $state(false);
   notConfigured = $state(false);
   demo = $state(false);
   #inflight: Promise<void> | null = null;
@@ -90,6 +94,7 @@ class MenuStore {
         };
         this.stale = false;
         this.failed = false;
+        this.unreachable = false;
         if (before !== null && this.catalog && cart.lines.length) {
           const after = cartTotal(cart.lines, this.catalog);
           if (after !== before) this.priceChange = after;
@@ -118,6 +123,7 @@ class MenuStore {
     try {
       const api = await loadCustomerApi();
       const live = await api.fetchLiveState();
+      this.unreachable = false;
       if (this.#inflight) await this.#inflight.catch(() => {});
       const cur = this.menu;
       if (!cur) return;
@@ -137,7 +143,8 @@ class MenuStore {
         settings: cur.settings && { ...cur.settings, online_paused: live.online_paused }
       };
     } catch {
-      /* keep what we have; the next tick or resume tries again */
+      // keep what we have; the next tick or resume tries again (the cart says so)
+      this.unreachable = true;
     }
   }
 
@@ -146,7 +153,7 @@ class MenuStore {
    * (the resume handler reloads when it comes back); check at once when back online.
    * Returns the cleanup for onMount.
    */
-  liveWhileVisible(): () => void {
+  liveWhileVisible(every = LIVE_POLL_MS): () => void {
     let timer: ReturnType<typeof setInterval> | undefined;
     const stop = () => {
       clearInterval(timer);
@@ -155,7 +162,7 @@ class MenuStore {
     const start = () => {
       stop();
       if (document.visibilityState === 'visible') {
-        timer = setInterval(() => void this.refreshLive(), LIVE_POLL_MS);
+        timer = setInterval(() => void this.refreshLive(), every);
       }
     };
     const onOnline = () => void this.refreshLive();

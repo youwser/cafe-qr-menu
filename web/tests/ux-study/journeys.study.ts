@@ -42,6 +42,8 @@ async function add(s: Subject, w: Wish) {
   if (w.iced) await s.tap(sheet.locator('label:has(input[value=iced])'), 'Iced');
   if (w.lessSugar) await s.tap(sheet.locator('label:has(input[value="50"])'), 'Less sugar');
   const addBtn = sheet.getByTestId('item-add');
+  const cue = sheet.getByTestId('item-choose-cue');
+  if (await cue.isVisible()) await s.tap(cue, 'Choose options');
   const slim = sheet.getByTestId('item-add-slim');
   await s.tap((await addBtn.isVisible()) ? addBtn : slim, `sheet add ${w.id}`);
   await sheet.waitFor({ state: 'hidden' });
