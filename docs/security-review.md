@@ -33,7 +33,7 @@ minimal fix, test now passing.
 | SEC-04 | Low | Invisible / bidi-control characters accepted in pickup name and notes. `U+202E` (RLO) reverses the rest of the line on the owner board (spoofed names/notes); a name of only `U+200B` renders blank yet passes "1–30 chars". | `private.clean_text`, `cleanText` | `security.test.ts` "SEC-04" (3 tests incl. SQL/TS parity) | **Fixed** 608cac1 (migration `20261210000200`) |
 | SEC-05 | Low | `loadConfig` accepted the committed `.env.example` placeholders for `MOCK_WEBHOOK_SECRET` (≥ 32 chars) and `RATE_LIMIT_SALT` (≥ 16 chars). A dev/staging deploy copied from the example has public secrets: anyone can sign mock "paid" webhooks. | `_shared/config.ts` | `_shared/security.test.ts` "SEC-05" | **Fixed** a0971c9 |
 | SEC-06 | Low | `readTextLimited` buffered a chunked body without `content-length` completely before checking the size (memory DoS on the function). | `_shared/http.ts` | `_shared/security.test.ts` "SEC-06" (10 MB stream) | **Fixed** a0971c9 |
-| SEC-07 | Low | (= RT-04 below) Status token goes to the gateway: `returnUrl = SITE_URL/order/<token>` is passed to `provider.createPayment` (a third party; CLAUDE.md §7). Low impact (token shows name + items only) and the redirect needs to land somewhere. | `handlers/create-order.ts` | Code review | **Open** (decide when implementing CHIP/HitPay, checklist below) |
+| SEC-07 | Low | (= RT-04 below) Status token goes to the gateway: `returnUrl = SITE_URL/order/<token>` is passed to `provider.createPayment` (a third party; CLAUDE.md §7). Low impact (token shows name + items only) and the redirect needs to land somewhere. | `handlers/create-order.ts` | Code review | **Fixed** (RT-04, migration `20261225000100`) |
 | SEC-08 | Info | `U+0000` inside a line note reached Postgres (jsonb rejects it) → generic 500 instead of a 4xx. No data impact. | `validation.ts` | `security.test.ts` "SEC-08" | **Fixed** 608cac1 |
 | SEC-09 | Info | CSV guard missed a leading LF and the full-width `＝ ＋ － ＠` forms (some spreadsheet locales normalise them). Hardening; pickup text is already cleaned of control chars. | `web/src/lib/util/csv.ts` | `csv.test.ts` | **Fixed** 53c931b |
 | SEC-10 | Info | No `Strict-Transport-Security` header. | `web/static/_headers` | `security-headers.prod.spec.ts` SEC-H1 | **Fixed** 53c931b |
@@ -80,7 +80,7 @@ unless noted.
 | --- | --- | --- | --- |
 | SR-01 | Low | A repeated `request_id` skipped the rate limit and, while the order had no payment page yet, called `provider.createPayment()` again for every copy (N parallel copies = N gateway purchases; also after expiry). | **Fixed** (migration `20261224000100`) |
 | RT-02 | Medium | The global 100-order cap is a cheap outage lever (≈4 IPs fill it). | **Mitigation ready, off by default**: Cloudflare Turnstile behind `TURNSTILE_SECRET` / `VITE_TURNSTILE_SITE_KEY` |
-| RT-04 | Low/Info | The 192-bit status token travels to the gateway in `returnUrl`. | **Open, design below** (do with the real gateway) |
+| RT-04 | Low/Info | The 192-bit status token travels to the gateway in `returnUrl`. | **Resolved** (migration `20261225000100`, see "RT-04 resolved" below) |
 | PRIV-1 | Privacy | `payment_events.raw` stored the whole webhook (may hold payer name, email, phone, bank details). | **Fixed** (migration `20261224000200`) |
 | PRIV-2 | Privacy | No retention: names and notes on old orders were kept forever. | **Fixed** (migration `20261224000300`) |
 
@@ -124,7 +124,7 @@ service role only. Q9 idempotency tests unchanged and green. Phone: `hardening.n
 - Note for the project manager: CLAUDE.md §1 lists only two `VITE_*` variables for `web/`;
   `VITE_TURNSTILE_SITE_KEY` is a third public value and should be added there.
 
-**RT-04 design (not implemented: not clean without the real gateway).** Replace
+**RT-04 design (original note, superseded by "RT-04 resolved" below).** Replace
 `returnUrl = SITE_URL/order/<public_token>` with `SITE_URL/order/return?ref=<return_ref>`:
 1. Migration: `orders.return_ref text not null unique default encode(gen_random_bytes(16),'hex')`
    (separate from `public_token`).
@@ -194,7 +194,7 @@ All kept as regression tests in `supabase/tests/security.test.ts` unless noted.
   notes; CSP `script-src 'self' 'sha256-…'`, `object-src 'none'`, `base-uri 'none'`,
   `frame-ancestors 'none'` + `X-Frame-Options: DENY` (clickjacking).
 - **Open redirects**: staff `?next=` only accepts `/staff…` (not `//`); mock page only
-  returns to `^/order/[0-9a-f]{48}$`; gateway redirects only `http(s):`.
+  returns to `^/r/[0-9a-f]{32}$` (RT-04) or `^/order/[0-9a-f]{48}$`; gateway redirects only `http(s):`.
 - **Bundles**: production build has no source maps, no service-role / gateway secret
   strings, no demo code (`assert-no-demo`), no `/staff` links from customer pages.
 - **Mock gateway in production**: refused by `loadConfig`, `createProvider`, the
@@ -218,14 +218,70 @@ CSP: no change needed (the cart navigates to the checkout with `location.assign`
 CSP does not restrict). `reference_number` is the internal order id, not the status token.
 
 Still open:
-- **RT-04**: HitPay's `redirect_url` still carries `/order/<token>` (HitPay appends
-  `?reference=<payment request id>&status=…`). The RT-04 design above is unchanged and
-  needs a migration + a new customer route; left for a separate change because another
-  branch is editing the cart.
+- ~~RT-04~~ resolved 2026-12-25: HitPay's `redirect_url` is now `SITE_URL/r/<return_ref>`
+  (HitPay appends `?reference=<payment request id>&status=…`, which the page ignores).
 - HitPay signatures have **no timestamp**: a captured delivery can be replayed, but it is a
   duplicate event id or `already_paid`, never a second payment.
-- No "fetch payment request status" fallback for missed webhooks yet; HitPay's retry
-  policy for failed deliveries is UNVERIFIED (not in the docs read).
+- ~~No "fetch payment request status" fallback~~ added 2026-12-25 (webhook-miss fallback
+  below). HitPay's retry policy for failed deliveries is still UNVERIFIED.
+
+## RT-04 resolved + webhook-miss fallback (2026-12-25)
+
+Tests first. Server: `supabase/tests/payment-return.test.ts` (real create-order,
+payment-webhook, check-payment and mock-gateway handlers against Postgres; gateways are
+injected fakes, no network); unit: `providers/hitpay.test.ts`, `providers/mock.test.ts`;
+phone: `web/src/lib/customer/paycheck.test.ts`, `persist.test.ts`, demo adapter tests,
+`web/tests/flows/rt04.net.spec.ts` R1–R4b.
+
+**RT-04 (migration `20261225000100_return_ref.sql`).**
+- `orders.return_ref`: random 128-bit hex (`gen_random_bytes(16)`), unique, separate from
+  `public_token`. `create_online_order` / `replayed_order` also answer it (a retried
+  checkout gets the same ref); `create-order` returns `returnRef` to the phone and passes
+  `returnUrl = SITE_URL/r/<return_ref>` to `createPayment`. Tests assert the token is in
+  no part of the outgoing gateway request: the whole mock `createPayment` input, and the
+  HitPay request URL, headers and form body.
+- `/r/<ref>` (web): the phone that ordered keeps `returnRef` beside the token in
+  `recentOrders` and is sent to `/order/<token>` (replaceState). Any other browser calls
+  the anon RPC **`get_order_status_by_return_ref(p_ref)`**: `{status, order_no (only once
+  paid), total_sen}`, nothing else (no token, name, items). Unknown, malformed or older
+  than 24 h (from `created_at`) → `NULL`, one generic answer. Rate limit: 150 lookups per
+  order per 10 min (a 5 s poll uses 120), then `rate_limited`; misses write nothing, so
+  guessing cannot grow `private.rate_limits`. Guessing a 128-bit ref is not feasible anyway.
+- Mock gateway: `get_order_by_gateway_ref` answers `return_ref` instead of `public_token`;
+  the mock page returns to `/r/<ref>` (it still accepts old `/order/<token>` links).
+- `Referrer-Policy: no-referrer` unchanged (header + meta); `/r/<ref>` added to the SEC-H1
+  header check, and R2 asserts the meta tag on the return page.
+
+**Webhook-miss fallback (migration `20261225000200_payment_status_check.sql`).**
+- New Edge Function `check-payment` (`verify_jwt = false`), body `{token}` or
+  `{return_ref}`. Answers only `paid | pending | wait (retryAfterS) | closed | unknown`,
+  429 `rate_limited`, 502 `gateway_unavailable`; never order details.
+- Service-role RPC `claim_payment_status_check(p_token, p_return_ref, p_rate_key)` decides
+  atomically: per hashed IP 60 calls / 10 min (every call counts, unknown tokens too); per
+  order not before 20 s after creation, then at most once per 15 s
+  (`orders.status_checked_at`) and 20 times in all (`orders.status_check_count`); only
+  unpaid online orders (`awaiting_payment` or `expired`, gateway ref set) up to 24 h old.
+  It never touches the SR-01 payment claim (`payment_started_at`).
+- `PaymentProvider.getPaymentStatus(ref)` (optional). HitPay:
+  `GET {base}/v1/payment-requests/{id}` with `X-BUSINESS-API-KEY` (verified, see
+  `docs/hitpay-setup.md`); `completed` + a `succeeded` payment → `payment.paid`, amount
+  parsed exactly, payment and request must agree, response id must equal the asked id,
+  404 → unknown, other errors / 10 s timeout → 502. Mock: injectable `statusLookup`
+  (tests); without it every payment reads as pending.
+- A paid answer goes through the SAME `apply_payment_event` with event id
+  `status-check:<gateway ref>`: repeats are duplicates; the DB re-checks amount == total
+  and MYR (`amount_mismatch` / `currency_mismatch` recorded, order unpaid); a race with the
+  real webhook is serialised by the row lock → exactly one `applied`, the other
+  `already_paid`. Pending / failed / unknown write nothing.
+- Phone: the status page (and `/r/<ref>`) asks when the order has been unpaid for ≥ 20 s,
+  at most every 15 s, honouring `retryAfterS`, silent on errors.
+- No pg_cron sweep (it would need `pg_net` and the gateway key inside Postgres).
+
+Remaining risks: the status endpoint has no documented rate limit (we stay far below any
+sane one); a customer who closes the page before the webhook-miss check runs still
+depends on the webhook (the late payment is accepted whenever it arrives; the owner can
+also see it in the HitPay dashboard); `return_ref` is visible to the gateway and to the
+browser history of the paying app (status/number/total only, 24 h).
 
 ## Checklist for the real gateway (CHIP / HitPay)
 
@@ -237,11 +293,11 @@ Still open:
       reject events whose status is not a final "paid"; map the gateway's unique event /
       transaction id to `eventId` (not the purchase id, or later events are dropped as
       duplicates).
-- [ ] Never trust the browser return (`success_redirect`) as payment proof; only the
-      webhook marks paid. Consider a server-side "fetch purchase status" fallback for
-      missed webhooks, still through `apply_payment_event`.
+- [x] Never trust the browser return (`success_redirect`) as payment proof; only the
+      webhook (or the server-side status check, `check-payment`) marks paid, always
+      through `apply_payment_event`. CHIP still needs its own `getPaymentStatus`.
 - [ ] Refunds stay manual; `cancel_order` reports `refund_required`.
-- [ ] SEC-07 / RT-04: return URL without the status token, per the RT-04 design above.
+- [x] SEC-07 / RT-04: return URL without the status token (`/r/<return_ref>`).
 - [ ] `parseEvent` builds `raw` with `redactPayload()` and fills `status` (PRIV-1).
 - [ ] Gateway `createPayment` call times out in < 30 s (SR-01 stale-claim window).
 - [ ] Secrets only via `supabase secrets set`; add the new names to `.env.example` as

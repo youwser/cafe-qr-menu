@@ -50,7 +50,7 @@ seems to need breaking one, stop and ask the project manager.
   explicit grants and policies in the same migration. Default privileges were revoked,
   so nothing is reachable unless you grant it. `rls.test.ts` checks all of this.
 - `anon`: SELECT active `categories`, `menu_items`, `option_prices`, and `settings`;
-  EXECUTE `get_order_status(token)` only. No access to orders/order_items/payment_events.
+  EXECUTE `get_order_status(token)` and `get_order_status_by_return_ref(ref)` only. No access to orders/order_items/payment_events.
 - Owner = authenticated user with JWT `app_metadata.role = 'owner'` (set via SQL/service
   role; users cannot change app_metadata). Checked by `private.is_owner()` in RPCs and
   inline in RLS policies. Owner reads only PAID orders (`paid_at is not null`).

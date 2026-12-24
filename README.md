@@ -22,7 +22,8 @@ that must not be broken (money in sen, RLS, secrets, status lifecycle).
         │  fetch (anon key)                    │  owner JWT (app_metadata.role=owner)
         ▼                                      ▼
  ┌───────────────────────── Supabase (free tier) ─────────────────────────┐
- │ PostgREST: SELECT menu/settings (RLS)   rpc get_order_status(token)     │
+ │ PostgREST: SELECT menu/settings (RLS)   rpc get_order_status(token),    │
+ │            get_order_status_by_return_ref(ref) (status/number/total)    │
  │            owner RPCs: advance_order, cancel_order, create_cash_order,  │
  │            set_item_sold_out, set_online_paused, get_today_stats,       │
  │            mark_cash_paid, undo_advance_order                           │
@@ -30,6 +31,7 @@ that must not be broken (money in sen, RLS, secrets, status lifecycle).
  │   create-order ──► create_online_order (validate + price from DB)       │
  │        └─► provider.createPayment ──► redirect to gateway               │
  │   payment-webhook ◄── gateway  verify signature ──► apply_payment_event │
+ │   check-payment ◄── status page: webhook late? ask gateway ──► same RPC │
  │   mock-gateway (DEV ONLY) signs fake webhooks                           │
  │ Postgres: RLS on every table, pg_cron expiry job, Realtime on orders    │
  └─────────────────────────────────────────────────────────────────────────┘
@@ -40,13 +42,19 @@ that must not be broken (money in sen, RLS, secrets, status lifecycle).
 1. Customer submits item ids + options + qty + pickup name (+ note). No prices.
 2. `create-order` validates, then `create_online_order` (SQL) prices every line from
    the DB and inserts an `awaiting_payment` order (expires in 15 min, no order number yet).
-3. The provider creates a payment; the customer is redirected to pay.
+3. The provider creates a payment; the customer is redirected to pay. The gateway's
+   return link is `/r/<return_ref>` (an opaque per-order ref, never the status token);
+   the phone that ordered maps it to its `/order/<token>` page, any other browser sees
+   status, order number and total only.
 4. The gateway calls `payment-webhook`. The signature is verified, then
    `apply_payment_event` (one DB transaction) records the event idempotently, checks
    amount == `total_sen` and currency == MYR, marks the order `received` and assigns
    the next order number for the business day (`A001`, `A002`, …, Asia/Kuala_Lumpur).
 5. The customer's `/order/<token>` page polls `get_order_status` every 5 s. The staff
-   board receives the paid order through Supabase Realtime.
+   board receives the paid order through Supabase Realtime. If the webhook is late (order
+   unpaid for > 20 s), the page also asks `check-payment`, which looks the payment up at
+   the gateway and applies a completed one through the same `apply_payment_event`
+   (event id `status-check:<gateway ref>`; at most every 15 s, 20 per order, 60 per IP / 10 min).
 
 **Order status lifecycle**
 
@@ -82,9 +90,10 @@ cash order (owner) ────────────────────�
 │   │   │   ├── store.ts          RPC-only data access (RpcClient interface)
 │   │   │   ├── config.ts         env loading/validation
 │   │   │   ├── providers/        PaymentProvider + MockProvider, HitPayProvider, Chip stub
-│   │   │   └── handlers/         create-order, payment-webhook, mock-gateway
+│   │   │   └── handlers/         create-order, payment-webhook, check-payment, mock-gateway
 │   │   ├── create-order/index.ts      Deno entrypoints (thin)
 │   │   ├── payment-webhook/index.ts
+│   │   ├── check-payment/index.ts
 │   │   └── mock-gateway/index.ts
 │   └── tests/                    DB + handler tests against real Postgres
 │       ├── shim/supabase_shim.sql   fake auth schema/roles (TEST ONLY)
@@ -216,7 +225,7 @@ run the same device emulation on Chromium:
    `VITE_TURNSTILE_SITE_KEY`, see `docs/security-review.md` RT-02).
    **Never set `ALLOW_MOCK_PAYMENTS=true` in production**;
    with `APP_ENV=production` every mock payment path refuses to load anyway.
-6. `supabase functions deploy create-order payment-webhook` (do not deploy
+6. `supabase functions deploy create-order payment-webhook check-payment` (do not deploy
    `mock-gateway` to production; it is inert anyway without the flag).
 7. Register `https://<ref>.supabase.co/functions/v1/payment-webhook` as the
    gateway's webhook/callback URL once a real provider is implemented.

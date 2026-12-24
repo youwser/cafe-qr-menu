@@ -12,6 +12,7 @@ Everything here was checked against HitPay's official docs on 2026-12-24:
 | Method codes `touch_n_go`, `fpx` | <https://docs.hitpayapp.com/apis/guide/payment-methods-reference> |
 | `allow_repeated_payments`, `expires_after` | <https://docs.hitpayapp.com/apis/payment-request/create-request> |
 | Sandbox account, test cards, what sandbox can't simulate | <https://docs.hitpayapp.com/apis/guide/sandbox> |
+| Get payment request status (`GET /v1/payment-requests/{request_id}`, statuses, `payments[]`, 404) — read 2026-12-25 | <https://docs.hitpayapp.com/apis/payment-request/get-payment-status> |
 
 Items marked **UNVERIFIED** were not confirmed by those pages; each is a one-line
 change in `supabase/functions/_shared/providers/hitpay.ts`.
@@ -23,7 +24,12 @@ change in `supabase/functions/_shared/providers/hitpay.ts`.
 2. The phone goes to HitPay's checkout page and pays.
 3. HitPay sends a **signed webhook** to our `payment-webhook` function. Only this marks
    the order paid, and only if the amount equals the order total and the currency is MYR.
-4. HitPay sends the phone back to the order status page.
+4. HitPay sends the phone back to `/r/<return ref>` (an opaque per-order reference, not
+   the order's status token); the phone that ordered opens its order page from there.
+5. If the webhook is late or lost, the order page asks our `check-payment` function
+   after ~20 s; it asks HitPay for the payment request's status and, if it is
+   `completed` with the right amount in MYR, marks the order paid exactly like the
+   webhook would (the late webhook is then ignored as "already paid").
 
 The customer's name, email or phone are never sent to HitPay. HitPay's webhook may
 include payer details; we throw them away and keep only ids, status, amount and currency.
@@ -75,7 +81,8 @@ registration is the only way HitPay knows where to send payments.
 2. Add (names exactly as written): `PAYMENT_PROVIDER` = `hitpay`, `HITPAY_ENV` =
    `sandbox`, `HITPAY_API_KEY`, `HITPAY_WEBHOOK_SALT`, `HITPAY_SANDBOX_METHODS` = `card`.
 3. Make sure `ALLOW_MOCK_PAYMENTS` is **not** set to `true`.
-4. Redeploy `create-order` and `payment-webhook` (secrets are read when they start).
+4. Redeploy `create-order`, `payment-webhook` and `check-payment` (secrets are read when
+   they start). `check-payment` uses the same `HITPAY_API_KEY`; no new secret.
    Do not deploy `mock-gateway` to the real project.
 
 If a setting is wrong, the functions answer `misconfigured` and the log says which name
@@ -88,7 +95,8 @@ HitPay's sandbox **cannot simulate Touch 'n Go or FPX**, so the sandbox test pay
 
 - [ ] Place an order on the site, tap Pay → you land on a `securecheckout.sandbox.hit-pay.com` page showing the right amount in **MYR**.
 - [ ] Pay with test card `4242 4242 4242 4242`, any future expiry, any CVC.
-- [ ] You are sent back to the order page; within ~5 s it shows **Received** with an order number (A001…).
+- [ ] You are sent back to `/r/…` and then the order page; within ~5 s it shows **Received** with an order number (A001…).
+- [ ] Webhook-miss test: temporarily disable the webhook endpoint in the HitPay dashboard, pay again, stay on the order page: after ~20–35 s it still turns **Received** (via `check-payment`). Re-enable the endpoint.
 - [ ] The order appears on the staff board.
 - [ ] Sandbox dashboard → **Developers → Request Logs** shows the payment request; the webhook endpoint shows a successful delivery.
 - [ ] Declined card `4000 0000 0000 0002`: the order stays unpaid and expires after 15 min.
@@ -107,7 +115,7 @@ real test as the small live transaction below.
    `payment_request.completed`), copy **its** salt.
 3. Supabase secrets: `HITPAY_ENV` = `live`, new `HITPAY_API_KEY`, new
    `HITPAY_WEBHOOK_SALT`; **delete** `HITPAY_SANDBOX_METHODS` (it is refused in live);
-   `APP_ENV` = `production`. Redeploy both functions.
+   `APP_ENV` = `production`. Redeploy the three functions.
 4. Do one real **RM 1–2** order with Touch 'n Go and one with FPX, check each turns
    **Received**, then refund them (below).
 
@@ -128,5 +136,9 @@ payment-methods table.
   payment is still accepted (it is real money).
 - **UNVERIFIED:** HitPay's webhook body has no event id; we use the payment id inside it.
 - **UNVERIFIED:** HitPay's retry policy for failed webhook deliveries.
-- The return link to HitPay still contains the order's status token (security review
-  RT-04, low risk: name and items only).
+- **UNVERIFIED:** whether the status endpoint needs `X-Requested-With` (we send it, as on
+  create) and whether it has a rate limit (we call it at most once per 15 s and 20 times
+  per order).
+- The return link to HitPay carries only the order's return reference (security review
+  RT-04, resolved): it shows status, order number and total for 24 h, never the name or
+  items.
