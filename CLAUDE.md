@@ -9,10 +9,11 @@ seems to need breaking one, stop and ask the project manager.
 - Real env files (`.env`, `.env.local`, `supabase/functions/.env`) are gitignored. Only
   `*.env.example` files are committed, with placeholder values.
 - The **service-role key** and **gateway secrets/keys** (`MOCK_WEBHOOK_SECRET`,
-  `RATE_LIMIT_SALT`, `CHIP_*`, `HITPAY_*`) live ONLY in Edge Function env
+  `RATE_LIMIT_SALT`, `TURNSTILE_SECRET`, `CHIP_*`, `HITPAY_*`) live ONLY in Edge Function env
   (`supabase secrets set`). Never in `web/`, never in `VITE_*` vars, never in logs,
   error messages or test fixtures that look real.
-- `web/` may only use `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` (public by design).
+- `web/` may only use `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` and the optional
+  `VITE_TURNSTILE_SITE_KEY` (all public by design).
 - CI fails if a real `.env` file is tracked or `web/src` mentions the service role.
 
 ## 2. Money is integer sen
@@ -31,11 +32,14 @@ seems to need breaking one, stop and ask the project manager.
 - Option surcharges come from `public.option_prices` (iced, large, extras), not code.
 
 ## 4. Payments
-- An order becomes paid ONLY via `payment-webhook` → `provider.verifyWebhook()` (signature
-  check) → `apply_payment_event` RPC, which requires amount == `total_sen` and MYR.
+- An order becomes paid ONLY via `apply_payment_event` (requires amount == `total_sen` and MYR),
+  reached from `payment-webhook` → `provider.verifyWebhook()` (signature check), or from the
+  `check-payment` status check → `provider.getPaymentStatus()` (server-side gateway query,
+  event id `status-check:<gateway ref>`, rate-limited via `claim_payment_status_check`).
 - `payment_events` has `unique(provider, event_id)`: duplicates are no-ops. Keep it that way.
 - New providers implement `PaymentProvider` (`_shared/providers/types.ts`): `createPayment`,
-  `verifyWebhook`, `parseEvent`. `ChipProvider` / `HitPayProvider` are stubs that throw;
+  `verifyWebhook`, `parseEvent`. `HitPayProvider` is implemented (fixture-tested, not yet
+  run against a real account; see docs/hitpay-setup.md). `ChipProvider` is a stub that throws;
   implement with signature verification + fixture tests before enabling. Do not call any
   real gateway from tests.
 - Mock provider: HMAC-SHA256 over `${t}.${rawBody}` with `MOCK_WEBHOOK_SECRET`, header
@@ -62,7 +66,8 @@ seems to need breaking one, stop and ask the project manager.
   idempotency key: a retry returns the same order), `attach_payment_ref` (also stores
   `payment_url`), `apply_payment_event`, `get_order_by_gateway_ref`, `note_rejected_order_attempt`
   (rejected create-order attempts count toward the per-IP rate limit), `release_payment_claim`
-  (frees a payment-creation claim after a failed gateway call).
+  (frees a payment-creation claim after a failed gateway call), `claim_payment_status_check`
+  (rate-limits gateway status checks).
 - `private` schema is not exposed by the API. Put helpers there.
 - Errors for clients: `private.order_error(code, detail)` (hint `order_error`). Codes are
   listed in `_shared/validation.ts` `ORDER_ERROR_CODES`. Never leak raw DB errors.
