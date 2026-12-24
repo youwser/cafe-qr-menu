@@ -145,6 +145,8 @@ export interface CreateOrderBody {
 
 export interface CreateOrderResult {
   token: string;
+  /** RT-04: opaque ref in the gateway's return link (/r/<returnRef>). */
+  returnRef: string;
   redirectUrl: string;
   totalSen: number;
   expiresAt: string;
@@ -172,6 +174,36 @@ export interface OrderStatusView {
 }
 
 export const TOKEN_PATTERN = /^[0-9a-f]{48}$/;
+export const RETURN_REF_PATTERN = /^[0-9a-f]{32}$/;
+
+/** RT-04: what a return ref alone reveals (no name, no items, no token). */
+export interface ReturnStatusView {
+  status: OrderStatus;
+  order_no: string | null;
+  total_sen: number;
+}
+
+/** null when the ref is unknown or older than 24 h. */
+export function getReturnStatus(ref: string): Promise<ReturnStatusView | null> {
+  return request('/rest/v1/rpc/get_order_status_by_return_ref', {
+    method: 'POST',
+    body: JSON.stringify({ p_ref: ref })
+  });
+}
+
+export type PayCheckTarget = { token: string } | { return_ref: string };
+export interface PayCheckResult {
+  state: 'paid' | 'pending' | 'wait' | 'closed' | 'unknown';
+  retryAfterS?: number;
+}
+
+/** Webhook-miss fallback: ask the server to look the payment up at the gateway. */
+export function checkPayment(target: PayCheckTarget): Promise<PayCheckResult> {
+  return request('/functions/v1/check-payment', {
+    method: 'POST',
+    body: JSON.stringify(target)
+  });
+}
 
 /** null when the token is unknown. */
 export function getOrderStatus(token: string): Promise<OrderStatusView | null> {

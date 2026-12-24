@@ -90,6 +90,13 @@ describe('recent orders', () => {
     expect(upsertRecent(l, rec({ token: tok('d') }))[0]!.token).toBe(tok('d'));
   });
 
+  it('keeps a valid return ref (RT-04) and drops a malformed one', () => {
+    const ref = 'c'.repeat(32);
+    expect(parseRecentOrders([rec({ returnRef: ref })], NOW)[0]!.returnRef).toBe(ref);
+    expect(parseRecentOrders([rec({ returnRef: 'x' })], NOW)[0]!.returnRef).toBeUndefined();
+    expect(parseRecentOrders([rec({})], NOW)[0]!.returnRef).toBeUndefined();
+  });
+
   it('pill shows the newest paid order that is not finished', () => {
     expect(pillOrder([rec({})])).toBeNull();
     const ready = rec({ token: tok('b'), orderNo: 'A013', status: 'ready' });

@@ -282,6 +282,13 @@ export const en = {
   'order.note': 'Note: {note}',
   'order.readyTitle': 'Ready for pickup',
   'order.title': 'Order {no}',
+  // RT-04: the gateway's return link opened in a browser that did not place the order
+  'return.opening': 'Opening your order…',
+  'return.limited':
+    'This browser didn’t place the order, so only the status is shown. Open the order on the phone you ordered with for the details.',
+  'return.notFound':
+    'This payment link has expired or is not valid. Your order page on the phone you ordered with still works.',
+  'return.total': 'Total',
   'status.awaiting_payment': 'Waiting for payment',
   'status.received': 'Received',
   'status.preparing': 'Preparing',

@@ -25,7 +25,15 @@ for (const [label, origin] of [
   test(`SEC-H1 ${label} build: CSP, no-referrer, no framing, nosniff on every route`, async ({
     request
   }) => {
-    for (const path of ['/', '/cart', '/order/abc', '/staff', '/staff/login', '/staff/stats']) {
+    for (const path of [
+      '/',
+      '/cart',
+      '/order/abc',
+      `/r/${'c'.repeat(32)}`, // RT-04: the gateway return link lands here
+      '/staff',
+      '/staff/login',
+      '/staff/stats'
+    ]) {
       const res = await request.get(`${origin}${path}`);
       const h = res.headers();
       expect(h['referrer-policy'], path).toBe('no-referrer');

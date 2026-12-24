@@ -27,6 +27,8 @@ export interface DemoOrder extends Omit<BoardOrder, 'order_no' | 'business_date'
   business_date: string | null;
   paid_at: string | null;
   public_token: string;
+  /** RT-04: the opaque ref in the (mock) gateway's return link. */
+  return_ref?: string;
   gateway_ref: string | null;
   expires_at: string | null;
   /** Checkout request id (create-order retries return this order). */

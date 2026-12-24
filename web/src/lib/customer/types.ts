@@ -11,7 +11,10 @@ import type {
   LiveState,
   Menu,
   MockPaymentInfo,
-  OrderStatusView
+  OrderStatusView,
+  PayCheckResult,
+  PayCheckTarget,
+  ReturnStatusView
 } from '#lib/api/public.ts';
 
 export type {
@@ -21,7 +24,10 @@ export type {
   Menu,
   MenuItem,
   MockPaymentInfo,
-  OrderStatusView
+  OrderStatusView,
+  PayCheckResult,
+  PayCheckTarget,
+  ReturnStatusView
 } from '#lib/api/public.ts';
 
 export interface MockPaymentResult {
@@ -42,6 +48,10 @@ export interface CustomerApi {
   createOrder(body: CreateOrderBody): Promise<CreateOrderResult>;
   /** null when the token is unknown. */
   getOrderStatus(token: string): Promise<OrderStatusView | null>;
+  /** RT-04: status, number and total for a gateway return ref; null when unknown/old. */
+  getReturnStatus(ref: string): Promise<ReturnStatusView | null>;
+  /** Webhook-miss fallback: ask the server to check the payment at the gateway. */
+  checkPayment(target: PayCheckTarget): Promise<PayCheckResult>;
   getMockPayment(ref: string): Promise<MockPaymentInfo>;
   submitMockPayment(ref: string, result: 'paid' | 'failed'): Promise<MockPaymentResult>;
 }

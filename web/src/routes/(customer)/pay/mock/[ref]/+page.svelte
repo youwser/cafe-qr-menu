@@ -18,7 +18,9 @@
   import Steps from '#lib/customer/components/Steps.svelte';
 
   const REF = /^mock_[0-9a-f]{32}$/;
-  const RETURN_PATH = /^\/order\/([0-9a-f]{48})$/; // never redirect anywhere else
+  // never redirect anywhere else: /r/<return ref> (RT-04) or, from older links, /order/<token>
+  const RETURN_REF_PATH = /^\/r\/([0-9a-f]{32})$/;
+  const RETURN_TOKEN_PATH = /^\/order\/([0-9a-f]{48})$/;
   const BANKS = [
     'Maybank2u',
     'CIMB Clicks',
@@ -33,8 +35,14 @@
   type Step = 'loading' | 'opening' | 'app' | 'bank' | 'redirecting' | 'processing' | 'fail';
 
   const ref = $derived(page.params.ref ?? '');
-  const returnToken = $derived(RETURN_PATH.exec(page.url.searchParams.get('return') ?? '')?.[1]);
-  const method = $derived(returnToken ? (recentOrders.get(returnToken)?.method ?? null) : null);
+  const returnRec = $derived.by(() => {
+    const p = page.url.searchParams.get('return') ?? '';
+    const rr = RETURN_REF_PATH.exec(p)?.[1];
+    if (rr) return recentOrders.byReturnRef(rr);
+    const tk = RETURN_TOKEN_PATH.exec(p)?.[1];
+    return tk ? recentOrders.get(tk) : undefined;
+  });
+  const method = $derived(returnRec?.method ?? null);
 
   let info = $state<MockPaymentInfo | null>(null);
   // "Kopi Kinari (placeholder)" -> "Kopi Kinari" for the wordmark
@@ -86,7 +94,9 @@
   });
 
   function backToOrder(path: string) {
-    const token = RETURN_PATH.exec(path)?.[1];
+    const ref = RETURN_REF_PATH.exec(path)?.[1];
+    if (ref) return goto(resolve('/(customer)/r/[ref]', { ref }), { replaceState: true });
+    const token = RETURN_TOKEN_PATH.exec(path)?.[1];
     if (token) return goto(resolve('/(customer)/order/[token]', { token }), { replaceState: true });
     return goto(resolve('/(customer)'));
   }

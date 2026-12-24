@@ -1,8 +1,10 @@
 <script lang="ts">
   // Customer order status. Polls get_order_status every 5 s (STATUS_POLL_MS), pauses
   // while the tab is hidden and refreshes on return, stops at terminal statuses.
-  // The token is only ever sent to get_order_status (Referrer-Policy: no-referrer).
-  import { onMount, tick } from 'svelte';
+  // The token is only ever sent to get_order_status and to our own check-payment function
+  // (Referrer-Policy: no-referrer). While the order waits for its payment, the page asks
+  // check-payment to look it up at the gateway in case the webhook is late (paycheck.ts).
+  import { onMount, tick, untrack } from 'svelte';
   import { resolve } from '$app/paths';
   import { page } from '$app/state';
   import { TOKEN_PATTERN } from '#lib/api/public.ts';
@@ -12,6 +14,7 @@
   import { optionSummary, statusAnnouncement } from '#lib/customer/labels.ts';
   import { canLeaveFor } from '#lib/customer/reach.ts';
   import { menuStore } from '#lib/customer/menu.svelte.ts';
+  import { createPayCheck } from '#lib/customer/paycheck.ts';
   import { checkoutSignature } from '#lib/customer/persist.ts';
   import { recentOrders } from '#lib/customer/recent.svelte.ts';
   import type { OrderStatusView } from '#lib/customer/types.ts';
@@ -124,6 +127,11 @@
     let stop: (() => void) | null = null;
     let done = false;
     let alive = true;
+    const check = createPayCheck({
+      // untracked: this effect must not restart when the recent-orders list changes
+      createdAt: untrack(() => recentOrders.get(tk)?.createdAt) ?? Date.now(),
+      ask: async () => (await loadCustomerApi()).checkPayment({ token: tk })
+    });
 
     const task = async () => {
       const api = await loadCustomerApi();
@@ -131,13 +139,18 @@
         notConfigured = true;
         return { done: true };
       }
-      const o = await api.getOrderStatus(tk);
+      let o = await api.getOrderStatus(tk);
       if (!alive) return { done: true };
       offline = false;
       if (!o) {
         notFound = true;
         done = true;
         return { done: true };
+      }
+      // webhook late or lost? the server asks the gateway (bounded on both sides)
+      if (o.status === 'awaiting_payment' && (await check.maybe())) {
+        o = (await api.getOrderStatus(tk)) ?? o;
+        if (!alive) return { done: true };
       }
       await apply(tk, o);
       done = isTerminal(o.status);

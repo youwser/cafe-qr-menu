@@ -111,6 +111,8 @@ export interface RecentOrder {
   expiresAt: string;
   /** Where to continue paying (the gateway page). Stays on this device. */
   redirectUrl: string;
+  /** RT-04: the opaque ref in the gateway's return link (/r/<returnRef>) for this order. */
+  returnRef?: string;
   method: OnlinePaymentMethod;
   totalSen: number;
   /** Fingerprint of what was ordered, to reuse an unpaid order instead of a new one. */
@@ -120,6 +122,7 @@ export interface RecentOrder {
 }
 
 const TOKEN = /^[0-9a-f]{48}$/;
+const RETURN_REF = /^[0-9a-f]{32}$/;
 
 export function parseRecentOrders(raw: unknown, now: number): RecentOrder[] {
   if (!Array.isArray(raw)) return [];
@@ -133,6 +136,12 @@ export function parseRecentOrders(raw: unknown, now: number): RecentOrder[] {
         now - r.createdAt < ORDERS_TTL_MS &&
         typeof r.status === 'string'
     )
+    .map((r) => {
+      if (r.returnRef === undefined || RETURN_REF.test(String(r.returnRef))) return r;
+      const copy = { ...r };
+      delete copy.returnRef;
+      return copy;
+    })
     .slice(0, ORDERS_MAX);
 }
 

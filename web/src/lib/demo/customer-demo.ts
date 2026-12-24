@@ -85,7 +85,16 @@ export function createDemoCustomerApi(
 
   const byToken = (s: DemoState, token: string) => s.orders.find((o) => o.public_token === token);
   const byRef = (s: DemoState, ref: string) => s.orders.find((o) => o.gateway_ref === ref);
-  const returnPath = (o: DemoOrder) => `/order/${o.public_token}`;
+  const byReturnRef = (s: DemoState, ref: string) =>
+    s.orders.find((o) => !!o.return_ref && o.return_ref === ref);
+  /** RT-04: the (mock) gateway sends the phone back to /r/<return_ref>, never the token. */
+  const returnPath = (o: DemoOrder) =>
+    o.return_ref ? `/r/${o.return_ref}` : `/order/${o.public_token}`;
+  const view = (o: DemoOrder) => ({
+    status: effectiveStatus(o),
+    order_no: o.paid_at ? o.order_no : null,
+    total_sen: o.total_sen
+  });
 
   return {
     demo: true,
@@ -130,6 +139,7 @@ export function createDemoCustomerApi(
           }
           return {
             token: again.public_token,
+            returnRef: again.return_ref ?? '',
             redirectUrl: `/pay/mock/${again.gateway_ref}?return=${encodeURIComponent(returnPath(again))}`,
             totalSen: again.total_sen,
             expiresAt: again.expires_at!
@@ -156,8 +166,10 @@ export function createDemoCustomerApi(
           expiresAt
         });
         o.request_id = input.request_id;
+        o.return_ref = randomHex(16);
         return {
           token: o.public_token,
+          returnRef: o.return_ref,
           redirectUrl: `/pay/mock/${ref}?return=${encodeURIComponent(returnPath(o))}`,
           totalSen: o.total_sen,
           expiresAt
@@ -183,6 +195,21 @@ export function createDemoCustomerApi(
             line_total_sen: i.line_total_sen
           }))
         };
+      }),
+
+    getReturnStatus: (ref) =>
+      call((s) => {
+        const o = /^[0-9a-f]{32}$/.test(ref) ? byReturnRef(s, ref) : undefined;
+        return o && Date.parse(o.created_at) > db.now() - 24 * 3600_000 ? view(o) : null;
+      }),
+
+    // The demo "gateway" pays in-page (submitMockPayment), so no webhook can be missed:
+    // the check just reports what the demo db already knows.
+    checkPayment: (target) =>
+      call((s) => {
+        const o = 'token' in target ? byToken(s, target.token) : byReturnRef(s, target.return_ref);
+        if (!o) return { state: 'unknown' as const };
+        return { state: o.paid_at ? ('paid' as const) : ('pending' as const) };
       }),
 
     getMockPayment: (ref) =>

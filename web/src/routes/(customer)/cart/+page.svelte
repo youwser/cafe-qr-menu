@@ -374,6 +374,7 @@
         createdAt: Date.now(),
         expiresAt: r.expiresAt,
         redirectUrl: r.redirectUrl,
+        ...(r.returnRef ? { returnRef: r.returnRef } : {}),
         method: body.method,
         totalSen: r.totalSen,
         signature,

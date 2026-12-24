@@ -4,7 +4,7 @@
  * wins a customer sees.
  */
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { editDb, fillName, item, openMenu, quickAdd, toCart } from './helpers.ts';
+import { DB_KEY, editDb, fillName, item, openMenu, quickAdd, toCart } from './helpers.ts';
 
 const ZOOMED = { width: 180, height: 320 };
 
@@ -224,7 +224,17 @@ test('D9 expired and cancelled pages never claim nothing was charged', async ({ 
   await croissantCart(page);
   await page.getByTestId('pay').click();
   await expect(page).toHaveURL(/\/pay\/mock\//);
-  const token = new URL(page.url()).searchParams.get('return')!.split('/').pop()!;
+  // RT-04: the gateway's return link carries the return ref, not the token
+  const ref = new URL(page.url()).searchParams.get('return')!.split('/').pop()!;
+  const token = await page.evaluate(
+    ([key, r]) =>
+      (
+        JSON.parse(localStorage.getItem(key)!) as {
+          orders: { return_ref?: string; public_token: string }[];
+        }
+      ).orders.find((o) => o.return_ref === r)!.public_token,
+    [DB_KEY, ref] as const
+  );
   await editDb(
     page,
     `db.orders.find(o => o.public_token === '${token}').expires_at = '2000-01-01T00:00:00Z';`
@@ -238,9 +248,7 @@ test('D9 expired and cancelled pages never claim nothing was charged', async ({ 
   await editDb(page, `db.orders.find(o => o.public_token === '${token}').status = 'cancelled';`);
   await page.reload();
   await expect(page.getByTestId('order-status')).toHaveAttribute('data-status', 'cancelled');
-  await expect(page.locator('main')).toContainText(
-    'Any money taken will be refunded.'
-  );
+  await expect(page.locator('main')).toContainText('Any money taken will be refunded.');
 });
 
 test('D10 the demo About sheet makes no halal or pork claim', async ({ page }) => {

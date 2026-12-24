@@ -33,7 +33,19 @@ describe('demo customer api', () => {
     const { api, staff } = setup();
     const r = await api.createOrder(body);
     expect(r.totalSen).toBe(2 * 1300);
-    expect(r.redirectUrl).toMatch(/^\/pay\/mock\/mock_[0-9a-f]{32}\?return=%2Forder%2F/);
+    // RT-04: the (mock) gateway gets the return ref, never the status token
+    expect(r.returnRef).toMatch(/^[0-9a-f]{32}$/);
+    expect(r.redirectUrl).toBe(
+      `/pay/mock/${/mock_[0-9a-f]{32}/.exec(r.redirectUrl)![0]}?return=%2Fr%2F${r.returnRef}`
+    );
+    expect(r.redirectUrl).not.toContain(r.token);
+    expect(await api.getReturnStatus(r.returnRef)).toEqual({
+      status: 'awaiting_payment',
+      order_no: null,
+      total_sen: 2 * 1300
+    });
+    expect(await api.getReturnStatus('0'.repeat(32))).toBeNull();
+    expect(await api.checkPayment({ token: r.token })).toEqual({ state: 'pending' });
     expect(await api.getOrderStatus(r.token)).toMatchObject({
       status: 'awaiting_payment',
       order_no: null,
@@ -47,6 +59,12 @@ describe('demo customer api', () => {
       status: 'received',
       order_no: 'A013'
     });
+    expect(await api.getReturnStatus(r.returnRef)).toEqual({
+      status: 'received',
+      order_no: 'A013',
+      total_sen: 2 * 1300
+    });
+    expect(await api.checkPayment({ return_ref: r.returnRef })).toEqual({ state: 'paid' });
 
     // the staff board sees it and can advance it; the customer sees the change
     await staff.signIn('o@x', 'pw');

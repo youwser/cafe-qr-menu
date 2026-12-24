@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { gzipSync } from 'node:zlib';
-import { fakeBackend, MOCK_REF, priceKeysIn, TOKEN } from './fixtures.ts';
+import { fakeBackend, MOCK_REF, priceKeysIn, RETURN_REF, TOKEN } from './fixtures.ts';
 import {
   contrastIssues,
   horizontalOverflow,
@@ -384,7 +384,10 @@ test('CU-16 mock payment page: double-tap sends one payment', async ({ page }) =
   const b = await fakeBackend(page, { status: 'awaiting_payment', latencyMs: 400 });
   await page.goto(`/pay/mock/${MOCK_REF}`);
   await page.getByRole('button', { name: 'Simulate successful payment' }).dblclick();
-  await expect(page).toHaveURL(new RegExp(STATUS_PAGE));
+  // RT-04: the gateway returns to /r/<return ref>; this browser placed no order, so it
+  // stays on the minimal return page (the phone that ordered goes on to /order/<token>)
+  await expect(page).toHaveURL(new RegExp(`/r/${RETURN_REF}$`));
+  await expect(page.getByTestId('return-status')).toBeVisible();
   expect(b.mockPayPosts).toBe(1);
 });
 

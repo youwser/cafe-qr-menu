@@ -8,6 +8,8 @@ import type { Page, Route } from '@playwright/test';
 export const API = 'https://ux-fixture.supabase.invalid';
 export const TOKEN = 'a'.repeat(48);
 export const MOCK_REF = `mock_${'b'.repeat(32)}`;
+/** RT-04: the gateway return link carries this, never TOKEN. */
+export const RETURN_REF = 'c'.repeat(32);
 
 type Item = {
   id: string;
@@ -117,6 +119,10 @@ export interface Backend {
   info: Record<string, string | null>;
   /** request URLs (path + query) of every API call, in order */
   calls: string[];
+  /** check-payment request bodies (webhook-miss fallback) */
+  checkBodies: unknown[];
+  /** what check-payment answers; 'paid' also flips status to received */
+  checkState: string;
 }
 
 /** 1×1 PNG in a coffee colour. */
@@ -173,6 +179,8 @@ export async function fakeBackend(page: Page, init: Partial<Backend> = {}): Prom
     soldOut: [],
     featured: ['kopio', 'latte', 'americano', 'tehtarik', 'croissant'],
     info: {},
+    checkBodies: [],
+    checkState: 'pending',
     calls: [],
     ...init
   };
@@ -268,6 +276,21 @@ export async function fakeBackend(page: Page, init: Partial<Backend> = {}): Prom
         ]
       });
     }
+    if (p === '/rest/v1/rpc/get_order_status_by_return_ref') {
+      const { p_ref } = req.postDataJSON() as { p_ref: string };
+      if (p_ref !== RETURN_REF) return json(route, null);
+      const paid = !['awaiting_payment', 'expired'].includes(b.status);
+      return json(route, {
+        status: b.status,
+        order_no: paid ? b.orderNo : null,
+        total_sen: 2100
+      });
+    }
+    if (p === '/functions/v1/check-payment') {
+      b.checkBodies.push(req.postDataJSON());
+      if (b.checkState === 'paid' && b.status === 'awaiting_payment') b.status = 'received';
+      return json(route, { state: b.checkState });
+    }
     if (p === '/functions/v1/create-order') {
       const body = req.postDataJSON() as unknown;
       b.createOrderBodies.push(body);
@@ -275,6 +298,7 @@ export async function fakeBackend(page: Page, init: Partial<Backend> = {}): Prom
       b.status = 'awaiting_payment';
       return json(route, {
         token: TOKEN,
+        returnRef: RETURN_REF,
         redirectUrl: `${req.headers()['origin'] ?? ''}/pay/mock/${MOCK_REF}`,
         totalSen: totalOf(body),
         expiresAt: new Date(Date.now() + 15 * 60_000).toISOString()
@@ -286,12 +310,12 @@ export async function fakeBackend(page: Page, init: Partial<Backend> = {}): Prom
           amountSen: 2100,
           status: b.status,
           businessName: 'Kopi Kinari (fixture)',
-          returnPath: `/order/${TOKEN}`
+          returnPath: `/r/${RETURN_REF}`
         });
       b.mockPayPosts++;
       const { result } = req.postDataJSON() as { result: string };
       b.status = result === 'paid' ? 'received' : 'awaiting_payment';
-      return json(route, { delivered: true, outcome: result, returnPath: `/order/${TOKEN}` });
+      return json(route, { delivered: true, outcome: result, returnPath: `/r/${RETURN_REF}` });
     }
     return json(route, { error: 'not_found' }, 404);
   });

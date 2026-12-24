@@ -34,6 +34,11 @@ class RecentOrders {
     return this.list.find((r) => r.token === token);
   }
 
+  /** RT-04: the order this phone placed for a gateway return ref, if any. */
+  byReturnRef(ref: string): RecentOrder | undefined {
+    return this.list.find((r) => r.returnRef === ref);
+  }
+
   add(rec: RecentOrder): void {
     this.reload();
     this.#save(upsertRecent(this.list, rec));
