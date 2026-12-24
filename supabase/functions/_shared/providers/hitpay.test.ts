@@ -388,3 +388,121 @@ describe('HitPayProvider.parseEvent', () => {
     expect(() => p.parseEvent('not json', h)).toThrow();
   });
 });
+
+// ---- webhook-miss fallback: Get Payment Request Status ---------------------------------
+// GET /v1/payment-requests/{request_id}, header X-BUSINESS-API-KEY
+// (docs.hitpayapp.com/apis/payment-request/get-payment-status).
+describe('HitPayProvider.getPaymentStatus', () => {
+  function statusProvider(respond: (call: Call) => Response | Promise<Response>) {
+    const f = fakeFetch(respond);
+    const p = new HitPayProvider({
+      apiKey: TEST_HITPAY_API_KEY,
+      webhookSalt: TEST_HITPAY_SALT,
+      env: 'sandbox',
+      fetch: f.fetch,
+      now: () => NOW
+    });
+    return { p, calls: f.calls };
+  }
+
+  it('builds the documented GET call (no body, API key header)', async () => {
+    const { p, calls } = statusProvider(() => jsonRes(paymentRequestEvent()));
+    await p.getPaymentStatus(FIXTURE_PR_ID);
+    expect(calls).toHaveLength(1);
+    const { url, init } = calls[0]!;
+    expect(url).toBe(`https://api.sandbox.hit-pay.com/v1/payment-requests/${FIXTURE_PR_ID}`);
+    expect(init.method).toBe('GET');
+    expect(init.body).toBeUndefined();
+    const h = new Headers(init.headers);
+    expect(h.get('x-business-api-key')).toBe(TEST_HITPAY_API_KEY);
+    expect(h.get('x-requested-with')).toBe('XMLHttpRequest');
+    expect(h.get('accept')).toBe('application/json');
+    expect(init.signal).toBeInstanceOf(AbortSignal);
+  });
+
+  it('completed: a paid event keyed status-check:<payment request id>, amount in sen, no payer data', async () => {
+    const { p } = statusProvider(() => jsonRes(paymentRequestEvent({ amount: '12.50' })));
+    const ev = await p.getPaymentStatus(FIXTURE_PR_ID);
+    expect(ev).toMatchObject({
+      eventId: `status-check:${FIXTURE_PR_ID}`,
+      type: 'payment.paid',
+      gatewayRef: FIXTURE_PR_ID,
+      amountSen: 1250,
+      currency: 'MYR',
+      status: 'completed'
+    });
+    const raw = JSON.stringify(ev!.raw);
+    for (const s of ['Test Payer', 'payer@example.test', '+60120000000']) {
+      expect(raw).not.toContain(s);
+    }
+    expect(ev!.raw).toMatchObject({ id: FIXTURE_PR_ID, status: 'completed' });
+  });
+
+  it('lower-case currency from the API is normalised; other currencies pass through for the RPC to reject', async () => {
+    const lower = statusProvider(() => jsonRes(paymentRequestEvent({ currency: 'myr' })));
+    expect(await lower.p.getPaymentStatus(FIXTURE_PR_ID)).toMatchObject({ currency: 'MYR' });
+    const sgd = statusProvider(() => jsonRes(paymentRequestEvent({ currency: 'SGD' })));
+    expect(await sgd.p.getPaymentStatus(FIXTURE_PR_ID)).toMatchObject({
+      type: 'payment.paid',
+      currency: 'SGD'
+    });
+  });
+
+  it('pending / failed / expired / canceled are never paid', async () => {
+    for (const [status, type] of [
+      ['pending', 'payment.other'],
+      ['failed', 'payment.failed'],
+      ['expired', 'payment.other'],
+      ['canceled', 'payment.other'],
+      ['inactive', 'payment.other']
+    ] as const) {
+      const { p } = statusProvider(() =>
+        jsonRes(paymentRequestEvent({ status, paymentId: status === 'pending' ? null : undefined }))
+      );
+      expect(await p.getPaymentStatus(FIXTURE_PR_ID)).toMatchObject({ type, status });
+    }
+  });
+
+  it('completed but no succeeded payment, or payment/request amounts differ: refused', async () => {
+    const noSucceeded = statusProvider(() =>
+      jsonRes(paymentRequestEvent({ paymentStatus: 'pending' }))
+    );
+    await expect(noSucceeded.p.getPaymentStatus(FIXTURE_PR_ID)).rejects.toThrow();
+    const body = paymentRequestEvent();
+    body.payments[0]!.amount = '1.00';
+    const differ = statusProvider(() => jsonRes(body));
+    await expect(differ.p.getPaymentStatus(FIXTURE_PR_ID)).rejects.toThrow();
+  });
+
+  it('404 = unknown payment request (null); other HTTP errors, bad JSON, another id or timeout throw', async () => {
+    const nf = statusProvider(() => jsonRes({ message: 'No query results' }, 404));
+    expect(await nf.p.getPaymentStatus(FIXTURE_PR_ID)).toBeNull();
+    const err = statusProvider(() => jsonRes({}, 500));
+    await expect(err.p.getPaymentStatus(FIXTURE_PR_ID)).rejects.toThrow(/HTTP 500/);
+    const bad = statusProvider(() => new Response('nope', { status: 200 }));
+    await expect(bad.p.getPaymentStatus(FIXTURE_PR_ID)).rejects.toThrow();
+    const other = statusProvider(() =>
+      jsonRes(paymentRequestEvent({ id: 'b03e3915-5ec0-44de-a02b-0af213b62b35' }))
+    );
+    await expect(other.p.getPaymentStatus(FIXTURE_PR_ID)).rejects.toThrow(/id/);
+    const slow = new HitPayProvider({
+      apiKey: TEST_HITPAY_API_KEY,
+      webhookSalt: TEST_HITPAY_SALT,
+      env: 'sandbox',
+      timeoutMs: 20,
+      fetch: (_url, init) =>
+        new Promise((_r, reject) =>
+          init.signal?.addEventListener('abort', () => reject(new Error('aborted')))
+        )
+    });
+    await expect(slow.getPaymentStatus(FIXTURE_PR_ID)).rejects.toThrow(/timed out/);
+  });
+
+  it('refuses a malformed gateway ref without calling HitPay', async () => {
+    const { p, calls } = statusProvider(() => jsonRes(paymentRequestEvent()));
+    for (const ref of ['', '../x', 'a/b', 'a?b=1', 'x'.repeat(200)]) {
+      await expect(p.getPaymentStatus(ref)).rejects.toThrow();
+    }
+    expect(calls).toHaveLength(0);
+  });
+});

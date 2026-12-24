@@ -60,7 +60,7 @@ describe('structural guarantees', () => {
     expect(rows.map((r) => r.tbl)).toEqual([]);
   });
 
-  it('anon can execute only get_order_status among our functions', async () => {
+  it('anon can execute only the two status RPCs among our functions', async () => {
     const rows = await asAdmin<{ fn: string }>(`
       select n.nspname || '.' || p.proname as fn
         from pg_proc p join pg_namespace n on n.oid = p.pronamespace
@@ -68,7 +68,10 @@ describe('structural guarantees', () => {
          and has_function_privilege('anon', p.oid, 'execute')
        order by 1
     `);
-    expect(rows.map((r) => r.fn)).toEqual(['public.get_order_status']);
+    expect(rows.map((r) => r.fn)).toEqual([
+      'public.get_order_status',
+      'public.get_order_status_by_return_ref' // RT-04: status, number, total only
+    ]);
   });
 
   it('authenticated can execute only the status + owner RPCs', async () => {
@@ -84,6 +87,7 @@ describe('structural guarantees', () => {
       'cancel_order',
       'create_cash_order',
       'get_order_status',
+      'get_order_status_by_return_ref',
       'get_today_stats',
       'mark_cash_paid',
       'set_item_featured',

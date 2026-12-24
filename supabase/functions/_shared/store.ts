@@ -23,6 +23,8 @@ export interface RpcClient {
 export interface CreatedOrder {
   orderId: string;
   publicToken: string;
+  /** RT-04: opaque reference for the gateway return URL (/r/<returnRef>). */
+  returnRef: string;
   totalSen: number;
   expiresAt: string;
   /** Set when this is a retry of a checkout whose payment was already created. */
@@ -53,11 +55,18 @@ export type PaymentOutcome =
 
 export interface GatewayOrder {
   orderId: string;
-  publicToken: string;
+  /** RT-04: the mock gateway sends the phone back to /r/<returnRef>, never the token. */
+  returnRef: string;
   totalSen: number;
   status: string;
   businessName: string;
 }
+
+/** Webhook-miss fallback: may check-payment ask the gateway now? (claim_payment_status_check) */
+export type StatusCheckClaim =
+  | { result: 'check'; gateway: ProviderName; gatewayRef: string }
+  | { result: 'wait'; retryAfterS: number }
+  | { result: 'paid' | 'unknown' | 'closed' | 'rate_limited' };
 
 export interface OrderStore {
   createOnlineOrder(input: {
@@ -88,6 +97,12 @@ export interface OrderStore {
     event: PaymentEvent
   ): Promise<{ outcome: PaymentOutcome; orderId?: string }>;
   getOrderByGatewayRef(gateway: ProviderName, gatewayRef: string): Promise<GatewayOrder | null>;
+  /** Exactly one of token / returnRef. Counts toward the client's limit (rateKey). */
+  claimStatusCheck(input: {
+    token: string | null;
+    returnRef: string | null;
+    rateKey: string | null;
+  }): Promise<StatusCheckClaim>;
 }
 
 export class StoreError extends Error {
@@ -115,6 +130,7 @@ export function createRpcStore(client: RpcClient): OrderStore {
       const r = await call<{
         order_id: string;
         public_token: string;
+        return_ref: string;
         total_sen: number;
         expires_at: string;
         gateway_ref?: string | null;
@@ -133,6 +149,7 @@ export function createRpcStore(client: RpcClient): OrderStore {
       return {
         orderId: r.order_id,
         publicToken: r.public_token,
+        returnRef: r.return_ref,
         totalSen: r.total_sen,
         expiresAt: r.expires_at,
         gatewayRef: r.gateway_ref ?? null,
@@ -190,7 +207,7 @@ export function createRpcStore(client: RpcClient): OrderStore {
     async getOrderByGatewayRef(gateway, gatewayRef) {
       const r = await call<{
         order_id: string;
-        public_token: string;
+        return_ref: string;
         total_sen: number;
         status: string;
         business_name: string;
@@ -201,11 +218,43 @@ export function createRpcStore(client: RpcClient): OrderStore {
       if (!r) return null;
       return {
         orderId: r.order_id,
-        publicToken: r.public_token,
+        returnRef: r.return_ref,
         totalSen: r.total_sen,
         status: r.status,
         businessName: r.business_name
       };
+    },
+
+    async claimStatusCheck(input) {
+      const r = await call<{
+        result: string;
+        gateway?: string;
+        gateway_ref?: string;
+        retry_after_s?: number;
+      }>(client, 'claim_payment_status_check', {
+        p_token: input.token,
+        p_return_ref: input.returnRef,
+        p_rate_key: input.rateKey
+      });
+      switch (r?.result) {
+        case 'check':
+          if (
+            (r.gateway === 'mock' || r.gateway === 'chip' || r.gateway === 'hitpay') &&
+            typeof r.gateway_ref === 'string'
+          ) {
+            return { result: 'check', gateway: r.gateway, gatewayRef: r.gateway_ref };
+          }
+          throw new StoreError('claim_payment_status_check', 'bad_result');
+        case 'wait':
+          return { result: 'wait', retryAfterS: Math.max(1, Math.ceil(r.retry_after_s ?? 15)) };
+        case 'paid':
+        case 'unknown':
+        case 'closed':
+        case 'rate_limited':
+          return { result: r.result };
+        default:
+          throw new StoreError('claim_payment_status_check', 'bad_result');
+      }
     }
   };
 }

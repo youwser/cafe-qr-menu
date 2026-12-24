@@ -27,12 +27,20 @@
  *      - allow_repeated_payments (default false), expires_after ("30 mins")
  *  [5] https://docs.hitpayapp.com/apis/guide/sandbox
  *      - sandbox cannot simulate FPX or Touch 'n Go; use `card` there
+ *  [6] https://docs.hitpayapp.com/apis/payment-request/get-payment-status (read 2026-12-25)
+ *      - GET {base}/v1/payment-requests/{request_id}, header X-BUSINESS-API-KEY
+ *      - status: pending | completed | failed | expired | canceled | inactive
+ *      - payments[]: { id, status (… 'succeeded' …), amount, currency, … }
+ *      - 404 { message: "No query results for model …" } for an unknown id
  *
  * UNVERIFIED (each is a one-line change, marked below):
  *  - that `expires_after` applies to non-repeated payment requests (HITPAY_SEND_EXPIRES_AFTER)
  *  - checkout URL host is *.hit-pay.com (taken from doc examples; CHECKOUT_HOST)
  *  - the payload carries no event id, so we key events on the payment id (or the
  *    payment request id) — see eventIdFor(); HitPay does not document an event id
+ *  - [6] does not say whether X-Requested-With is needed on GET; we send it as on POST
+ *  - [6] documents no rate limit for the status endpoint (we call it at most once per
+ *    15 s and 20 times per order, see check-payment)
  *
  * Security: verifyWebhook() fails closed; parseEvent() decides "paid" from the SIGNED
  * body (status 'completed'); the unsigned Hitpay-Event-* headers can only downgrade it.
@@ -44,12 +52,13 @@ import { hmacSha256Hex, timingSafeEqual } from '../crypto.ts';
 import { assertSen, parseDecimalAmountToSen, senToDecimalString } from '../money.ts';
 import type { OnlinePaymentMethod } from '../validation.ts';
 import { redactPayload } from './redact.ts';
-import type {
-  CreatePaymentInput,
-  CreatePaymentResult,
-  PaymentEvent,
-  PaymentEventType,
-  PaymentProvider
+import {
+  statusCheckEventId,
+  type CreatePaymentInput,
+  type CreatePaymentResult,
+  type PaymentEvent,
+  type PaymentEventType,
+  type PaymentProvider
 } from './types.ts';
 
 export type HitPayEnv = 'sandbox' | 'live';
@@ -82,6 +91,8 @@ const CHECKOUT_HOST = /(^|\.)hit-pay\.com$/;
 
 const METHOD_CODE = /^[a-z][a-z0-9_]{0,39}$/;
 const GATEWAY_ID = /^[A-Za-z0-9-]{1,128}$/;
+/** A payment request id goes into a URL path: a strict id only (docs: string<uuid>). */
+const PAYMENT_REQUEST_ID = /^[A-Za-z0-9-]{1,64}$/;
 const HEADER_WORD = /^[a-z_]{1,40}$/;
 const CURRENCY = /^[A-Za-z]{3}$/;
 
@@ -240,6 +251,85 @@ export class HitPayProvider implements PaymentProvider {
     return { gatewayRef: data.id, redirectUrl: url.toString() };
   }
 
+  /**
+   * Webhook-miss fallback [6]: GET the payment request. Only the HitPay API answers this
+   * (authenticated with our API key over HTTPS), so its body is trusted like a signed
+   * webhook body. 'completed' -> a paid event keyed status-check:<request id>.
+   */
+  async getPaymentStatus(gatewayRef: string): Promise<PaymentEvent | null> {
+    if (!PAYMENT_REQUEST_ID.test(gatewayRef)) {
+      throw new HitPayError('HitPay get payment status: invalid payment request id');
+    }
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), this.timeoutMs);
+    let res: Response;
+    try {
+      res = await this.#fetch(`${this.#base}/v1/payment-requests/${gatewayRef}`, {
+        method: 'GET',
+        headers: {
+          'X-BUSINESS-API-KEY': this.#apiKey,
+          'X-Requested-With': 'XMLHttpRequest',
+          Accept: 'application/json'
+        },
+        signal: controller.signal
+      });
+    } catch {
+      throw new HitPayError(
+        controller.signal.aborted
+          ? 'HitPay get payment status timed out'
+          : 'HitPay get payment status failed (network)'
+      );
+    } finally {
+      clearTimeout(timer);
+    }
+    if (res.status === 404) return null;
+    if (!res.ok) throw new HitPayError(`HitPay get payment status failed (HTTP ${res.status})`);
+    let body: unknown;
+    try {
+      body = await res.json();
+    } catch {
+      throw new HitPayError('HitPay get payment status: invalid JSON response');
+    }
+    if (!isObject(body)) throw new HitPayError('HitPay get payment status: invalid response');
+    if (body.id !== gatewayRef) {
+      throw new HitPayError('HitPay get payment status: response is for another id');
+    }
+    const status = typeof body.status === 'string' ? body.status.slice(0, 40) : null;
+    const type: PaymentEventType =
+      status === 'completed'
+        ? 'payment.paid'
+        : status === 'failed'
+          ? 'payment.failed'
+          : 'payment.other';
+    const payments = Array.isArray(body.payments) ? body.payments.filter(isObject) : [];
+    const succeeded = payments.find((p) => p.status === 'succeeded');
+    if (type === 'payment.paid' && !succeeded) {
+      // 'completed' without a succeeded payment: we do not understand it, refuse.
+      throw new HitPayError('HitPay get payment status: completed without a succeeded payment');
+    }
+    const money = moneyOf(type, body, succeeded);
+    return {
+      eventId: statusCheckEventId(gatewayRef),
+      type,
+      gatewayRef,
+      amountSen: money.amountSen,
+      currency: money.currency,
+      status,
+      raw: redactPayload({
+        id: gatewayRef,
+        status: status ?? undefined,
+        amount: typeof body.amount === 'string' ? body.amount : undefined,
+        currency: typeof body.currency === 'string' ? body.currency : undefined,
+        reference: typeof body.reference_number === 'string' ? body.reference_number : undefined,
+        event: 'status_check',
+        payment_id:
+          typeof succeeded?.id === 'string' && GATEWAY_ID.test(succeeded.id)
+            ? succeeded.id
+            : undefined
+      })
+    };
+  }
+
   async verifyWebhook(rawBody: string, headers: Headers): Promise<boolean> {
     if (new TextEncoder().encode(rawBody).byteLength > HITPAY_MAX_WEBHOOK_BYTES) return false;
     const given = headers.get(HITPAY_SIGNATURE_HEADER)?.trim() ?? '';
@@ -294,28 +384,7 @@ export class HitPayProvider implements PaymentProvider {
       type = 'payment.failed';
     }
 
-    const amountSource = payment?.amount ?? body.amount;
-    const currencySource = payment?.currency ?? body.currency;
-    let amountSen: number | null;
-    let currency: string | null;
-    if (type === 'payment.paid') {
-      amountSen = parseDecimalAmountToSen(amountSource); // exact or throw
-      currency = currencyOrNull(currencySource);
-      if (!currency) throw new HitPayError('invalid HitPay currency');
-      // The payment and its payment request must agree (both are signed; a mismatch
-      // means we do not understand the payload: refuse rather than guess).
-      if (payment !== undefined) {
-        if (body.amount !== undefined && amountOrNull(body.amount) !== amountSen) {
-          throw new HitPayError('HitPay payment / request amount differ');
-        }
-        if (body.currency !== undefined && currencyOrNull(body.currency) !== currency) {
-          throw new HitPayError('HitPay payment / request currency differ');
-        }
-      }
-    } else {
-      amountSen = amountOrNull(amountSource);
-      currency = currencyOrNull(currencySource);
-    }
+    const { amountSen, currency } = moneyOf(type, body, payment);
 
     return {
       eventId: eventIdFor(status ?? 'unknown', paymentId ?? id),
@@ -344,6 +413,35 @@ export class HitPayProvider implements PaymentProvider {
  */
 function eventIdFor(status: string, key: string): string {
   return `payment_request.${status.replace(/[^a-z_]/g, '').slice(0, 20) || 'unknown'}:${key}`;
+}
+
+/**
+ * Amount (sen) and currency of a payment request body. For a paid event they must be
+ * exact, and the payment and its payment request must agree (a mismatch means we do not
+ * understand the payload: refuse rather than guess). Otherwise best effort.
+ */
+function moneyOf(
+  type: PaymentEventType,
+  body: Record<string, unknown>,
+  payment: Record<string, unknown> | undefined
+): { amountSen: number | null; currency: string | null } {
+  const amountSource = payment?.amount ?? body.amount;
+  const currencySource = payment?.currency ?? body.currency;
+  if (type !== 'payment.paid') {
+    return { amountSen: amountOrNull(amountSource), currency: currencyOrNull(currencySource) };
+  }
+  const amountSen = parseDecimalAmountToSen(amountSource); // exact or throw
+  const currency = currencyOrNull(currencySource);
+  if (!currency) throw new HitPayError('invalid HitPay currency');
+  if (payment !== undefined) {
+    if (body.amount !== undefined && amountOrNull(body.amount) !== amountSen) {
+      throw new HitPayError('HitPay payment / request amount differ');
+    }
+    if (body.currency !== undefined && currencyOrNull(body.currency) !== currency) {
+      throw new HitPayError('HitPay payment / request currency differ');
+    }
+  }
+  return { amountSen, currency };
 }
 
 function headerWord(v: string | null): string | null {

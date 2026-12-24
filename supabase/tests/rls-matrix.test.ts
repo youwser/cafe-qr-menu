@@ -117,6 +117,7 @@ describe('privilege matrix', () => {
     const SERVICE_RPCS = [
       'apply_payment_event',
       'attach_payment_ref',
+      'claim_payment_status_check',
       'create_online_order',
       'get_order_by_gateway_ref',
       'note_rejected_order_attempt',
@@ -126,7 +127,7 @@ describe('privilege matrix', () => {
       const name = r.fn.split('.')[1]!;
       const expected = r.fn.startsWith('private.')
         ? '' // helpers: only reachable from inside SECURITY DEFINER RPCs
-        : name === 'get_order_status'
+        : name === 'get_order_status' || name === 'get_order_status_by_return_ref'
           ? 'anon,authenticated'
           : OWNER_RPCS.includes(name)
             ? 'authenticated'

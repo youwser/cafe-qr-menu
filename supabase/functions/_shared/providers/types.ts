@@ -20,7 +20,10 @@ export interface CreatePaymentInput {
   method: OnlinePaymentMethod;
   /** Shown on the gateway page / bank statement. No customer personal data. */
   description: string;
-  /** Absolute URL the customer returns to (the order status page). */
+  /**
+   * Absolute URL the customer returns to: SITE_URL/r/<return_ref> (RT-04). Never the
+   * status token: this URL goes to a third party.
+   */
   returnUrl: string;
   /** Absolute URL of our payment-webhook function. */
   webhookUrl: string;
@@ -57,6 +60,20 @@ export interface PaymentProvider {
   createPayment(input: CreatePaymentInput): Promise<CreatePaymentResult>;
   verifyWebhook(rawBody: string, headers: Headers): Promise<boolean>;
   parseEvent(rawBody: string, headers: Headers): PaymentEvent;
+  /**
+   * Webhook-miss fallback: ask the gateway for the current status of `gatewayRef`.
+   * Returns null when the gateway does not know the payment. A completed payment comes
+   * back as type 'payment.paid' with eventId statusCheckEventId(gatewayRef), so the
+   * caller can apply it through apply_payment_event like a webhook (the DB re-checks
+   * amount and currency). Throws on transport / parse doubt. Optional: providers
+   * without it are simply never checked.
+   */
+  getPaymentStatus?(gatewayRef: string): Promise<PaymentEvent | null>;
+}
+
+/** Idempotency key of a status-check result (one per gateway payment). */
+export function statusCheckEventId(gatewayRef: string): string {
+  return `status-check:${gatewayRef}`;
 }
 
 export class NotImplementedError extends Error {

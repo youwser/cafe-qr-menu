@@ -3,7 +3,9 @@
  * Body: { lines: [{item_id, qty, options?, note?}], pickup_name, note?, method: 'tng'|'fpx',
  *         request_id?: <uuid per checkout attempt>,
  *         turnstile_token?: <Cloudflare Turnstile token; required when TURNSTILE_SECRET is set> }
- * 200 : { token, redirectUrl, totalSen, expiresAt }
+ * 200 : { token, returnRef, redirectUrl, totalSen, expiresAt }
+ *       returnRef: opaque reference in the gateway return URL SITE_URL/r/<returnRef>
+ *       (RT-04). The status token itself never goes to the gateway.
  * 4xx : { error: <OrderErrorCode>, detail? }
  * 409 : { error: 'payment_pending' } + Retry-After: a copy of this checkout (same
  *       request_id) is creating the payment; retry with the same id (SR-01)
@@ -140,7 +142,7 @@ export async function handleCreateOrder(req: Request, deps: CreateOrderDeps): Pr
           currency: 'MYR',
           method: input.method,
           description: 'Takeaway order',
-          returnUrl: `${deps.config.siteUrl}/order/${order.publicToken}`,
+          returnUrl: `${deps.config.siteUrl}/r/${order.returnRef}`,
           webhookUrl: deps.config.webhookUrl,
           expiresAt: new Date(order.expiresAt)
         });
@@ -176,6 +178,7 @@ export async function handleCreateOrder(req: Request, deps: CreateOrderDeps): Pr
     return json(
       {
         token: order.publicToken,
+        returnRef: order.returnRef,
         redirectUrl,
         totalSen: order.totalSen,
         expiresAt: order.expiresAt

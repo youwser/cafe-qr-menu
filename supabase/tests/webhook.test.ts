@@ -99,8 +99,9 @@ describe('create-order handler', () => {
     expect(data.totalSen).toBe(2 * 1300 + 600);
     expect(String(data.token)).toMatch(/^[0-9a-f]{48}$/);
     expect(String(data.redirectUrl)).toMatch(
-      new RegExp(`^${SITE}/pay/mock/mock_[0-9a-f]{32}\\?return=%2Forder%2F${data.token}$`)
+      new RegExp(`^${SITE}/pay/mock/mock_[0-9a-f]{32}\\?return=%2Fr%2F${data.returnRef}$`)
     );
+    expect(String(data.redirectUrl)).not.toContain(String(data.token)); // RT-04
     const [row] = await asAdmin(`select gateway, gateway_ref, status from public.orders`);
     expect(row).toMatchObject({
       gateway: 'mock',
@@ -308,8 +309,9 @@ describe('mock-gateway handler', () => {
       amountSen: data.totalSen,
       status: 'awaiting_payment',
       businessName: 'Kopi Kinari (placeholder)',
-      returnPath: `/order/${data.token}`
+      returnPath: `/r/${data.returnRef}`
     });
+    expect(String(data.returnRef)).toMatch(/^[0-9a-f]{32}$/);
 
     const pay = await handleMockGateway(
       new Request('https://fn.test/mock-gateway', {
@@ -321,7 +323,7 @@ describe('mock-gateway handler', () => {
     expect(await pay.json()).toEqual({
       delivered: true,
       outcome: 'applied',
-      returnPath: `/order/${data.token}`
+      returnPath: `/r/${data.returnRef}`
     });
     expect(await status(String(data.token))).toMatchObject({
       status: 'received',

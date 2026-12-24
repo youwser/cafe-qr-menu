@@ -13,12 +13,13 @@
 import type { AppEnv } from '../config.ts';
 import { hmacSha256Hex, randomHex, timingSafeEqual } from '../crypto.ts';
 import { redactPayload } from './redact.ts';
-import type {
-  CreatePaymentInput,
-  CreatePaymentResult,
-  PaymentEvent,
-  PaymentEventType,
-  PaymentProvider
+import {
+  statusCheckEventId,
+  type CreatePaymentInput,
+  type CreatePaymentResult,
+  type PaymentEvent,
+  type PaymentEventType,
+  type PaymentProvider
 } from './types.ts';
 
 export const MOCK_SIGNATURE_HEADER = 'x-mock-signature';
@@ -40,6 +41,13 @@ export async function signMockPayload(
   return `t=${timestampSec},v1=${sig}`;
 }
 
+/** What the (pretend) gateway knows about a payment, for getPaymentStatus(). */
+export interface MockStatus {
+  status: 'paid' | 'pending' | 'failed';
+  amountSen: number;
+  currency: string;
+}
+
 export interface MockProviderOptions {
   secret: string;
   siteUrl: string;
@@ -47,6 +55,12 @@ export interface MockProviderOptions {
   now?: () => number;
   /** Deployment marker; 'production' makes the constructor throw. */
   appEnv?: AppEnv;
+  /**
+   * Webhook-miss fallback (demo/tests): what the pretend gateway says about a payment.
+   * The dev mock keeps no payment records of its own, so without this every payment
+   * reads as pending (only the mock webhook pays).
+   */
+  statusLookup?: (gatewayRef: string) => Promise<MockStatus | null>;
 }
 
 export class MockPaymentsForbiddenError extends Error {
@@ -62,6 +76,7 @@ export class MockProvider implements PaymentProvider {
   readonly #siteUrl: string;
   readonly #tolerance: number;
   readonly #now: () => number;
+  readonly #statusLookup: MockProviderOptions['statusLookup'];
 
   constructor(opts: MockProviderOptions) {
     if (opts.appEnv === 'production') throw new MockPaymentsForbiddenError();
@@ -72,6 +87,30 @@ export class MockProvider implements PaymentProvider {
     this.#siteUrl = opts.siteUrl.replace(/\/+$/, '');
     this.#tolerance = opts.toleranceSeconds ?? 300;
     this.#now = opts.now ?? (() => Date.now());
+    this.#statusLookup = opts.statusLookup;
+  }
+
+  async getPaymentStatus(gatewayRef: string): Promise<PaymentEvent | null> {
+    if (!MOCK_REF_PATTERN.test(gatewayRef)) throw new Error('invalid mock ref');
+    const found: MockStatus | null = this.#statusLookup
+      ? await this.#statusLookup(gatewayRef)
+      : { status: 'pending', amountSen: 0, currency: 'MYR' };
+    if (!found) return null;
+    const type: PaymentEventType =
+      found.status === 'paid'
+        ? 'payment.paid'
+        : found.status === 'failed'
+          ? 'payment.failed'
+          : 'payment.other';
+    return {
+      eventId: statusCheckEventId(gatewayRef),
+      type,
+      gatewayRef,
+      amountSen: found.amountSen,
+      currency: found.currency,
+      status: found.status,
+      raw: redactPayload({ ref: gatewayRef, status: found.status, event: 'status_check' })
+    };
   }
 
   createPayment(input: CreatePaymentInput): Promise<CreatePaymentResult> {
