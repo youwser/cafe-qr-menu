@@ -190,6 +190,7 @@ export class HitPayProvider implements PaymentProvider {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), this.timeoutMs);
     let res: Response;
+    let text: string;
     try {
       res = await this.#fetch(`${this.#base}/v1/payment-requests`, {
         method: 'POST',
@@ -202,6 +203,7 @@ export class HitPayProvider implements PaymentProvider {
         body: body.toString(),
         signal: controller.signal
       });
+      text = await res.text(); // inside the time budget: a body can stall too
     } catch {
       throw new HitPayError(
         controller.signal.aborted
@@ -217,7 +219,7 @@ export class HitPayProvider implements PaymentProvider {
     }
     let data: unknown;
     try {
-      data = await res.json();
+      data = JSON.parse(text);
     } catch {
       throw new HitPayError('HitPay create payment request: invalid JSON response');
     }
@@ -263,6 +265,7 @@ export class HitPayProvider implements PaymentProvider {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), this.timeoutMs);
     let res: Response;
+    let text: string;
     try {
       res = await this.#fetch(`${this.#base}/v1/payment-requests/${gatewayRef}`, {
         method: 'GET',
@@ -273,6 +276,7 @@ export class HitPayProvider implements PaymentProvider {
         },
         signal: controller.signal
       });
+      text = await res.text(); // inside the time budget: a body can stall too
     } catch {
       throw new HitPayError(
         controller.signal.aborted
@@ -286,7 +290,7 @@ export class HitPayProvider implements PaymentProvider {
     if (!res.ok) throw new HitPayError(`HitPay get payment status failed (HTTP ${res.status})`);
     let body: unknown;
     try {
-      body = await res.json();
+      body = JSON.parse(text);
     } catch {
       throw new HitPayError('HitPay get payment status: invalid JSON response');
     }
