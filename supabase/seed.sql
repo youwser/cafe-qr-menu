@@ -94,8 +94,8 @@ from (values
   ('matcha', 'Milk'), ('hojicha', 'Milk'), ('strawberry', 'Milk'), ('tehtarik', 'Milk'),
   ('tehc3', 'Milk'), ('gulamelaka', 'Milk'), ('seasalt', 'Milk'),
   ('croissant', 'Wheat, milk'), ('almond', 'Almond, wheat, milk, egg'),
-  ('painchoc', 'Wheat, milk'), ('banana', 'Wheat'), ('kaya', 'Wheat, egg, milk'),
-  ('currypuff', 'Wheat'), ('cookie', 'Wheat, milk'), ('basque', 'Milk, egg'),
-  ('oat', 'Oats'), ('eggs', 'Egg')
+  ('painchoc', 'Wheat, milk'), ('banana', 'Wheat, egg, walnut'), ('kaya', 'Wheat, egg, milk'),
+  ('currypuff', 'Wheat'), ('cookie', 'Wheat, egg, milk'), ('basque', 'Milk, egg'),
+  ('oat', 'Oats'), ('eggs', 'Egg, soy')
 ) as v(id, allergens)
 where m.id = v.id and m.allergens is null;
