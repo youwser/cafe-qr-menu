@@ -58,7 +58,7 @@ test('H2 SR-01 an expired checkout: friendly message, and Pay starts a NEW reque
   await cartWithOrder(page);
   await page.getByTestId('pay').click();
   await expect(page.getByTestId('checkout-error')).toContainText(
-    'That checkout timed out and you were not charged.'
+    'If you already paid, don’t pay again: show this at the truck.'
   );
   await page.getByTestId('pay').click();
   await expect(page).toHaveURL(/\/pay\/mock\//);

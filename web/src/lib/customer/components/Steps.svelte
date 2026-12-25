@@ -52,8 +52,9 @@
     background: var(--control);
   }
   .n {
-    width: 20px;
-    height: 20px;
+    flex: none;
+    width: 1.25rem; /* grows with the text, so the number stays inside its circle */
+    height: 1.25rem;
     display: grid;
     place-items: center;
     border: 1px solid var(--control);

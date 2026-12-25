@@ -25,9 +25,7 @@ const STORED = [
   'Test payment',
   // the English document's own title under the Chinese screen
   'Refund Policy',
-  'Kopi Kinari (placeholder)',
-  // allergens stay as stored
-  ...DEMO_ITEMS.flatMap((i) => (i.allergens ? [i.allergens] : []))
+  'Kopi Kinari (placeholder)'
 ];
 
 /** Everything a customer can read or hear on the page. */

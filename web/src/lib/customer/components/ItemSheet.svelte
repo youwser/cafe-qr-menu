@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { allergenText } from '#lib/customer/allergens.ts';
   import { itemName } from '#lib/customer/names.ts';
   // Item options page: served (hot/iced) and size side by side, sugar, extras as chips
   // you can see without scrolling (Q3: all of it fits a 390×844 phone), a note, and
@@ -176,7 +177,7 @@
     {#if item.description}<p class="desc">{item.description}</p>{/if}
     {#if item.iced_only}<p class="desc">{t('opt.servedIced')}</p>{/if}
     {#if item.allergens}<p class="desc" data-testid="item-allergens">
-        {t('opt.contains', { list: item.allergens })}
+        {t('opt.contains', { list: allergenText(item.allergens) })}
       </p>{/if}
 
     <div bind:this={choicesEl}>

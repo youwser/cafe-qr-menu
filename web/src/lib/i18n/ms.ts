@@ -43,6 +43,21 @@ export const ms: Partial<Messages> = {
   'menu.popular': 'Disyorkan',
   'menu.popularRow': 'Disyorkan',
   'menu.allergens': 'Tanya kami tentang alergen.',
+  // words the owner may type in an item's allergens (customer/allergens.ts)
+  'allergen.milk': 'susu',
+  'allergen.egg': 'telur',
+  'allergen.wheat': 'gandum',
+  'allergen.gluten': 'gluten',
+  'allergen.oats': 'oat',
+  'allergen.soy': 'soya',
+  'allergen.peanut': 'kacang tanah',
+  'allergen.almond': 'badam',
+  'allergen.walnut': 'walnut',
+  'allergen.hazelnut': 'hazelnut',
+  'allergen.cashew': 'gajus',
+  'allergen.nuts': 'kacang',
+  'allergen.sesame': 'bijan',
+  'allergen.fish': 'ikan',
   'opt.contains': 'Mengandungi: {list}',
   'opt.chooseCue': 'Pilih',
   'menu.addShort': 'Tambah',
@@ -224,7 +239,7 @@ export const ms: Partial<Messages> = {
   'checkout.paymentPending':
     'Halaman pembayaran anda masih disediakan. Tekan Cuba lagi sebentar lagi.',
   'checkout.expired':
-    'Pembayaran itu telah tamat masa dan anda tidak dicaj. Tekan Bayar untuk mula semula.',
+    'Pembayaran itu telah tamat masa. Jika anda sudah bayar, jangan bayar lagi: tunjukkan skrin ini di trak. Jika belum, tekan Bayar untuk mula semula.',
   'checkout.captcha': 'Kami tidak dapat sahkan anda bukan robot. Sila tekan Cuba lagi.',
   'checkout.thisItem': 'Satu item',
 
