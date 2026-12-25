@@ -506,3 +506,33 @@ describe('HitPayProvider.getPaymentStatus', () => {
     expect(calls).toHaveLength(0);
   });
 });
+
+describe('S3-07 the time budget covers the response body, not only the headers', () => {
+  it('a HitPay answer that stalls mid-body times out (createPayment and getPaymentStatus)', async () => {
+    const p = new HitPayProvider({
+      apiKey: TEST_HITPAY_API_KEY,
+      webhookSalt: TEST_HITPAY_SALT,
+      env: 'sandbox',
+      timeoutMs: 30,
+      fetch: (_url, init) => {
+        const body = new ReadableStream({
+          start: (c) => init.signal!.addEventListener('abort', () => c.error(new Error('aborted')))
+        });
+        return Promise.resolve(new Response(body));
+      }
+    });
+    await expect(p.getPaymentStatus(FIXTURE_PR_ID)).rejects.toThrow(/timed out/);
+    await expect(
+      p.createPayment({
+        orderId: '00000000-0000-4000-8000-000000000001',
+        amountSen: 1250,
+        currency: 'MYR',
+        method: 'tng',
+        description: 'Takeaway order',
+        returnUrl: 'https://order.example.test/r/x',
+        webhookUrl: 'https://db.example.test/w',
+        expiresAt: new Date(Date.now() + 600_000)
+      })
+    ).rejects.toThrow(/timed out/);
+  }, 2_000);
+});

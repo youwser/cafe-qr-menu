@@ -15,6 +15,13 @@ export const TURNSTILE_ACTION = 'checkout';
 /** Turnstile tokens are at most 2048 characters. */
 export const TURNSTILE_TOKEN_MAX = 2048;
 
+/** siteverify error codes that say nothing about the customer. */
+const SERVER_SIDE_ERRORS = new Set([
+  'missing-input-secret',
+  'invalid-input-secret',
+  'internal-error'
+]);
+
 export type FetchLike = (url: string, init?: RequestInit) => Promise<Response>;
 export type TurnstileResult = 'ok' | 'invalid' | 'unavailable';
 
@@ -37,8 +44,16 @@ export async function verifyTurnstile(
       signal: ctrl.signal
     });
     if (!res.ok) return 'unavailable';
-    const data = (await res.json()) as { success?: unknown; action?: unknown };
-    if (data.success !== true) return 'invalid';
+    const data = (await res.json()) as {
+      success?: unknown;
+      action?: unknown;
+      'error-codes'?: unknown;
+    };
+    if (data.success !== true) {
+      // Our secret is wrong or Cloudflare had a problem: not the customer's fault.
+      const codes = Array.isArray(data['error-codes']) ? data['error-codes'] : [];
+      return codes.some((c) => SERVER_SIDE_ERRORS.has(String(c))) ? 'unavailable' : 'invalid';
+    }
     // Test keys report no action; real widgets report the one we set.
     if (typeof data.action === 'string' && data.action !== '' && data.action !== TURNSTILE_ACTION) {
       return 'invalid';

@@ -62,7 +62,10 @@ describe('seed allergens', () => {
   it('marks the obvious ones as placeholders and leaves the rest NULL', async () => {
     expect(await allergensOf('almond')).toBe('Almond, wheat, milk, egg (placeholder)');
     expect(await allergensOf('latte')).toBe('Milk (placeholder)');
-    expect(await allergensOf('eggs')).toBe('Egg (placeholder)');
+    expect(await allergensOf('eggs')).toBe('Egg, soy (placeholder)');
+    // S3-08: these named fewer allergens than the item's own description / the demo menu
+    expect(await allergensOf('banana')).toBe('Wheat, egg, walnut (placeholder)');
+    expect(await allergensOf('cookie')).toBe('Wheat, egg, milk (placeholder)');
     expect(await allergensOf('americano')).toBeNull();
     expect(await allergensOf('yuzu')).toBeNull();
   });

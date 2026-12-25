@@ -55,6 +55,13 @@ describe('verifyTurnstile (RT-02)', () => {
     );
   });
 
+  it('S3-06: our bad secret or a Cloudflare error is "unavailable", not "you are a robot"', async () => {
+    for (const code of ['invalid-input-secret', 'missing-input-secret', 'internal-error']) {
+      const f = fakeSiteverify({ success: false, 'error-codes': [code] });
+      expect(await verifyTurnstile('t', SECRET, f.fetchFn)).toBe('unavailable');
+    }
+  });
+
   it('Cloudflare unreachable, 5xx, junk or slow = unavailable (fail closed)', async () => {
     const down: FetchLike = () => Promise.reject(new Error('dns'));
     expect(await verifyTurnstile('t', SECRET, down)).toBe('unavailable');
