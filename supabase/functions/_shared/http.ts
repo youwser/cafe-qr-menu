@@ -53,16 +53,33 @@ export async function readTextLimited(req: Request, maxBytes: number): Promise<s
  *  2. otherwise the LAST x-forwarded-for hop (appended by the nearest proxy). The
  *     left-most entries and x-real-ip are whatever the client sent, so they are ignored.
  * Verify after deploying that cf-connecting-ip is present (see the review checklist).
+ * An IPv6 client is its /64: one line gets 2^64 addresses, so a full address is no limit.
  */
 export function clientIp(req: Request): string {
   const h = req.headers;
   const cf = h.get('cf-connecting-ip')?.trim();
-  if (cf) return cf;
+  if (cf) return ipBucket(cf);
   const hops = (h.get('x-forwarded-for') ?? '')
     .split(',')
     .map((s) => s.trim())
     .filter(Boolean);
-  return hops.at(-1) ?? 'unknown';
+  return ipBucket(hops.at(-1) ?? 'unknown');
+}
+
+/** IPv4 (also ::ffff:a.b.c.d) as is; IPv6 as its /64 network (security review 3, S3-05). */
+function ipBucket(ip: string): string {
+  if (!ip.includes(':')) return ip;
+  const mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/i.exec(ip);
+  if (mapped) return mapped[1]!;
+  const [head = '', tail] = ip.split('::');
+  const groups = head.split(':').filter(Boolean);
+  if (tail !== undefined) {
+    const end = tail.split(':').filter(Boolean);
+    while (groups.length + end.length < 8) groups.push('0');
+    groups.push(...end);
+  }
+  const net = groups.slice(0, 4).map((g) => g.toLowerCase().replace(/^0+(?=.)/, ''));
+  return `${net.join(':')}::/64`;
 }
 
 export function corsHeaders(req: Request, allowedOrigins: readonly string[]): Headers {

@@ -34,6 +34,18 @@ describe('SEC-02 rate-limit key cannot be chosen by the client', () => {
     expect([...seen]).toEqual(['192.0.2.7']); // the hop appended by the platform proxy
   });
 
+  it('S3-05: one IPv6 /64 (a single home line or phone) is one bucket', () => {
+    const ip = (v: string) => clientIp(req({ 'cf-connecting-ip': v }));
+    const seen = new Set<string>();
+    for (let i = 1; i <= 50; i++) seen.add(ip(`2001:db8:1:2:${i.toString(16)}::${i}`));
+    seen.add(ip('2001:0DB8:0001:0002::1'));
+    expect([...seen]).toEqual(['2001:db8:1:2::/64']);
+    expect(ip('2001:db8:1:3::1')).toBe('2001:db8:1:3::/64');
+    expect(ip('2001:db8::1')).toBe('2001:db8:0:0::/64');
+    expect(ip('::1')).toBe('0:0:0:0::/64');
+    expect(ip('::ffff:198.51.100.1')).toBe('198.51.100.1');
+  });
+
   it('falls back to "unknown" (one shared bucket) when there is no proxy header', () => {
     expect(clientIp(req({ 'x-real-ip': '9.9.9.9' }))).toBe('unknown');
   });
