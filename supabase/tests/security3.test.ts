@@ -176,6 +176,17 @@ describe('S3-04 retention keeps an expired order that money arrived for', () => 
   });
 });
 
+describe('S3-09 the loser of a status-check claim gets the real state', () => {
+  it('asked again within 15 s: wait says how long is really left', async () => {
+    const { provider } = fakeHitPay();
+    const o = await placeOrder(provider);
+    expect((await check(provider, o.token)).state).toBe('pending');
+    const again = await check(provider, o.token);
+    expect(again.state).toBe('wait');
+    expect(again.retryAfterS).toBeGreaterThan(5);
+  });
+});
+
 describe('held up (regression)', () => {
   it('a genuine cheap payment cannot pay a dearer order, whatever reference_number says', async () => {
     const { provider } = fakeHitPay();
