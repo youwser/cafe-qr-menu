@@ -136,6 +136,14 @@ export function loadConfig(get: (key: string) => string | undefined): FunctionCo
   if (turnstileSecret !== undefined && isPlaceholder(turnstileSecret)) {
     throw new ConfigError('TURNSTILE_SECRET is the .env.example placeholder: use the real secret');
   }
+  // Cloudflare's published dummy secrets (1x000…AA always passes) switch the check off.
+  if (
+    appEnv === 'production' &&
+    turnstileSecret &&
+    /^[123]x0{20,}[A-Z]{2}$/.test(turnstileSecret)
+  ) {
+    throw new ConfigError('TURNSTILE_SECRET is a Cloudflare test secret: use the real secret');
+  }
 
   let hitpay: Pick<
     FunctionConfig,

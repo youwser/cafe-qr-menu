@@ -222,4 +222,18 @@ describe('TURNSTILE_SECRET (RT-02)', () => {
       /TURNSTILE_SECRET/
     );
   });
+
+  it("S3-06: Cloudflare's published always-pass test secret is refused in production", () => {
+    const testSecret = `1x${'0'.repeat(31)}AA`;
+    const prod = {
+      APP_ENV: 'production',
+      PAYMENT_PROVIDER: 'chip',
+      BUSINESS_EMAIL: 'truck@example.com',
+      ALLOW_MOCK_PAYMENTS: undefined
+    };
+    expect(() => loadConfig(env({ ...prod, TURNSTILE_SECRET: testSecret }))).toThrow(
+      /TURNSTILE_SECRET/
+    );
+    expect(loadConfig(env({ TURNSTILE_SECRET: testSecret })).turnstileSecret).toBe(testSecret);
+  });
 });
