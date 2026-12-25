@@ -9,7 +9,7 @@
 
 <label class="lsel">
   <Icon name="globe" size={16} stroke={1.6} />
-  <span lang={htmlLang(locale())} aria-hidden="true">{LOCALE_NAMES[locale()]}</span>
+  <span class="name" lang={htmlLang(locale())} aria-hidden="true">{LOCALE_NAMES[locale()]}</span>
   <select
     aria-label={t('legal.language')}
     value={locale()}
@@ -39,6 +39,18 @@
     color: var(--ink);
     overflow-wrap: anywhere;
   }
+  /* a zoomed or very narrow screen: the globe alone, so the header stays one row (the
+     picker still lists every language by its own name) */
+  @media (max-width: 300px) {
+    .lsel {
+      justify-content: center;
+      width: 44px;
+      padding: 0;
+    }
+    .name {
+      display: none;
+    }
+  }
   .lsel:focus-within {
     outline: 2px solid var(--accent);
     outline-offset: 2px;
@@ -49,6 +61,7 @@
     width: calc(100% + 2px);
     height: calc(100% + 2px);
     opacity: 0;
+    font-size: 1rem; /* under 16px iOS zooms in on focus */
     cursor: pointer;
   }
 </style>

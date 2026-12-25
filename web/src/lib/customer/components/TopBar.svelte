@@ -31,4 +31,10 @@
     min-width: 0;
     margin-left: auto;
   }
+  /* zoomed text: what you came to do matters more than the reminder */
+  @media (max-width: 300px) {
+    .crow__aside {
+      display: none;
+    }
+  }
 </style>
