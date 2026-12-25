@@ -118,13 +118,17 @@ export function normalize(s: string): string {
 }
 
 export function matchesQuery(
-  item: { name: string; description: string },
+  item: { name: string; description: string; i18n?: Record<string, { name?: string }> | null },
   query: string,
   categoryName = ''
 ): boolean {
   const q = normalize(query);
   if (!q) return true;
-  const hay = normalize(`${item.name} ${item.description} ${categoryName}`);
+  // the translated names too: 拿铁 finds Latte whatever the screen language
+  const other = Object.values(item.i18n ?? {})
+    .map((v) => v?.name ?? '')
+    .join(' ');
+  const hay = normalize(`${item.name} ${other} ${item.description} ${categoryName}`);
   return q.split(' ').every((word) => hay.includes(word));
 }
 

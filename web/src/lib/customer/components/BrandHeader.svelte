@@ -4,6 +4,7 @@
   import { t } from '#lib/i18n/index.svelte.ts';
 
   import Icon from './Icon.svelte';
+  import LangSelect from './LangSelect.svelte';
 
   let {
     name,
@@ -35,6 +36,7 @@
       >
     {/if}
   </div>
+  <div class="lang"><LangSelect /></div>
   <p class="crow__aside">
     {#if offline}
       <span class="dot is-off" aria-hidden="true"></span>
@@ -64,13 +66,18 @@
     min-width: 0;
     overflow-wrap: anywhere;
   }
+  .lang {
+    margin: -8px 0 -8px auto;
+    max-width: 100%;
+  }
   .about {
     margin: -8px 0;
     color: var(--label);
   }
   .crow__aside {
+    flex: 1 0 100%;
     flex-wrap: wrap;
-    justify-content: flex-end;
+    justify-content: flex-start;
     gap: 4px 8px;
   }
   .dot.is-paused {

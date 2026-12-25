@@ -1,6 +1,7 @@
 /**
  * English dictionary — the source of truth for message keys.
- * Add zh.ts / ms.ts later as `Partial<Messages>`; missing keys fall back to English.
+ * ms.ts and zh.ts hold every customer-facing key (dictionaries.test.ts lists any that is
+ * missing); staff screens stay English. Missing keys fall back to English.
  * Placeholders use {name} syntax.
  */
 export const en = {
@@ -83,8 +84,8 @@ export const en = {
   'legal.refunds': 'Refunds',
   'legal.privacy': 'Privacy',
   'legal.language': 'Language',
-  'legal.english': 'English',
-  'legal.malay': 'Bahasa Malaysia',
+  // shown only when the chosen language has no policy text (Chinese)
+  'legal.englishOnly': 'The policies below are available in English only.',
   'legal.draft': 'DRAFT — not yet reviewed',
   'legal.tbp': 'To be provided',
   'legal.loadError': 'Could not load the business details. Check your connection.',

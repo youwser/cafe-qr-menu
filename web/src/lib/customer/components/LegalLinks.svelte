@@ -1,17 +1,17 @@
 <script lang="ts">
   // "Terms · Refunds · Privacy": menu footer, About sheet and the policy pages.
   import { resolve } from '$app/paths';
-  import { tIn } from '#lib/i18n/index.svelte.ts';
+  import { t } from '#lib/i18n/index.svelte.ts';
 
-  let { onfollow, lang = 'en' }: { onfollow?: () => void; lang?: 'en' | 'ms' } = $props();
+  let { onfollow }: { onfollow?: () => void } = $props();
 </script>
 
-<nav class="legal-links" {lang} aria-label={tIn(lang, 'legal.nav')} data-testid="legal-links">
-  <a href={resolve('/(customer)/legal/terms')} onclick={onfollow}>{tIn(lang, 'legal.terms')}</a>
+<nav class="legal-links" aria-label={t('legal.nav')} data-testid="legal-links">
+  <a href={resolve('/(customer)/legal/terms')} onclick={onfollow}>{t('legal.terms')}</a>
   <span aria-hidden="true">·</span>
-  <a href={resolve('/(customer)/legal/refund')} onclick={onfollow}>{tIn(lang, 'legal.refunds')}</a>
+  <a href={resolve('/(customer)/legal/refund')} onclick={onfollow}>{t('legal.refunds')}</a>
   <span aria-hidden="true">·</span>
-  <a href={resolve('/(customer)/legal/privacy')} onclick={onfollow}>{tIn(lang, 'legal.privacy')}</a>
+  <a href={resolve('/(customer)/legal/privacy')} onclick={onfollow}>{t('legal.privacy')}</a>
 </nav>
 
 <style>

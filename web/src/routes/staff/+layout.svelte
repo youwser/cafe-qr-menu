@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { useEnglish } from '#lib/i18n/index.svelte.ts';
   // Staff shell (iPad): auth gate, left rail (brand, Orders / Sales / Menu, sign out).
   // Each page draws its own top bar with StaffHeader (live state, clock, banners).
   // Owns the live connection so the chime and board keep working on every staff page.
@@ -28,6 +29,10 @@
   // Demo-only controls: loaded only in `--mode demo` builds (dead code otherwise).
   const demoBar =
     import.meta.env.MODE === 'demo' ? import('#lib/staff/components/DemoBar.svelte') : null;
+
+  // one owner, one shared iPad: the staff screens are English only
+  useEnglish(true);
+  onDestroy(() => useEnglish(false));
 
   const available = isConfigured || DEMO;
   const loginPath = resolve('/staff/login');

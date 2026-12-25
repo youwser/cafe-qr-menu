@@ -1,36 +1,76 @@
 /**
  * i18n entry point. ALL user-facing strings go through t().
- * v1 ships English only; to add a language, create e.g. zh.ts exporting
- * `Partial<Messages>`, register it in `dictionaries`, and call setLocale('zh').
- * Because `current` is reactive ($state), templates re-render on locale change.
+ * English is built in; Bahasa Malaysia and 中文 are separate chunks, downloaded only
+ * when used. Because `current` is reactive ($state), templates re-render on change.
+ * Staff screens stay English whatever the customer chose (useEnglish).
  */
 import { en, type MessageKey, type Messages } from './en.ts';
-import { ms } from './ms.ts';
+import { detectLocale, htmlLang, storeLocale, type Locale } from './locale.ts';
 import { pluralKey, translate, type Vars } from './translate.ts';
+import { browserStorage } from '#lib/customer/persist.ts';
 
-export const LOCALES = ['en'] as const;
-export type Locale = (typeof LOCALES)[number];
+const loaders: Record<Exclude<Locale, 'en'>, () => Promise<Partial<Messages>>> = {
+  ms: () => import('./ms.ts').then((m) => m.ms),
+  zh: () => import('./zh.ts').then((m) => m.zh)
+};
+const dictionaries: Partial<Record<Locale, Partial<Messages>>> = { en };
 
-const dictionaries: Record<Locale, Partial<Messages>> = { en };
+let chosen = $state<Locale>('en');
+let englishOnly = $state(false);
+let wanted: Locale = 'en';
+let started = false;
 
-let current = $state<Locale>('en');
-
+/** The language on screen. */
 export function locale(): Locale {
-  return current;
+  return englishOnly ? 'en' : chosen;
 }
 
-export function setLocale(next: Locale): void {
-  current = next;
-  if (typeof document !== 'undefined') document.documentElement.lang = next;
+function paintLang(): void {
+  if (typeof document !== 'undefined') document.documentElement.lang = htmlLang(locale());
+}
+
+/** False if the dictionary could not be downloaded (the current language stays). */
+async function show(next: Locale): Promise<boolean> {
+  wanted = next;
+  if (next !== 'en' && !dictionaries[next]) {
+    try {
+      dictionaries[next] = await loaders[next]();
+    } catch {
+      return false;
+    }
+  }
+  if (wanted !== next) return true; // a later tap won
+  chosen = next;
+  paintLang();
+  return true;
+}
+
+/** Before the first customer page renders: the remembered or browser language. */
+export async function initLocale(): Promise<void> {
+  if (started || typeof navigator === 'undefined') return;
+  started = true;
+  await show(detectLocale(browserStorage(), navigator.language));
+}
+
+/** The customer picked a language: remember it on this phone. */
+export async function setLocale(next: Locale): Promise<void> {
+  storeLocale(browserStorage(), next);
+  await show(next);
+}
+
+/** The staff screens: English while they are mounted. */
+export function useEnglish(on: boolean): void {
+  englishOnly = on;
+  paintLang();
 }
 
 export function t(key: MessageKey, vars?: Vars): string {
-  return translate(dictionaries[current], en, key, vars);
+  return translate(dictionaries[locale()] ?? en, en, key, vars);
 }
 
-/** A page with its own language switch (the policy pages), whatever the app locale. */
-export function tIn(lang: 'en' | 'ms', key: MessageKey): string {
-  return translate(lang === 'ms' ? ms : en, en, key);
+/** The English text, for English documents shown under another language. */
+export function tEnglish(key: MessageKey): string {
+  return translate(en, en, key);
 }
 
 /** True if `key` exists in the English dictionary (for dynamic keys such as categories). */
@@ -51,4 +91,4 @@ export function tn(
   return t(pluralKey(base, n), { n });
 }
 
-export type { MessageKey };
+export type { MessageKey, Locale };

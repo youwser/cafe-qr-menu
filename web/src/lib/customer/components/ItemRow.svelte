@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { itemName } from '#lib/customer/names.ts';
   // One menu line: name with its price right-aligned on the same line (weight 500, ink:
   // a price column you can scan), the description under it, and a round "+" on the right. Once the
   // item is in the order the "+" becomes a dark − n + pill. Sold out: muted name (still
@@ -39,20 +40,20 @@
   const out = $derived(item.sold_out);
   const addLabel = $derived(
     out
-      ? t('menu.isSoldOut', { name: item.name })
+      ? t('menu.isSoldOut', { name: itemName(item) })
       : quickAdd
         ? inCart > 0
-          ? t('cart.more', { name: item.name })
-          : t('menu.add', { name: item.name })
-        : t('menu.choose', { name: item.name })
+          ? t('cart.more', { name: itemName(item) })
+          : t('menu.add', { name: itemName(item) })
+        : t('menu.choose', { name: itemName(item) })
   );
 
   // split the name around the first case-insensitive match of the query
   const hit = $derived.by(() => {
     const needle = q.trim().toLowerCase();
-    const at = needle ? item.name.toLowerCase().indexOf(needle) : -1;
+    const at = needle ? itemName(item).toLowerCase().indexOf(needle) : -1;
     if (at < 0) return null;
-    const n = item.name;
+    const n = itemName(item);
     return [n.slice(0, at), n.slice(at, at + needle.length), n.slice(at + needle.length)];
   });
 </script>
@@ -72,7 +73,7 @@
       <span class="top">
         <span class="nm">
           <span class="name"
-            >{#if hit}{hit[0]}<mark>{hit[1]}</mark>{hit[2]}{:else}{item.name}{/if}</span
+            >{#if hit}{hit[0]}<mark>{hit[1]}</mark>{hit[2]}{:else}{itemName(item)}{/if}</span
           >
           {#if out}<span class="soldtag" id={`so-${item.id}`}>{t('menu.soldOut')}</span>{/if}
         </span>
@@ -93,7 +94,7 @@
     >
       <button
         type="button"
-        aria-label={t('cart.less', { name: item.name })}
+        aria-label={t('cart.less', { name: itemName(item) })}
         onclick={() => onless(item)}
         data-testid="menu-less"><Icon name="minus" size={14} stroke={2} /></button
       >

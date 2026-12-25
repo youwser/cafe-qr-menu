@@ -91,6 +91,17 @@
   --gutter: 24px; /* customer phone margins */
   --safe-b: env(safe-area-inset-bottom, 0px);
 }
+/* 中文: the self-hosted fonts are Latin only; name the Simplified Chinese system fonts
+   before system-ui so no Japanese or Traditional glyph forms are picked. */
+:root:lang(zh) {
+  --font-head:
+    'Zen Kaku Gothic New', 'PingFang SC', 'Noto Sans SC', 'Noto Sans CJK SC',
+    'Microsoft YaHei', system-ui, sans-serif;
+  --font-body:
+    'Noto Sans', 'PingFang SC', 'Noto Sans SC', 'Noto Sans CJK SC', 'Microsoft YaHei', system-ui,
+    sans-serif;
+}
+
 
 *,
 *::before,

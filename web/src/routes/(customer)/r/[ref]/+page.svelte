@@ -13,6 +13,7 @@
   import { page } from '$app/state';
   import { RETURN_REF_PATTERN } from '#lib/api/public.ts';
   import { BRAND_FALLBACK, STATUS_POLL_MS } from '#lib/config.ts';
+  import LangSelect from '#lib/customer/components/LangSelect.svelte';
   import { loadCustomerApi } from '#lib/customer/api.ts';
   import { menuStore } from '#lib/customer/menu.svelte.ts';
   import { createPayCheck } from '#lib/customer/paycheck.ts';
@@ -96,6 +97,7 @@
 <main class="cust ret" data-testid={view ? 'return-status' : undefined} data-status={view?.status}>
   <div class="crow">
     <span class="wordmark">{brand}</span>
+    <LangSelect />
   </div>
 
   {#if notFound}

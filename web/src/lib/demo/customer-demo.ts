@@ -16,7 +16,7 @@ import type { CartLineInput, OrderErrorCode } from '#lib/shared.ts';
 import type { OrderStatus } from '#lib/status.ts';
 import type { CustomerApi } from '#lib/customer/types.ts';
 import { createDemoDb, randomHex, type DemoDb, type DemoOrder, type DemoState } from './db.ts';
-import { DEMO_CATEGORIES, DEMO_OPTIONS } from './menu-data.ts';
+import { DEMO_CATEGORIES, DEMO_CATEGORY_NAMES, DEMO_NAMES_ZH, DEMO_OPTIONS } from './menu-data.ts';
 
 /** Build marker checked by web/scripts/assert-no-demo.mjs. */
 export const CUSTOMER_DEMO_MARKER = 'kopi-demo-customer-adapter';
@@ -103,8 +103,15 @@ export function createDemoCustomerApi(
 
     fetchMenu: () =>
       call<Menu>((s) => ({
-        categories: DEMO_CATEGORIES.map((c) => ({ ...c, name_i18n: {} })),
-        items: s.items.map((i) => ({ ...i, i18n: {}, image_url: null })),
+        categories: DEMO_CATEGORIES.map((c) => ({
+          ...c,
+          name_i18n: DEMO_CATEGORY_NAMES[c.id] ?? {}
+        })),
+        items: s.items.map((i) => ({
+          ...i,
+          i18n: { zh: { name: DEMO_NAMES_ZH[i.id] } },
+          image_url: null
+        })),
         options: DEMO_OPTIONS.map(({ code, kind, price_sen, sort, active }) => ({
           code,
           kind,

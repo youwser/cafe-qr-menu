@@ -6,16 +6,16 @@
   import { resolve } from '$app/paths';
   import { OWNER_DETAILS, POLICIES_DRAFT } from '#lib/customer/business.ts';
   import { menuStore } from '#lib/customer/menu.svelte.ts';
-  import { browserStorage } from '#lib/customer/persist.ts';
   import Icon from '#lib/customer/components/Icon.svelte';
   import LegalLinks from '#lib/customer/components/LegalLinks.svelte';
-  import { t, tIn } from '#lib/i18n/index.svelte.ts';
-  import { readLang, writeLang, type Lang } from './lang.ts';
+  import { locale, setLocale, t, tEnglish } from '#lib/i18n/index.svelte.ts';
+  import { LOCALES, LOCALE_NAMES, htmlLang } from '#lib/i18n/locale.ts';
   import { parsePolicy, type Seg } from './policy.ts';
 
   let { en, ms }: { en: string; ms: string } = $props();
 
-  let lang = $state<Lang>(readLang(browserStorage()));
+  /** The text's language: there is no Chinese policy text, so English stands in. */
+  const lang = $derived(locale() === 'ms' ? 'ms' : 'en');
   /** Came here from another page of the app: Back returns there (cart, menu). */
   let cameFromApp = false;
 
@@ -27,7 +27,7 @@
     const fromDb = (v: string | null | undefined) => (loading ? '…' : v);
     return parsePolicy(lang === 'ms' ? ms : en, {
       draft: POLICIES_DRAFT,
-      missing: tIn(lang, 'legal.tbp'),
+      missing: lang === 'en' ? tEnglish('legal.tbp') : t('legal.tbp'),
       values: {
         BUSINESS_NAME: fromDb(settings?.business_name),
         CONTACT_PHONE: fromDb(settings?.contact_phone),
@@ -47,11 +47,6 @@
       .map((s) => s.text)
       .join('')
   );
-
-  function pick(next: Lang) {
-    lang = next;
-    writeLang(browserStorage(), next);
-  }
 
   afterNavigate((nav) => {
     cameFromApp = !!nav.from;
@@ -77,40 +72,35 @@
     <a
       class="cbtn"
       href={resolve('/(customer)')}
-      aria-label={tIn(lang, 'menu.backToMenu')}
+      aria-label={t('menu.backToMenu')}
       onclick={back}
       data-testid="back"><Icon name="back" size={18} stroke={1.8} /></a
     >
-    <div class="langs" role="group" aria-label={tIn(lang, 'legal.language')}>
-      <button
-        type="button"
-        class="lang"
-        lang="en"
-        aria-pressed={lang === 'en'}
-        onclick={() => pick('en')}
-        data-testid="lang-en">{t('legal.english')}</button
-      >
-      <button
-        type="button"
-        class="lang"
-        lang="ms"
-        aria-pressed={lang === 'ms'}
-        onclick={() => pick('ms')}
-        data-testid="lang-ms">{t('legal.malay')}</button
-      >
+    <div class="langs" role="group" aria-label={t('legal.language')}>
+      {#each LOCALES as l (l)}
+        <button
+          type="button"
+          class="lang"
+          lang={htmlLang(l)}
+          aria-pressed={locale() === l}
+          onclick={() => void setLocale(l)}
+          data-testid="lang-{l}">{LOCALE_NAMES[l]}</button
+        >
+      {/each}
     </div>
   </div>
 
   {#if POLICIES_DRAFT}
-    <p class="draft" role="note" data-testid="draft-banner" {lang}>
-      {tIn(lang, 'legal.draft')}
-    </p>
+    <p class="draft" role="note" data-testid="draft-banner">{t('legal.draft')}</p>
+  {/if}
+  {#if locale() === 'zh'}
+    <p class="note" role="note" data-testid="english-only">{t('legal.englishOnly')}</p>
   {/if}
   {#if menuStore.failed}
     <div class="failed" role="status">
-      <p>{tIn(lang, 'legal.loadError')}</p>
+      <p>{t('legal.loadError')}</p>
       <button type="button" class="pbtn pbtn--ghost" onclick={() => menuStore.load()}
-        >{tIn(lang, 'app.retry')}</button
+        >{t('app.retry')}</button
       >
     </div>
   {/if}
@@ -133,7 +123,7 @@
     {/each}
   </article>
 
-  <div class="more"><LegalLinks {lang} /></div>
+  <div class="more"><LegalLinks /></div>
 </main>
 
 <style>
@@ -172,6 +162,10 @@
     color: var(--accent);
     font-weight: 700;
     text-align: center;
+  }
+  .note {
+    margin: 16px var(--gutter) 0;
+    color: var(--ink2);
   }
   .failed {
     margin: 16px var(--gutter) 0;

@@ -47,8 +47,9 @@ function config(mode: string): ViteUserConfig {
           codeSplitting: {
             groups: [
               {
+                // ms.ts and zh.ts stay out: English visitors never download them
                 name: 'framework',
-                test: /node_modules[\\/](svelte|esm-env|clsx)[\\/]|src[\\/]lib[\\/](i18n|config\.ts|status\.ts|shared\.ts|util|cart)|functions[\\/]_shared[\\/](money|pricing|validation)/,
+                test: /node_modules[\\/](svelte|esm-env|clsx)[\\/]|src[\\/]lib[\\/](i18n[\\/](?!ms\.ts|zh\.ts)|config\.ts|status\.ts|shared\.ts|util|cart)|functions[\\/]_shared[\\/](money|pricing|validation)/,
                 priority: 20
               },
               { name: 'customer', test: /src[\\/]lib[\\/](customer|api[\\/]public)/, priority: 10 }

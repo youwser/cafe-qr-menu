@@ -12,12 +12,13 @@
   import { buzz, live } from '#lib/customer/live.svelte.ts';
   import { cartTotal, defaultOptions, matchesQuery, needsOptions } from '#lib/customer/menu.ts';
   import { menuStore } from '#lib/customer/menu.svelte.ts';
+  import { itemName, nameIn, type NameI18n } from '#lib/customer/names.ts';
   import { recentOrders } from '#lib/customer/recent.svelte.ts';
   import { onResume } from '#lib/customer/resume.ts';
   import { blocked, settle } from '#lib/customer/tapguard.ts';
   import type { MenuItem } from '#lib/customer/types.ts';
   import type { CartLine } from '#lib/cart/cart.ts';
-  import { t, tn, tOr } from '#lib/i18n/index.svelte.ts';
+  import { locale, t, tn, tOr } from '#lib/i18n/index.svelte.ts';
   import { pluralKey } from '#lib/i18n/translate.ts';
   import { formatSen } from '#lib/shared.ts';
   import { isTerminal } from '#lib/status.ts';
@@ -66,7 +67,10 @@
     };
   });
   const hasInfo = $derived(Object.entries(info).some(([k, v]) => k !== 'halal_status' && !!v));
-  const catLabel = (c: { id: string; name: string }) => tOr(`cat.${c.id}`, c.name);
+  const catLabel = (c: { id: string; name: string; name_i18n?: NameI18n }) => {
+    const own = nameIn(locale(), c.name, c.name_i18n);
+    return own !== c.name ? own : tOr(`cat.${c.id}`, c.name);
+  };
 
   const sections = $derived(
     (menu?.categories ?? [])
@@ -179,7 +183,7 @@
   function open(item: MenuItem) {
     if (blocked()) return;
     if (item.sold_out) {
-      live.showToast(t('menu.isSoldOut', { name: item.name }));
+      live.showToast(t('menu.isSoldOut', { name: itemName(item) }));
       return;
     }
     sheetItem = item;
@@ -189,7 +193,7 @@
     if (item.sold_out || menuStore.paused || hold || blocked()) return false;
     const ok = addLine(
       { item_id: item.id, qty: 1, options: defaultOptions(item), note: null },
-      item.name
+      itemName(item)
     );
     // only the menu row can end up under the cart bar (the Popular strip is at the top)
     if (ok && opts.fromRow) void keepRowClear(item.id);
@@ -207,7 +211,7 @@
     const removing = cart.lines[i]!.qty === 1;
     cart.change(i, -1);
     if (removing) settle(); // the pill turns back into "+" under the finger
-    const msg = t('menu.removedOne', { name: item.name });
+    const msg = t('menu.removedOne', { name: itemName(item) });
     live.showToast(msg);
     void keepRowClear(item.id);
     live.announce(
@@ -218,7 +222,7 @@
   async function submitSheet(line: CartLine) {
     const item = sheetItem;
     if (!item || menuStore.paused || hold) return;
-    if (addLine(line, item.name)) sheetItem = null;
+    if (addLine(line, itemName(item))) sheetItem = null;
     await tick();
   }
 
@@ -414,7 +418,7 @@
                     onclick={() => {
                       q = '';
                       open(p);
-                    }}>{p.name}</button
+                    }}>{itemName(p)}</button
                   >
                 </li>
               {/each}

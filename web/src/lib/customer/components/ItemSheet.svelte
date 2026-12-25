@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { itemName } from '#lib/customer/names.ts';
   // Item options page: served (hot/iced) and size side by side, sugar, extras as chips
   // you can see without scrolling (Q3: all of it fits a 390×844 phone), a note, and
   // quantity + "Add · RM x" in the bottom bar, with a live price from the shared pricing
@@ -169,7 +170,7 @@
 
   {#if item && choices}
     <div class="titlerow">
-      <h2 class="head title" id="item-sheet-title">{item.name}</h2>
+      <h2 class="head title" id="item-sheet-title">{itemName(item)}</h2>
       <span class="base">{formatSen(item.price_sen)}</span>
     </div>
     {#if item.description}<p class="desc">{item.description}</p>{/if}

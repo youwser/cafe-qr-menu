@@ -22,6 +22,7 @@
     unitPrice
   } from '#lib/customer/menu.ts';
   import { CART_POLL_MS, menuStore } from '#lib/customer/menu.svelte.ts';
+  import { itemName } from '#lib/customer/names.ts';
   import { attemptId, clearAttempt } from '#lib/customer/checkout-id.ts';
   import { browserStorage, checkoutSignature, reusableOrder } from '#lib/customer/persist.ts';
   import { recentOrders } from '#lib/customer/recent.svelte.ts';
@@ -115,13 +116,16 @@
     if (paused || blocked()) return;
     const r = cart.add({ item_id: item.id, qty: 1, options: defaultOptions(item), note: null });
     if (!r.ok) return;
-    const msg = addedMessage(item.name, 1, {});
+    const msg = addedMessage(itemName(item), 1, {});
     live.showToast(msg);
     buzz();
     live.announce(msg);
   }
 
-  const itemName = (id: string) => menuStore.byId.get(id)?.name ?? t('checkout.thisItem');
+  const nameById = (id: string) => {
+    const item = menuStore.byId.get(id);
+    return item ? itemName(item) : t('checkout.thisItem');
+  };
 
   // Clear a stale server complaint once the cart no longer has that problem.
   $effect(() => {
@@ -139,7 +143,7 @@
 
   /** A line left the order: say so, with Undo (minus at 1 is easy to tap by mistake). */
   function removed(i: number, line: CartLine) {
-    const name = itemName(line.item_id);
+    const name = nameById(line.item_id);
     const msg = t('cart.removed', { name });
     settle(); // the next line slides under the finger
     live.showToast(msg, undefined, {
@@ -239,7 +243,7 @@
       live.showToast(t('checkout.limit'), 3000);
       return;
     }
-    live.announce(t('menu.updated', { name: itemName(line.item_id) }));
+    live.announce(t('menu.updated', { name: nameById(line.item_id) }));
     editIndex = null;
   }
 
@@ -562,11 +566,11 @@
         <ul>
           {#each quickPicks as p (p.id)}
             <li class="pick">
-              <span class="pick__t"><b>{p.name}</b><span>{formatSen(p.price_sen)}</span></span>
+              <span class="pick__t"><b>{itemName(p)}</b><span>{formatSen(p.price_sen)}</span></span>
               <button
                 type="button"
                 class="cbtn cbtn--line"
-                aria-label={t('menu.add', { name: p.name })}
+                aria-label={t('menu.add', { name: itemName(p) })}
                 onclick={() => pick(p)}><Icon name="plus" size={16} stroke={1.8} /></button
               >
             </li>
@@ -610,7 +614,7 @@
     {#if problem}
       <div class="block" bind:this={problemBox} tabindex="-1">
         <Banner alert testid="checkout-error">
-          {t(problem.key, { name: problemItem ? itemName(problemItem) : '' })}
+          {t(problem.key, { name: problemItem ? nameById(problemItem) : '' })}
           {#if problem.key === 'checkout.network' || problem.key === 'checkout.networkUnsure'}
             <button type="button" class="pbtn pbtn--ghost rm" aria-busy={submitting} onclick={pay}
               >{t('checkout.retry')}</button
@@ -624,12 +628,12 @@
                 if (blocked()) return;
                 settle();
                 const id = problemItem!;
-                const name = itemName(id);
+                const name = nameById(id);
                 cart.removeItem(id);
                 live.announce(t('cart.removed', { name }));
               }}
               data-testid="error-remove"
-              >{t('cart.removeItem', { name: itemName(problemItem) })}</button
+              >{t('cart.removeItem', { name: nameById(problemItem) })}</button
             >
           {/if}
         </Banner>
@@ -647,7 +651,7 @@
           {@const item = menuStore.byId.get(line.item_id)}
           <CartLineRow
             {line}
-            name={item?.name ?? line.item_id}
+            name={item ? itemName(item) : line.item_id}
             unitSen={catalog ? unitPrice(catalog, line) : null}
             issue={issueAt.get(i) ?? null}
             flagged={problemItem === line.item_id}

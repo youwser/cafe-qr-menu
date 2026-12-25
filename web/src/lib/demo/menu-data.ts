@@ -117,3 +117,57 @@ export const DEMO_ITEMS: DemoItem[] = ITEMS.map((i) => ({
   featured: DEMO_FEATURED.includes(i.id),
   allergens: DEMO_ALLERGENS[i.id] ?? null
 }));
+
+/** The seed's translations (menu_items.i18n.zh.name and categories.name_i18n). */
+export const DEMO_NAMES_ZH: Record<string, string> = {
+  espresso: '意式浓缩',
+  americano: '美式咖啡',
+  latte: '拿铁',
+  cappuccino: '卡布奇诺',
+  flatwhite: '澳白',
+  spanish: '西班牙拿铁',
+  mocha: '摩卡',
+  caramel: '焦糖拿铁',
+  kopio: '咖啡乌',
+  kopipeng: '咖啡冰',
+  coldbrew: '冷萃咖啡',
+  choc: '巧克力',
+  matcha: '抹茶拿铁',
+  hojicha: '焙茶拿铁',
+  milodino: '美禄恐龙',
+  strawberry: '草莓牛奶',
+  yuzu: '柚子气泡饮',
+  tehtarik: '拉茶',
+  tehlimau: '青柠乌茶',
+  earlgrey: '伯爵茶',
+  jasmine: '茉莉绿茶',
+  peach: '蜜桃乌龙',
+  tehc3: '三层茶',
+  gulamelaka: '椰糖拿铁',
+  pandan: '香兰椰子拿铁',
+  orangeamer: '橙子美式',
+  coconutcb: '椰子冷萃',
+  seasalt: '海盐焦糖拿铁',
+  croissant: '牛油可颂',
+  almond: '杏仁可颂',
+  painchoc: '巧克力面包',
+  banana: '香蕉蛋糕',
+  kaya: '咖椰牛油吐司',
+  currypuff: '咖喱角',
+  cookie: '巧克力曲奇',
+  basque: '巴斯克芝士蛋糕',
+  xshot: '加一份浓缩',
+  oat: '燕麦奶',
+  vanilla: '香草糖浆',
+  hazel: '榛果糖浆',
+  eggs: '半生熟蛋（2颗）'
+};
+
+export const DEMO_CATEGORY_NAMES: Record<string, { zh: string; ms: string }> = {
+  coffee: { zh: '咖啡', ms: 'Kopi' },
+  noncoffee: { zh: '非咖啡', ms: 'Bukan kopi' },
+  tea: { zh: '茶', ms: 'Teh' },
+  special: { zh: '特饮与季节限定', ms: 'Istimewa & Bermusim' },
+  pastry: { zh: '糕点小吃', ms: 'Pastri & Snek' },
+  addon: { zh: '加料', ms: 'Tambahan' }
+};

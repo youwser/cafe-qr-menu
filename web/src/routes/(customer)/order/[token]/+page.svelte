@@ -14,6 +14,7 @@
   import { optionSummary, statusAnnouncement } from '#lib/customer/labels.ts';
   import { canLeaveFor } from '#lib/customer/reach.ts';
   import { menuStore } from '#lib/customer/menu.svelte.ts';
+  import { itemName } from '#lib/customer/names.ts';
   import { createPayCheck } from '#lib/customer/paycheck.ts';
   import { checkoutSignature } from '#lib/customer/persist.ts';
   import { recentOrders } from '#lib/customer/recent.svelte.ts';
@@ -22,6 +23,7 @@
   import { cleanText, formatSen } from '#lib/shared.ts';
   import { isTerminal, type OrderStatus } from '#lib/status.ts';
   import { poll } from '#lib/util/poll.ts';
+  import LangSelect from '#lib/customer/components/LangSelect.svelte';
   import ContactButtons from '#lib/customer/components/ContactButtons.svelte';
   import Icon from '#lib/customer/components/Icon.svelte';
   import Steps from '#lib/customer/components/Steps.svelte';
@@ -42,8 +44,17 @@
     return /^(.*?)\s*\(.*\)\s*$/.exec(n)?.[1] || n;
   });
   const count = $derived(order ? order.items.reduce((n, l) => n + l.qty, 0) : 0);
+  /** Orders store the original name: show the menu's translation where it has one. */
+  const lineName = (stored: string) => {
+    const item = menuStore.menu?.items.find((i) => i.name === stored);
+    return item ? itemName(item) : stored;
+  };
   const names = $derived(
-    order ? order.items.map((l) => (l.qty > 1 ? `${l.qty} ${l.name}` : l.name)).join(', ') : ''
+    order
+      ? order.items
+          .map((l) => (l.qty > 1 ? `${l.qty} ${lineName(l.name)}` : lineName(l.name)))
+          .join(', ')
+      : ''
   );
 
   const rec = $derived(recentOrders.list.find((r) => r.token === token) ?? null);
@@ -205,6 +216,7 @@
           : t('order.notPaid')}
       </span>
     {/if}
+    <span class="lang"><LangSelect /></span>
   </div>
 
   {#if step}<Steps current={step} />{/if}
@@ -420,7 +432,7 @@
               {@const opts = optionSummary(line.options)}
               <li>
                 <span>
-                  {line.qty} × {line.name}
+                  {line.qty} × {lineName(line.name)}
                   {#if opts}<small>{opts}</small>{/if}
                   {#if line.note}<small>“{line.note}”</small>{/if}
                 </span>
@@ -478,6 +490,12 @@
     display: flex;
     flex-direction: column;
     padding-bottom: calc(24px + var(--safe-b));
+  }
+  .crow {
+    flex-wrap: wrap;
+  }
+  .lang {
+    margin-left: auto;
   }
   .st.is-ready {
     background: var(--sage-bg);

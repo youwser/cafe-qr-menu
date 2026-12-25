@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { itemName } from '#lib/customer/names.ts';
   // "Popular" row at the top of the menu: the owner's few starred items
   // (menu_items.featured) as small cards in one horizontal strip, so a first choice is
   // one glance away. The page hides the row when nothing is featured or while searching,
@@ -71,7 +72,7 @@
           <span class="tile" aria-hidden="true"
             ><ItemPic src={item.image_url} icon={item.icon} eager /></span
           >
-          <span class="name">{item.name}</span>
+          <span class="name">{itemName(item)}</span>
           <span class="price">{formatSen(item.price_sen)}</span>
           {#if defaults}<span class="defaults" id={`pd-${item.id}`} data-testid="popular-defaults"
               >{defaults}</span
@@ -84,7 +85,7 @@
               class="add"
               class:is-added={added[item.id]}
               disabled={hold}
-              aria-label={t('menu.add', { name: item.name })}
+              aria-label={t('menu.add', { name: itemName(item) })}
               aria-describedby={defaults ? `pd-${item.id}` : undefined}
               onclick={() => add(item)}
               data-testid="popular-add"
@@ -99,7 +100,7 @@
               <button
                 type="button"
                 class="cust"
-                aria-label={t('menu.customise', { name: item.name })}
+                aria-label={t('menu.customise', { name: itemName(item) })}
                 onclick={() => onopen(item)}
                 data-testid="popular-customise">{t('menu.customiseShort')}</button
               >

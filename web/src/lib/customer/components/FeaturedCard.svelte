@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { itemName } from '#lib/customer/names.ts';
   // "This week" card above the menu: the first available item in the specials
   // category (the owner features a drink by putting it there). Same add behaviour as
   // the item's own row: straight in when it has no options, else the options page.
@@ -29,7 +30,7 @@
 <section class="feat" aria-labelledby="feat-h" data-testid="featured">
   <div class="txt">
     <p class="eyebrow">{t('menu.thisWeek')}</p>
-    <h2 class="head name" id="feat-h">{item.name}</h2>
+    <h2 class="head name" id="feat-h">{itemName(item)}</h2>
     <p class="price">{formatSen(item.price_sen)}</p>
   </div>
   {#if !browse}
