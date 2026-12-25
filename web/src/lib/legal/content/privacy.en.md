@@ -10,7 +10,7 @@ Effective: {{EFFECTIVE_DATE}}
 - Your pickup name (required) and any notes on your order or items (optional).
 - Order details: items, price, payment method, status and time.
 - Payment confirmations from {{#GATEWAY_NAME}}{{GATEWAY_NAME}}{{/GATEWAY_NAME}}{{^GATEWAY_NAME}}our payment provider{{/GATEWAY_NAME}}: references, amount, currency and status. We don't store any name, email, phone, card or bank details from them.
-- A scrambled (salted hash) form of your IP address. Our app never stores the raw address. Our hosting providers may process it.
+- A coded version (salted hash) of your IP address. Our app does not store the address itself. Our hosting providers may process it.
 - If enabled, Cloudflare Turnstile checks at checkout for bots, using browser signals.
 
 We don't ask for your phone number or email. Please don't put sensitive information in notes.
@@ -19,7 +19,7 @@ We don't ask for your phone number or email. Please don't put sensitive informat
 To take, make and hand over your order, handle payments and refunds, stop abuse and keep sales records. Without a pickup name, we can't accept your order.
 
 ## Stored on your phone
-Your browser's local storage keeps your cart, last pickup name and payment method, recent order links, a checkout ID and a copy of the menu. Clear your browser data to remove them.
+Your browser's local storage keeps your cart and notes, pickup name, payment method, links to recent orders, a checkout ID, a copy of the menu, your language choice and which tips you have seen. Clear your browser data to remove them.
 
 No accounts, tracking, analytics or marketing.
 
@@ -34,13 +34,13 @@ Your order status link contains a secret code. Anyone with the link can see that
 We don't sell your data.
 
 ## Outside Malaysia
-Your order data is stored in Singapore. Cloudflare may process data in other countries.
+Your order data is stored in Singapore. Supabase and Cloudflare may process technical data, such as logs, in other countries.
 
 ## How long we keep it
 - Unpaid orders: expire after 15 minutes, deleted 7 days later.
 - IP hashes: about one day.
 - Pickup name and notes on finished orders: cleared daily once 90 days old. Amounts and status stay.
-- Paid orders and payment records: up to 7 years. [OWNER TO CONFIRM]
+- Paid orders and payment records: at least 7 years, for tax purposes. [OWNER TO CONFIRM]
 
 ## Your rights
 You may ask to access or correct your data, withdraw consent, or limit how we use it. We may ask for your order number or status link. We reply within 21 days, or say if we need longer.

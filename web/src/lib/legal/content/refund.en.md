@@ -23,7 +23,7 @@ Keep your payment proof. Show it at the truck or contact us.
 
 ## How to ask
 - Tell us at the truck, or contact us.
-- Give your order number, pickup name and payment proof.
+- Give your order number (if you have one), pickup name and payment proof.
 - Please check your items when you collect. [OWNER TO CONFIRM]
 
 ## How you get your money

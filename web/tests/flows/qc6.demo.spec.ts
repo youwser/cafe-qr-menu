@@ -155,7 +155,7 @@ test('Q6-6 Bahasa Malaysia: the draft banner and footer links are translated too
   await expect(page.getByTestId('draft-banner')).toHaveText('DRAF — belum disemak');
   const links = page.getByTestId('legal-links').getByRole('link');
   await expect(links).toHaveText(['Terma', 'Bayaran balik', 'Privasi']);
-  await expect(page.getByTestId('policy')).toContainText('disulitkan sehala');
+  await expect(page.getByTestId('policy')).toContainText('Versi berkod');
   await expect(page.getByTestId('policy')).not.toContainText('bergaram');
   await page.getByTestId('lang-en').click();
   await expect(page.getByTestId('draft-banner')).toHaveText('DRAFT — not yet reviewed');

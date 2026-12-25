@@ -23,7 +23,7 @@ Simpan bukti bayaran. Tunjukkan di trak atau hubungi kami.
 
 ## Cara memohon
 - Beritahu kami di trak, atau hubungi kami.
-- Berikan nombor pesanan, nama anda dan bukti bayaran.
+- Berikan nombor pesanan (jika ada), nama anda dan bukti bayaran.
 - Sila semak pesanan semasa mengambilnya. [OWNER TO CONFIRM]
 
 ## Cara duit dipulangkan

@@ -43,7 +43,7 @@ If you made a mistake after paying, tell us quickly. We may not be able to chang
 Items can sell out. We may pause online orders or cancel an order. If you have paid, we refund it outside the app. See our Refund Policy.
 
 ## Allergens
-Ask us about allergens; items may contain milk, nuts, egg, wheat.
+Items may contain milk, egg, wheat, oats or other gluten, soy, peanuts or tree nuts (such as almond, walnut and hazelnut). Extras such as oat milk or syrup can add more. Tell us about any allergy before you order. [OWNER TO CONFIRM]
 
 ## Fair use
 Don't place false or abusive orders or interfere with the website.

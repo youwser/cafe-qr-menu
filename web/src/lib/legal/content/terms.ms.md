@@ -43,7 +43,7 @@ Jika tersilap pesan selepas bayar, beritahu kami segera. Minuman yang sedang dib
 Item boleh habis. Kami mungkin menghentikan pesanan dalam talian buat sementara atau membatalkan pesanan. Jika anda sudah bayar, kami pulangkan duit di luar aplikasi. Rujuk Polisi Bayaran Balik.
 
 ## Alergen
-Tanya kami tentang alergen; item mungkin mengandungi susu, kacang, telur, gandum.
+Item mungkin mengandungi susu, telur, gandum, oat atau gluten lain, soya, kacang tanah atau kekacang pokok (seperti badam, walnut dan hazelnut). Tambahan seperti susu oat atau sirap boleh menambah alergen lain. Beritahu kami tentang sebarang alahan sebelum memesan. [OWNER TO CONFIRM]
 
 ## Penggunaan wajar
 Jangan buat pesanan palsu atau kesat, atau mengganggu laman web.
