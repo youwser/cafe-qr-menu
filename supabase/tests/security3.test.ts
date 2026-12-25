@@ -212,4 +212,45 @@ describe('held up (regression)', () => {
     expect((await check(provider, o.token)).state).toBe('paid');
     expect(await statusOf(o.id)).toEqual({ status: 'cancelled', order_no: before!.order_no });
   });
+
+  it('stale takeover: the loser of two created payments is never shown, and paying it is unknown_order', async () => {
+    const made: { id: string; url: string }[] = [];
+    let slow: (() => void) | undefined;
+    const provider = new HitPayProvider({
+      apiKey: TEST_HITPAY_API_KEY,
+      webhookSalt: TEST_HITPAY_SALT,
+      env: 'sandbox',
+      fetch: async (_url, init) => {
+        const amount = new URLSearchParams(String(init.body)).get('amount')!;
+        const r = createPaymentResponse({ id: randomUUID(), amount });
+        made.push(r);
+        if (made.length === 1) await new Promise<void>((done) => (slow = done));
+        return new Response(JSON.stringify(r));
+      }
+    });
+    const body = JSON.stringify({
+      lines: [{ item_id: 'croissant', qty: 1 }],
+      pickup_name: 'Sec Three',
+      method: 'tng',
+      request_id: randomUUID()
+    });
+    const post = async () => {
+      const res = await handleCreateOrder(
+        new Request('https://fn.test/create-order', { method: 'POST', body }),
+        { store, provider, config, log: quiet }
+      );
+      return (await res.json()) as { redirectUrl: string };
+    };
+    const first = post();
+    while (!slow) await new Promise((r) => setTimeout(r, 10));
+    await asAdmin(`update public.orders set payment_started_at = now() - interval '31 seconds'`);
+    const second = await post();
+    slow();
+    expect((await first).redirectUrl).toBe(second.redirectUrl);
+    expect(second.redirectUrl).toBe(made[1]!.url);
+    const orphan = paymentRequestEvent({ id: made[0]!.id, amount: '8.00' });
+    expect((await deliver(provider, orphan)).data.outcome).toBe('unknown_order');
+    const paid = paymentRequestEvent({ id: made[1]!.id, amount: '8.00', paymentId: randomUUID() });
+    expect((await deliver(provider, paid)).data.outcome).toBe('applied');
+  });
 });
