@@ -492,7 +492,7 @@ test('CU-20 status token never leaks: no-referrer policy on the status page', as
 
 // ---- the other languages: one more chunk, still inside the budgets ------------------------
 for (const lang of ['ms', 'zh'] as const) {
-  test(`CU-13 menu in ${lang} on slow 4G: LCP ≤ 4000 ms, JS ≤ 100 KB gz, CSS ≤ 20 KB gz, ≤ 25 requests`, async ({
+  test(`CU-18 menu in ${lang} on slow 4G: LCP ≤ 4000 ms, JS ≤ 100 KB gz, CSS ≤ 20 KB gz, ≤ 25 requests`, async ({
     page
   }, info) => {
     await fakeBackend(page, { latencyMs: Math.round(PROFILES['slow-4g'].latency * 2 + 80) });
@@ -521,7 +521,7 @@ for (const lang of ['ms', 'zh'] as const) {
       cls: v.cls
     };
     const ok = res.lcpMs <= 4000 && res.jsKbGz <= 100 && res.cssKbGz <= 20 && requests <= 25;
-    metric(info, `CU-13 ${lang} budgets`, res, ok && res.cls <= 0.1);
+    metric(info, `CU-18 ${lang} budgets`, res, ok && res.cls <= 0.1);
     await expect(page.locator('html')).toHaveAttribute('lang', lang === 'zh' ? 'zh-Hans' : 'ms');
     expect(res.lcpMs).toBeLessThanOrEqual(4000);
     expect(res.jsKbGz).toBeLessThanOrEqual(100);
