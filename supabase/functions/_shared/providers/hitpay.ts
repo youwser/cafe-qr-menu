@@ -307,10 +307,12 @@ export class HitPayProvider implements PaymentProvider {
       // 'completed' without a succeeded payment: we do not understand it, refuse.
       throw new HitPayError('HitPay get payment status: completed without a succeeded payment');
     }
+    // Money that went back (even in part) must not start an order: the owner decides.
+    const returned = type === 'payment.paid' && hasRefund(succeeded);
     const money = moneyOf(type, body, succeeded);
     return {
       eventId: statusCheckEventId(gatewayRef),
-      type,
+      type: returned ? 'payment.other' : type,
       gatewayRef,
       amountSen: money.amountSen,
       currency: money.currency,
@@ -375,10 +377,18 @@ export class HitPayProvider implements PaymentProvider {
       throw new HitPayError('invalid HitPay payment id');
     }
     const paymentId = payment?.id as string | undefined;
+    if (wanted && payment !== undefined && payment.status !== wanted) {
+      // Same rule as getPaymentStatus: 'completed' with payments but none succeeded.
+      throw new HitPayError('HitPay event: completed without a succeeded payment');
+    }
 
     // Signed body decides; the unsigned header may only downgrade.
     let type: PaymentEventType = 'payment.other';
-    if (status === 'completed' && (action === null || action === 'completed')) {
+    if (
+      status === 'completed' &&
+      (action === null || action === 'completed') &&
+      !hasRefund(payment)
+    ) {
       type = 'payment.paid';
     } else if (status === 'failed') {
       type = 'payment.failed';
@@ -387,7 +397,14 @@ export class HitPayProvider implements PaymentProvider {
     const { amountSen, currency } = moneyOf(type, body, payment);
 
     return {
-      eventId: eventIdFor(status ?? 'unknown', paymentId ?? id),
+      // A completed body we ignore gets its own id: unique(provider, event_id) would
+      // otherwise drop the paying delivery that follows as a duplicate.
+      eventId: eventIdFor(
+        status === 'completed' && type !== 'payment.paid'
+          ? 'completed_ignored'
+          : (status ?? 'unknown'),
+        paymentId ?? id
+      ),
       type,
       gatewayRef: id,
       amountSen,
@@ -442,6 +459,12 @@ function moneyOf(
     }
   }
   return { amountSen, currency };
+}
+
+/** payments[].refunded_amount ("0.00" when nothing was refunded). Anything but zero counts. */
+function hasRefund(payment: Record<string, unknown> | undefined): boolean {
+  const v = payment?.refunded_amount;
+  return v !== undefined && v !== null && !/^0+(\.0*)?$/.test(String(v));
 }
 
 function headerWord(v: string | null): string | null {
