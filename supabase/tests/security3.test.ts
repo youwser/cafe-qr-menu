@@ -158,6 +158,24 @@ describe('S3-03 an ignored delivery never uses up the id of the paying one', () 
   });
 });
 
+describe('S3-04 retention keeps an expired order that money arrived for', () => {
+  it('a mismatched paid event keeps the order past 7 days; plain unpaid orders still go', async () => {
+    const { provider } = fakeHitPay();
+    const disputed = await placeOrder(provider);
+    const plain = await placeOrder(provider);
+    const body = paymentRequestEvent({ id: disputed.ref, amount: '0.01' });
+    expect((await deliver(provider, body)).data.outcome).toBe('amount_mismatch');
+    const failed = paymentRequestEvent({ id: plain.ref, amount: plain.amount, status: 'failed' });
+    expect((await deliver(provider, failed, 'failed')).data.outcome).toBe('ignored');
+    await asAdmin(
+      `update public.orders set status = 'expired', expires_at = now() - interval '8 days'`
+    );
+    await asAdmin('select private.purge_expired_orders()');
+    expect(await statusOf(disputed.id)).toBeDefined();
+    expect(await statusOf(plain.id)).toBeUndefined();
+  });
+});
+
 describe('held up (regression)', () => {
   it('a genuine cheap payment cannot pay a dearer order, whatever reference_number says', async () => {
     const { provider } = fakeHitPay();
