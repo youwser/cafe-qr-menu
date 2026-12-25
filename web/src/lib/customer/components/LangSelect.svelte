@@ -45,8 +45,9 @@
   }
   select {
     position: absolute;
-    inset: 0;
-    width: 100%;
+    inset: -1px;
+    width: calc(100% + 2px);
+    height: calc(100% + 2px);
     opacity: 0;
     cursor: pointer;
   }

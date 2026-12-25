@@ -494,8 +494,13 @@
   .crow {
     flex-wrap: wrap;
   }
+  /* brand and language on the first line, the payment state under them */
   .lang {
     margin-left: auto;
+  }
+  .crow__aside {
+    order: 1;
+    flex: 1 0 100%;
   }
   .st.is-ready {
     background: var(--sage-bg);

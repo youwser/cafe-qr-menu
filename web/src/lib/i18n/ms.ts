@@ -141,7 +141,7 @@ export const ms: Partial<Messages> = {
   'opt.notes': 'Catatan',
   'opt.notesPlaceholder': 'cth. Kurang ais',
   'opt.qty': 'Kuantiti',
-  'opt.addLabel': 'Tambah ke pesanan',
+  'opt.addLabel': 'Tambah',
   'opt.updateLabel': 'Kemas kini',
   'opt.addShort': 'Tambah',
   'opt.surcharge': '+{price}',

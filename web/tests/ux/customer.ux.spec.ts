@@ -489,3 +489,44 @@ test('CU-20 status token never leaks: no-referrer policy on the status page', as
   expect(resp?.headers()['referrer-policy']).toBe('no-referrer');
   await expect(page.locator('meta[name="referrer"]')).toHaveAttribute('content', 'no-referrer');
 });
+
+// ---- the other languages: one more chunk, still inside the budgets ------------------------
+for (const lang of ['ms', 'zh'] as const) {
+  test(`CU-13 menu in ${lang} on slow 4G: LCP ≤ 4000 ms, JS ≤ 100 KB gz, CSS ≤ 20 KB gz, ≤ 25 requests`, async ({
+    page
+  }, info) => {
+    await fakeBackend(page, { latencyMs: Math.round(PROFILES['slow-4g'].latency * 2 + 80) });
+    await page.addInitScript((l) => localStorage.setItem('kopi-lang', l), lang);
+    const bodies: { type: string; gz: number }[] = [];
+    let requests = 0;
+    page.on('request', () => requests++);
+    page.on('response', async (r) => {
+      const type = r.request().resourceType();
+      if (!['script', 'stylesheet'].includes(type)) return;
+      bodies.push({ type, gz: gzipSync(await r.body().catch(() => Buffer.alloc(0))).length });
+    });
+    await installVitals(page);
+    await throttle(page, 'slow-4g');
+    await page.goto('/');
+    await page.waitForFunction(MENU_VISIBLE);
+    await page.waitForLoadState('networkidle');
+    const v = await vitals(page);
+    const kb = (t: string) =>
+      Math.round(bodies.filter((b) => b.type === t).reduce((n, b) => n + b.gz, 0) / 102.4) / 10;
+    const res = {
+      lcpMs: Math.round(v.lcp),
+      jsKbGz: kb('script'),
+      cssKbGz: kb('stylesheet'),
+      requests,
+      cls: v.cls
+    };
+    const ok = res.lcpMs <= 4000 && res.jsKbGz <= 100 && res.cssKbGz <= 20 && requests <= 25;
+    metric(info, `CU-13 ${lang} budgets`, res, ok && res.cls <= 0.1);
+    await expect(page.locator('html')).toHaveAttribute('lang', lang === 'zh' ? 'zh-Hans' : 'ms');
+    expect(res.lcpMs).toBeLessThanOrEqual(4000);
+    expect(res.jsKbGz).toBeLessThanOrEqual(100);
+    expect(res.cssKbGz).toBeLessThanOrEqual(20);
+    expect(requests).toBeLessThanOrEqual(25);
+    expect(res.cls, v.shifts.join('\n')).toBeLessThanOrEqual(0.1);
+  });
+}
