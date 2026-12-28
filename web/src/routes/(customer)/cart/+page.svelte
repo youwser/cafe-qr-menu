@@ -742,6 +742,10 @@
       <a class="tlink more" href={resolve('/(customer)')}
         ><Icon name="plus" size={14} stroke={2} />{t('cart.addMore')}</a
       >
+      <!-- said with the order, above the pinned Pay (the bar stays total + Pay: QC6) -->
+      {#if !paused && !closed}
+        <p class="cashnote" data-testid="cash-note">{t('cart.cash')}</p>
+      {/if}
     </section>
 
     <!-- the name follows the items, so the order is what you see first; Pay without a
@@ -877,9 +881,6 @@
         {t('cart.pay', { price: formatSen(total), method: t(`cart.payWith.${cart.method}`) })}
       {/if}
     </button>
-    {#if !paused && !closed}
-      <p class="cashnote" data-testid="cash-note">{t('cart.cash')}</p>
-    {/if}
     {#if TURNSTILE_SITE_KEY}
       <div class="robot" bind:this={robotBox} data-testid="robot-check"></div>
     {/if}
@@ -989,10 +990,8 @@
     min-height: 48px;
   }
   .cashnote {
-    margin-top: 8px;
     font-size: 0.875rem;
     line-height: 1.4;
-    text-align: center;
     color: var(--ink);
   }
   .block:focus {
@@ -1093,7 +1092,8 @@
   .agree a,
   .use a {
     display: inline-block;
-    min-width: 44px;
+    /* 45, not 44: mid slide-in the box can measure 43.99998 */
+    min-width: 45px;
     padding: 13px 0;
     font-weight: 600;
     color: var(--label);
