@@ -5,8 +5,11 @@
   // and the tabs and featured card step aside. A failed load shows the offline screen,
   // which retries by itself when the connection comes back.
   import { onMount, tick } from 'svelte';
+  import { preloadCode } from '$app/navigation';
   import { BRAND_FALLBACK } from '#lib/config.ts';
-  import { loadCustomerApi } from '#lib/customer/api.ts';
+  import { refreshOrders, watchUnpaid } from '#lib/customer/basket.svelte.ts';
+  import ClosedBanner from '#lib/customer/components/ClosedBanner.svelte';
+  import PaidNotice from '#lib/customer/components/PaidNotice.svelte';
   import { cart } from '#lib/customer/cart.svelte.ts';
   import { addedMessage } from '#lib/customer/labels.ts';
   import { buzz, live } from '#lib/customer/live.svelte.ts';
@@ -21,7 +24,6 @@
   import { locale, t, tn, tOr } from '#lib/i18n/index.svelte.ts';
   import { pluralKey } from '#lib/i18n/translate.ts';
   import { formatSen } from '#lib/shared.ts';
-  import { isTerminal } from '#lib/status.ts';
   import Banner from '#lib/customer/components/Banner.svelte';
   import AboutSheet from '#lib/customer/components/AboutSheet.svelte';
   import BrandHeader from '#lib/customer/components/BrandHeader.svelte';
@@ -226,22 +228,20 @@
     await tick();
   }
 
-  // ---- "your order" pill -----------------------------------------------------------
-  async function refreshPill() {
-    const latest = recentOrders.list.find((r) => !isTerminal(r.status));
-    if (!latest) return;
-    try {
-      const api = await loadCustomerApi();
-      const o = await api.getOrderStatus(latest.token);
-      if (o) recentOrders.update(latest.token, { orderNo: o.order_no, status: o.status });
-    } catch {
-      /* keep the last known status */
-    }
-  }
+  // ---- offline: the pages a tap is likely to open next are fetched ahead ------------
+  // ("View order" on a weak signal must not end on an error page). Only once there is
+  // something to view, so a first visit downloads nothing extra.
+  $effect(() => {
+    if (cart.count > 0) void preloadCode('/(customer)/cart').catch(() => {});
+  });
+  $effect(() => {
+    if (pill) void preloadCode('/(customer)/order/[token]').catch(() => {});
+  });
 
   onMount(() => {
     void menuStore.ensureFresh();
-    void refreshPill();
+    void refreshOrders();
+    const stopWatch = watchUnpaid();
     let raf = 0;
     const onScroll = () => {
       cancelAnimationFrame(raf);
@@ -252,19 +252,20 @@
     const onOnline = () => {
       online = true;
       if (menuStore.failed) void menuStore.load(); // "we'll reconnect automatically"
+      void refreshOrders();
     };
     const onOffline = () => (online = false);
     window.addEventListener('online', onOnline);
     window.addEventListener('offline', onOffline);
     const stopResume = onResume(() => {
       void menuStore.load();
-      void refreshPill();
-      recentOrders.reload();
       cart.reload();
+      void refreshOrders();
     });
     const stopLive = menuStore.liveWhileVisible();
     return () => {
       stopLive();
+      stopWatch();
       window.removeEventListener('scroll', onScroll);
       window.removeEventListener('online', onOnline);
       window.removeEventListener('offline', onOffline);
@@ -281,6 +282,7 @@
     name={brand}
     paused={menu && !menuStore.failed ? menuStore.paused : null}
     offline={(menuStore.failed || menuStore.stale) && !online}
+    closed={menuStore.closed}
     onabout={hasInfo && !menuStore.failed ? () => (aboutOpen = true) : undefined}
   />
 
@@ -303,6 +305,11 @@
         </Banner>
       </div>
     {/if}
+
+    {#if !menuStore.paused && menuStore.closed}
+      <div class="pad"><ClosedBanner /></div>
+    {/if}
+    <div class="paidslot"><PaidNotice /></div>
 
     <MenuFreshness />
 
@@ -470,6 +477,9 @@
 {/if}
 
 <style>
+  .paidslot :global(.paid) {
+    margin: 16px var(--gutter) 0;
+  }
   .pad {
     padding: 24px var(--gutter) 0;
   }

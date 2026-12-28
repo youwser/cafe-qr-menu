@@ -39,7 +39,7 @@ Data pesanan anda disimpan di Singapura. Supabase dan Cloudflare mungkin mempros
 ## Berapa lama disimpan
 - Pesanan belum dibayar: luput selepas 15 minit, dipadam 7 hari kemudian.
 - Hash IP: kira-kira sehari.
-- Pesanan selesai (sudah diambil, dibatalkan atau luput): tugas harian memadam nama dan nota selepas 90 hari. Jumlah dan status disimpan.
+- Semua pesanan, dibayar atau tidak, selesai atau tidak: tugas harian memadam nama dan nota apabila pesanan berumur 90 hari. Jumlah dan status disimpan.
 - Pesanan berbayar dan rekod bayaran: sekurang-kurangnya 7 tahun, untuk tujuan cukai. [OWNER TO CONFIRM]
 
 ## Hak anda

@@ -122,6 +122,9 @@
       <p class="row">
         <span>{t('return.total')}</span><b data-testid="order-total">{formatSen(view.total_sen)}</b>
       </p>
+      {#if view.status === 'expired' || view.status === 'awaiting_payment'}
+        <p class="fine"><b>{t('slip.title')}.</b> {t('slip.receipt')}</p>
+      {/if}
       <p class="fine" data-testid="return-limited">{t('return.limited')}</p>
       {#if offline}<p class="fine offline" data-testid="offline">{t('order.offline')}</p>{/if}
       <a class="pbtn pbtn--block" href={resolve('/(customer)')}>{t('order.startOver')}</a>

@@ -93,3 +93,14 @@ describe('policy markdown', () => {
     expect(text(parse(termsEn))).toContain('through our payment provider.');
   });
 });
+
+describe('privacy notice: retention', () => {
+  it('says names and notes go from every order after 90 days, not only finished ones', () => {
+    expect(privacyEn).toContain(
+      'Pickup name and notes on every order, paid or not, finished or not: cleared daily once the order is 90 days old.'
+    );
+    expect(privacyMs).toContain(
+      'Semua pesanan, dibayar atau tidak, selesai atau tidak: tugas harian memadam nama dan nota apabila pesanan berumur 90 hari.'
+    );
+  });
+});

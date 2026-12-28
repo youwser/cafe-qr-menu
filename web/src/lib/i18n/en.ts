@@ -372,6 +372,38 @@ export const en = {
   'offline.saved': 'Order saved',
   'offline.savedSub': '{items} · nothing charged',
 
+  'paid.title': 'You already paid for order {no}',
+  'paid.removed': 'We took those items out of your basket. Don’t pay for them again.',
+  'paid.view': 'View order',
+  'paid.ok': 'OK',
+  'repeat.why':
+    'This basket has the same items. If you pay, it is a second order and you are charged again.',
+  'cart.cash': 'Paying cash? Order at the truck window.',
+  'closed.title': 'Online ordering is closed now',
+  'closed.today': 'Opens today at {time}.',
+  'closed.tomorrow': 'Opens tomorrow at {time}.',
+  'closed.day': 'Opens {day} at {time}.',
+  'closed.saved': 'Your basket is saved on this phone.',
+  'closed.pill': 'Closed',
+  'closed.pay': 'Closed for online orders',
+  'checkout.openOrders':
+    'You already have orders waiting for payment. Finish paying, or wait until they expire (about 15 minutes). You can also pay cash at the truck window.',
+  'checkout.openOrderLink': 'Go to the unpaid order',
+  'checkout.closed':
+    'Online ordering is closed now. You have not been charged, and your basket is saved.',
+  'slip.title': 'Paid already? Show this at the truck',
+  'slip.name': 'Name',
+  'slip.amount': 'Amount',
+  'slip.time': 'Ordered',
+  'slip.method': 'Paying with',
+  'slip.receipt': 'Show your payment receipt too.',
+  'error.notFoundTitle': 'Page not found',
+  'error.notFound': 'There is nothing at this address.',
+  'error.offlineTitle': 'No connection',
+  'error.offline': 'This page needs the internet. Your basket is saved on this phone.',
+  'error.title': 'This page did not open',
+  'error.body': 'Check your connection and try again. Your basket is saved on this phone.',
+
   // staff
   'staff.title': 'Staff',
   'staff.signIn': 'Sign in',

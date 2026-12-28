@@ -22,6 +22,9 @@ import type { CartLine } from '#lib/cart/cart.ts';
 
 export type LineOptions = CartLine['options'];
 
+/** "Quick picks" on the empty basket, favourites first (menu ids). */
+export const QUICK_PICKS = ['kopipeng', 'croissant', 'tehtarik', 'currypuff'];
+
 /** Items without any option go straight into the cart from the "+" button. */
 export function needsOptions(item: PricingItem): boolean {
   return item.has_temp || item.has_size || item.has_sugar || item.has_extras;
@@ -118,15 +121,19 @@ export function normalize(s: string): string {
 }
 
 export function matchesQuery(
-  item: { name: string; description: string; i18n?: Record<string, { name?: string }> | null },
+  item: {
+    name: string;
+    description: string;
+    i18n?: Record<string, { name?: string; description?: string }> | null;
+  },
   query: string,
   categoryName = ''
 ): boolean {
   const q = normalize(query);
   if (!q) return true;
-  // the translated names too: 拿铁 finds Latte whatever the screen language
+  // the translations too: 拿铁 finds Latte whatever the screen language
   const other = Object.values(item.i18n ?? {})
-    .map((v) => v?.name ?? '')
+    .map((v) => `${v?.name ?? ''} ${v?.description ?? ''}`)
     .join(' ');
   const hay = normalize(`${item.name} ${other} ${item.description} ${categoryName}`);
   return q.split(' ').every((word) => hay.includes(word));

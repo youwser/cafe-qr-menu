@@ -17,6 +17,7 @@
 import { buildCatalog, type PricingCatalog } from '#lib/shared.ts';
 import { loadCustomerApi } from './api.ts';
 import { cart } from './cart.svelte.ts';
+import { openState } from './hours.ts';
 import { cartTotal } from './menu.ts';
 import { readMenuCache, writeMenuCache } from './menucache.ts';
 import { browserStorage } from './persist.ts';
@@ -53,6 +54,18 @@ class MenuStore {
   byId = $derived(new Map<string, MenuItem>((this.menu?.items ?? []).map((i) => [i.id, i])));
 
   paused = $derived(this.menu?.settings?.online_paused ?? false);
+
+  /** The clock the opening hours are read against (moved on by every check). */
+  now = $state(Date.now());
+  opening = $derived(
+    openState(
+      this.menu?.settings?.online_hours,
+      this.now,
+      this.menu?.settings?.timezone || 'Asia/Kuala_Lumpur'
+    )
+  );
+  /** Outside the online ordering hours: the basket stays, Pay waits. */
+  closed = $derived(!this.opening.open);
 
   constructor() {
     if (typeof window === 'undefined') return;
@@ -92,6 +105,7 @@ class MenuStore {
           categories: m.categories.filter((c) => c.active),
           items: m.items.filter((i) => i.active)
         };
+        this.now = Date.now();
         this.stale = false;
         this.failed = false;
         this.unreachable = false;
@@ -119,6 +133,7 @@ class MenuStore {
   async refreshLive(): Promise<void> {
     // a full reload in flight may have started before the change: check after it
     if (this.#inflight) await this.#inflight.catch(() => {});
+    this.now = Date.now();
     if (!this.menu) return;
     try {
       const api = await loadCustomerApi();
@@ -134,13 +149,20 @@ class MenuStore {
       }
       const soldChanged = cur.items.some((i) => flags.get(i.id) !== i.sold_out);
       const pauseChanged = (cur.settings?.online_paused ?? false) !== live.online_paused;
-      if (!soldChanged && !pauseChanged) return;
+      const hours = live.online_hours ?? null;
+      const hoursChanged =
+        JSON.stringify(cur.settings?.online_hours ?? null) !== JSON.stringify(hours);
+      if (!soldChanged && !pauseChanged && !hoursChanged) return;
       this.menu = {
         ...cur,
         items: soldChanged
           ? cur.items.map((i) => ({ ...i, sold_out: flags.get(i.id) ?? i.sold_out }))
           : cur.items,
-        settings: cur.settings && { ...cur.settings, online_paused: live.online_paused }
+        settings: cur.settings && {
+          ...cur.settings,
+          online_paused: live.online_paused,
+          online_hours: hours
+        }
       };
     } catch {
       // keep what we have; the next tick or resume tries again (the cart says so)

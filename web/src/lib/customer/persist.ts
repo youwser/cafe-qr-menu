@@ -119,6 +119,12 @@ export interface RecentOrder {
   signature: string;
   orderNo: string | null;
   status: OrderStatus;
+  /**
+   * Set once a paid order has been compared with the basket (never twice, so a basket
+   * built afterwards is left alone). 'removed': items were taken out and the menu / cart
+   * still have to say so.
+   */
+  basket?: 'settled' | 'removed';
 }
 
 const TOKEN = /^[0-9a-f]{48}$/;
@@ -153,7 +159,7 @@ export function upsertRecent(list: readonly RecentOrder[], rec: RecentOrder): Re
 export function patchRecent(
   list: readonly RecentOrder[],
   token: string,
-  patch: Partial<Pick<RecentOrder, 'orderNo' | 'status'>>
+  patch: Partial<Pick<RecentOrder, 'orderNo' | 'status' | 'basket'>>
 ): RecentOrder[] {
   return list.map((r) => (r.token === token ? { ...r, ...patch } : r));
 }

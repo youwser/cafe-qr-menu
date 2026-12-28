@@ -4,6 +4,7 @@
  */
 import { SUPABASE_ANON_KEY, SUPABASE_URL, isConfigured } from '#lib/config.ts';
 import type { OrderStatus, PaymentMethod } from '#lib/status.ts';
+import type { OnlineHours } from '#lib/customer/hours.ts';
 import type { CartLineInput, NormalizedOptions, PricingItem, PricingOption } from '#lib/shared.ts';
 
 export class ApiError extends Error {
@@ -68,6 +69,8 @@ export interface Settings {
   business_name: string;
   online_paused: boolean;
   timezone: string;
+  /** When online ordering is open (hours.ts). NULL / absent: no schedule. */
+  online_hours?: OnlineHours | null;
   /** Business info for the About sheet (Q7). NULL = not shown. */
   halal_status?: string | null;
   /** Without a certificate number nothing about halal is shown. */
@@ -84,12 +87,16 @@ export interface Settings {
 export interface LiveState {
   items: { id: string; sold_out: boolean }[];
   online_paused: boolean;
+  online_hours?: OnlineHours | null;
 }
+
+/** An option surcharge, with what choosing it adds to "Contains". */
+export type MenuOption = PricingOption & { allergens?: string | null };
 
 export interface Menu {
   categories: (Category & { active: boolean })[];
   items: MenuItem[];
-  options: PricingOption[];
+  options: MenuOption[];
   settings: Settings | null;
 }
 
@@ -102,8 +109,8 @@ export async function fetchMenu(): Promise<Menu> {
       '/rest/v1/categories?select=id,name,name_i18n,sort,active&order=sort'
     ),
     request<MenuItem[]>(`/rest/v1/menu_items?select=${ITEM_COLUMNS}&order=sort`),
-    request<PricingOption[]>(
-      '/rest/v1/option_prices?select=code,kind,price_sen,sort,active&order=sort'
+    request<MenuOption[]>(
+      '/rest/v1/option_prices?select=code,kind,price_sen,sort,active,allergens&order=sort'
     ),
     request<Settings[]>(`/rest/v1/settings?select=${SETTINGS_COLUMNS}`)
   ]);
@@ -111,7 +118,7 @@ export async function fetchMenu(): Promise<Menu> {
 }
 
 const SETTINGS_COLUMNS =
-  'business_name,online_paused,timezone,halal_status,halal_cert_no,payment_gateway,opening_hours,location,location_url,contact_phone';
+  'business_name,online_paused,online_hours,timezone,halal_status,halal_cert_no,payment_gateway,opening_hours,location,location_url,contact_phone';
 
 /**
  * Sold-out flags + the pause switch only (Q8): about 1 KB, polled every 30 s while the
@@ -125,11 +132,16 @@ export async function fetchLiveState(): Promise<LiveState> {
     request<{ id: string; sold_out: boolean }[]>('/rest/v1/menu_items?select=id,sold_out', {
       signal: deadline()
     }),
-    request<{ online_paused: boolean }[]>('/rest/v1/settings?select=online_paused', {
-      signal: deadline()
-    })
+    request<{ online_paused: boolean; online_hours?: OnlineHours | null }[]>(
+      '/rest/v1/settings?select=online_paused,online_hours',
+      { signal: deadline() }
+    )
   ]);
-  return { items, online_paused: settings[0]?.online_paused ?? false };
+  return {
+    items,
+    online_paused: settings[0]?.online_paused ?? false,
+    online_hours: settings[0]?.online_hours ?? null
+  };
 }
 
 export interface CreateOrderBody {

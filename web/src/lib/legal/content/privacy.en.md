@@ -39,7 +39,7 @@ Your order data is stored in Singapore. Supabase and Cloudflare may process tech
 ## How long we keep it
 - Unpaid orders: expire after 15 minutes, deleted 7 days later.
 - IP hashes: about one day.
-- Pickup name and notes on finished orders: cleared daily once 90 days old. Amounts and status stay.
+- Pickup name and notes on every order, paid or not, finished or not: cleared daily once the order is 90 days old. Amounts and status stay.
 - Paid orders and payment records: at least 7 years, for tax purposes. [OWNER TO CONFIRM]
 
 ## Your rights

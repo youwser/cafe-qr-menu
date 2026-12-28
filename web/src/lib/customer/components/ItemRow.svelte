@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { itemName } from '#lib/customer/names.ts';
+  import { itemDescription, itemName } from '#lib/customer/names.ts';
   // One menu line: name with its price right-aligned on the same line (weight 500, ink:
   // a price column you can scan), the description under it, and a round "+" on the right. Once the
   // item is in the order the "+" becomes a dark − n + pill. Sold out: muted name (still
@@ -79,7 +79,7 @@
         </span>
         <span class="price" data-testid="item-price">{formatSen(item.price_sen)}</span>
       </span>
-      {#if item.description}<span class="sub desc">{item.description}</span>{/if}
+      {#if item.description}<span class="sub desc">{itemDescription(item)}</span>{/if}
     </span>
   </button>
 

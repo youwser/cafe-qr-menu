@@ -10,11 +10,14 @@
     name,
     paused = null,
     offline = false,
+    closed = false,
     onabout
   }: {
     name: string;
     paused?: boolean | null;
     offline?: boolean;
+    /** Outside the online ordering hours. */
+    closed?: boolean;
     /** Business info exists: a small (i) button opens the About sheet. */
     onabout?: () => void;
   } = $props();
@@ -43,8 +46,10 @@
       <span>{t('offline.badge')}</span>
       <span aria-hidden="true">·</span>
     {:else if paused !== null}
-      <span class="dot dot--live" class:is-paused={paused} aria-hidden="true"></span>
-      <span data-testid="open-pill">{paused ? t('menu.pausedPill') : t('menu.open')}</span>
+      <span class="dot dot--live" class:is-paused={paused || closed} aria-hidden="true"></span>
+      <span data-testid="open-pill"
+        >{paused ? t('menu.pausedPill') : closed ? t('closed.pill') : t('menu.open')}</span
+      >
       <span aria-hidden="true">·</span>
     {/if}
     <span>{t('app.takeaway')}</span>

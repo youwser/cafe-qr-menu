@@ -3,10 +3,22 @@
   // region + toast, and the DEMO bar in demo builds only.
   import { onMount } from 'svelte';
   import { afterNavigate, beforeNavigate } from '$app/navigation';
+  import { settleBasket } from '#lib/customer/basket.svelte.ts';
   import { live } from '#lib/customer/live.svelte.ts';
+  import { ORDERS_KEY } from '#lib/customer/persist.ts';
   import { clearGhosts, MOTION, reduceMotion, toastOut } from '#lib/motion.ts';
 
   let { children } = $props();
+
+  // A paid order's items leave the basket, whichever page or tab heard of the payment.
+  onMount(() => {
+    settleBasket();
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === ORDERS_KEY) settleBasket();
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  });
 
   // iOS Safari only applies :active (the press feedback in app.css) when the page has a
   // touch listener. Passive and empty: it never delays scrolling.

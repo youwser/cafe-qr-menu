@@ -10,17 +10,18 @@
   import { TOKEN_PATTERN } from '#lib/api/public.ts';
   import { BRAND_FALLBACK, STATUS_POLL_MS } from '#lib/config.ts';
   import { loadCustomerApi } from '#lib/customer/api.ts';
+  import { settleBasket } from '#lib/customer/basket.svelte.ts';
+  import { orderTime } from '#lib/customer/when.ts';
   import { cart } from '#lib/customer/cart.svelte.ts';
   import { optionSummary, statusAnnouncement } from '#lib/customer/labels.ts';
   import { canLeaveFor } from '#lib/customer/reach.ts';
   import { menuStore } from '#lib/customer/menu.svelte.ts';
   import { itemName } from '#lib/customer/names.ts';
   import { createPayCheck } from '#lib/customer/paycheck.ts';
-  import { checkoutSignature } from '#lib/customer/persist.ts';
   import { recentOrders } from '#lib/customer/recent.svelte.ts';
   import type { OrderStatusView } from '#lib/customer/types.ts';
   import { t, tn } from '#lib/i18n/index.svelte.ts';
-  import { cleanText, formatSen } from '#lib/shared.ts';
+  import { formatSen } from '#lib/shared.ts';
   import { isTerminal, type OrderStatus } from '#lib/status.ts';
   import { poll } from '#lib/util/poll.ts';
   import LangSelect from '#lib/customer/components/LangSelect.svelte';
@@ -87,25 +88,15 @@
     if (u.protocol === 'https:' || u.protocol === 'http:') window.location.assign(u.href);
   }
 
-  /** The cart on this phone is exactly what this (now paid) order contained. */
-  function cartIsThisOrder(sig: string): boolean {
-    return (
-      cart.lines.length > 0 &&
-      checkoutSignature({
-        lines: cart.lines,
-        pickup_name: cleanText(cart.pickupName) ?? '',
-        note: cleanText(cart.note),
-        method: cart.method
-      }) === sig
-    );
-  }
-
   async function apply(tk: string, o: OrderStatusView) {
     const prev = order?.status ?? null;
     order = o;
     recentOrders.update(tk, { orderNo: o.order_no, status: o.status });
-    const r = recentOrders.get(tk);
-    if (PAID.includes(o.status) && r && cartIsThisOrder(r.signature)) cart.clearOrder();
+    settleBasket(tk);
+    // the customer is looking at this order: the basket notice has nothing left to say
+    if (recentOrders.get(tk)?.basket === 'removed' && !cart.lines.length) {
+      recentOrders.mark(tk, 'settled');
+    }
 
     if (prev === o.status) return;
     if (o.status === 'ready' && prev !== null) {
@@ -164,8 +155,8 @@
         if (!alive) return { done: true };
       }
       await apply(tk, o);
-      done = isTerminal(o.status);
-      return { done };
+      done = isTerminal(o.status) && o.status !== 'expired';
+      return { done: isTerminal(o.status) };
     };
     const start = () => {
       stop?.();
@@ -393,6 +384,27 @@
             ><b data-testid="order-total">{formatSen(order.total_sen)}</b>
           </div>
           <p>{names}</p>
+        </div>
+        <div class="slip" data-testid="truck-slip">
+          <p><b>{t('slip.title')}</b></p>
+          <dl>
+            <dt>{t('slip.name')}</dt>
+            <dd>{order.pickup_name}</dd>
+            <dt>{t('slip.amount')}</dt>
+            <dd>{formatSen(order.total_sen)}</dd>
+            {#if rec}
+              <dt>{t('slip.time')}</dt>
+              <dd>
+                {orderTime(
+                  rec.createdAt,
+                  menuStore.menu?.settings?.timezone || 'Asia/Kuala_Lumpur'
+                )}
+              </dd>
+            {/if}
+            <dt>{t('slip.method')}</dt>
+            <dd>{t(`method.${order.method}`)}</dd>
+          </dl>
+          <p class="slip__fine">{t('slip.receipt')}</p>
         </div>
       </div>
     {/if}
@@ -911,5 +923,36 @@
   }
   .contact:empty {
     display: none;
+  }
+  .slip {
+    align-self: stretch;
+    margin-top: 20px;
+    padding: 16px 20px;
+    border: 2px dashed var(--stroke);
+    border-radius: 20px;
+    background: var(--surface);
+    text-align: left;
+    font-size: 0.9375rem;
+  }
+  .slip dl {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 6px 16px;
+    margin: 10px 0 0;
+  }
+  .slip dt {
+    color: var(--ink2);
+  }
+  .slip dd {
+    margin: 0;
+    text-align: right;
+    font-size: 1.125rem;
+    font-weight: 700;
+    overflow-wrap: anywhere;
+  }
+  .slip__fine {
+    margin-top: 10px;
+    font-size: 0.8125rem;
+    color: var(--ink2);
   }
 </style>
