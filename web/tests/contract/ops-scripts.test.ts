@@ -221,3 +221,23 @@ describe('keep-alive', () => {
     expect(r.out).toContain('::error::');
   });
 });
+
+describe('deploy instructions', () => {
+  const root = resolve(SCRIPTS, '../..');
+
+  it('deploy every Edge Function except the mock one', () => {
+    const needed = readdirSync(join(root, 'supabase/functions'), { withFileTypes: true })
+      .filter((d) => d.isDirectory() && !['_shared', 'mock-gateway'].includes(d.name))
+      .map((d) => d.name);
+    for (const doc of ['README.md', 'docs/hitpay-setup.md']) {
+      const commands = readFileSync(join(root, doc), 'utf8').match(
+        /supabase functions deploy [a-z -]+/g
+      )!;
+      const documented = commands.join(' ');
+      expect(
+        needed.filter((n) => !documented.includes(n)),
+        doc
+      ).toEqual([]);
+    }
+  });
+});
