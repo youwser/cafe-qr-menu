@@ -20,9 +20,8 @@
   // refunds still owed, plus the ones just ticked off (they stay in place with Undo)
   const refunds = $derived.by(() => {
     const done = staff.refundedRecent;
-    const rows = new Map<string, RefundOwed>();
-    for (const r of [...staff.refunds, ...Object.values(done)]) rows.set(r.order_id, r);
-    return [...rows.values()]
+    const owed = staff.refunds.filter((r) => !done[r.order_id]);
+    return [...owed, ...Object.values(done)]
       .sort(
         (a, b) =>
           a.business_date.localeCompare(b.business_date) || a.order_no.localeCompare(b.order_no)
