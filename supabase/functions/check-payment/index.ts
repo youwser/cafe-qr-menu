@@ -1,7 +1,7 @@
 // Deno entrypoint. Logic lives in ../_shared/handlers/check-payment.ts (tested in Node).
 // Webhook-miss fallback: the status page asks; this asks the gateway; a completed payment
 // goes through apply_payment_event exactly like a webhook.
-import { createClient } from 'npm:@supabase/supabase-js@2';
+import { createClient } from 'npm:@supabase/supabase-js@2.120.0';
 import { loadConfig } from '../_shared/config.ts';
 import { handleCheckPayment } from '../_shared/handlers/check-payment.ts';
 import { json } from '../_shared/http.ts';

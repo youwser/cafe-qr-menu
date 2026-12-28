@@ -23,7 +23,15 @@ describe('cleanText', () => {
     ['\u200B\u2066\u2069', null],
     ['a\u2028b', 'a b'],
     ['\uFEFF Ali \u200F', 'Ali'],
-    [' nbsp ', ' nbsp ']
+    [' nbsp ', ' nbsp '],
+    // outside review L1: only blank-looking characters is not a name
+    ['\u3164\u3164', null],
+    ['\u2800', null],
+    ['\u00AD', null],
+    ['\u00A0\u3000', null],
+    ['\u200C\u200D', null],
+    ['\u{E0041}', null],
+    ['A\u00A0B', 'A\u00A0B']
   ])('%j -> %j', (input, out) => expect(cleanText(input)).toBe(out));
 });
 

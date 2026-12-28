@@ -1,7 +1,7 @@
 // Deno entrypoint. Logic lives in ../_shared/handlers/payment-webhook.ts (unit-tested in Node).
 // verify_jwt is disabled for this function (config.toml): gateways cannot send a Supabase
 // JWT. Authenticity comes from provider.verifyWebhook() signature checks instead.
-import { createClient } from 'npm:@supabase/supabase-js@2';
+import { createClient } from 'npm:@supabase/supabase-js@2.120.0';
 import { loadConfig } from '../_shared/config.ts';
 import { handlePaymentWebhook } from '../_shared/handlers/payment-webhook.ts';
 import { json } from '../_shared/http.ts';

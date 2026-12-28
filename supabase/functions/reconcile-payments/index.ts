@@ -1,7 +1,7 @@
 // Deno entrypoint. Logic lives in ../_shared/handlers/reconcile-payments.ts (tested in Node).
 // verify_jwt is off for this function (config.toml) because the handler does more: it asks
 // Supabase Auth who the token belongs to and requires app_metadata.role = 'owner'.
-import { createClient } from 'npm:@supabase/supabase-js@2';
+import { createClient } from 'npm:@supabase/supabase-js@2.120.0';
 import { loadConfig } from '../_shared/config.ts';
 import { handleReconcilePayments } from '../_shared/handlers/reconcile-payments.ts';
 import { json } from '../_shared/http.ts';

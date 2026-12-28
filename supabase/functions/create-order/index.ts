@@ -1,5 +1,5 @@
 // Deno entrypoint. Logic lives in ../_shared/handlers/create-order.ts (unit-tested in Node).
-import { createClient } from 'npm:@supabase/supabase-js@2';
+import { createClient } from 'npm:@supabase/supabase-js@2.120.0';
 import { loadConfig } from '../_shared/config.ts';
 import { handleCreateOrder } from '../_shared/handlers/create-order.ts';
 import { json } from '../_shared/http.ts';

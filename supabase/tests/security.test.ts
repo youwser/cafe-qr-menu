@@ -186,7 +186,12 @@ describe('SEC-04 invisible / direction-override characters in customer text', ()
     '\u2060\u2061\u2062\u2063\u2064Ali',
     'Ali\u00A0Bakar', // NBSP is a visible space: kept
     '👩\u200D💻 Mei', // ZWJ emoji sequence: kept
-    'ராஜ்\u200Cகுமார்' // ZWNJ in Tamil: kept
+    'ராஜ்\u200Cகுமார்', // ZWNJ in Tamil: kept
+    // blank-looking only -> null; inside a name they are kept or removed
+    ...['\u3164', '\u2800', '\u00AD', '\u00A0\u3000', '\u200C\u200D', '\u{E0041}', '\uFE0F', ''],
+    'Ali\u3164\u00ADBin',
+    '❤\uFE0F',
+    '小明'
   ];
 
   it('SQL clean_text and TS cleanText agree on every tricky string', async () => {
@@ -197,7 +202,9 @@ describe('SEC-04 invisible / direction-override characters in customer text', ()
   });
 
   it('a pickup name made only of invisible characters is rejected', async () => {
-    expect(await codeOf(online({ p_pickup_name: '\u200B\u200B\u202E' }))).toBe('invalid_name');
+    for (const name of ['\u200B\u200B\u202E', '\u3164', '\u2800', '\u00A0', '\u200C']) {
+      expect(await codeOf(online({ p_pickup_name: name }))).toBe('invalid_name');
+    }
     const { res, data } = await placeOrder({
       lines: [{ item_id: 'kopio', qty: 1 }],
       pickup_name: '\u2066\u200B\u2069',
