@@ -166,7 +166,7 @@ test('happy path: search, options, cart, TNG success, live status from the staff
   await expect(page.getByTestId('status-line')).toContainText('Received');
   await expect(page.getByTestId('order-total')).toHaveText('RM 42.00');
   await expect(page.getByTestId('steps')).toHaveAttribute('data-current', '3');
-  await expect(page.getByTestId('do-now')).toHaveText('Wait here — we’ll show Ready.');
+  await expect(page.getByTestId('do-now')).toHaveText('Keep this page open — we’ll show Ready.');
   await expect(page.locator('[data-step="received"]')).toHaveAttribute('aria-current', 'step');
 
   // the owner advances it on the demo staff board (another tab, same storage)

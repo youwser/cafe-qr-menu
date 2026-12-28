@@ -116,6 +116,12 @@
   $effect(() => {
     if (cart.lines.length === 0 && menuStore.priceChange !== null) menuStore.priceChange = null;
   });
+  const otherMethod = $derived(cart.method === 'tng' ? 'fpx' : 'tng');
+  function swapMethod() {
+    if (blocked()) return;
+    cart.method = otherMethod;
+    live.announce(t(`cart.${cart.method}`));
+  }
   const editLine = $derived(editIndex === null ? null : (cart.lines[editIndex] ?? null));
   const editItem = $derived(editLine ? (menuStore.byId.get(editLine.item_id) ?? null) : null);
   // paid already: this basket matches a recent PAID order (paid.ts). "Order the same
@@ -855,6 +861,12 @@
     <DockedToast />
     <div class="totals">
       <span>{t('cart.total')}</span>
+      {#if !paused && !closed}
+        <!-- the choice itself is further down the page: change it from here (L6) -->
+        <button type="button" class="swap" onclick={swapMethod} data-testid="pay-switch"
+          >{t('cart.switchTo', { method: t(`cart.payWith.${otherMethod}`) })}</button
+        >
+      {/if}
       <span class="head totals__n" aria-live="polite" data-testid="cart-total"
         >{formatSen(total)}</span
       >
@@ -1113,6 +1125,23 @@
     padding-bottom: 4px;
     font-size: 0.9375rem;
     color: var(--ink2);
+  }
+  /* a 44 px target that does not make the pinned bar taller */
+  .swap {
+    min-height: 44px;
+    min-width: 45px;
+    align-self: baseline;
+    margin: -12px 0 -10px;
+    padding: 0 8px;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    color: var(--ink);
+  }
+  /* zoomed text: no room beside the total without a taller bar */
+  @media (max-width: 300px) {
+    .swap {
+      display: none;
+    }
   }
   .totals__n {
     margin-left: auto;

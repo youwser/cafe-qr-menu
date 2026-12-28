@@ -104,3 +104,12 @@ describe('privacy notice: retention', () => {
     );
   });
 });
+
+describe('privacy notice: what outlasts the usual periods', () => {
+  it('says disputed unpaid orders are kept longer, and backups hold names 7 more days', () => {
+    expect(privacyEn).toContain('An unpaid order with a payment report attached');
+    expect(privacyEn).toContain('for up to 7 days after it is removed');
+    expect(privacyMs).toContain('Pesanan belum dibayar yang ada laporan bayaran');
+    expect(privacyMs).toContain('sehingga 7 hari selepas nama itu dipadam');
+  });
+});

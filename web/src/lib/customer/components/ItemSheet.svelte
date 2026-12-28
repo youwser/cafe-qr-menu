@@ -295,6 +295,11 @@
       </p>
     {:else}
       <div class="addbar" class:is-narrow={narrow} bind:clientWidth={barW}>
+        {#if qty >= LIMITS.maxQty}
+          <p class="maxed" role="status" data-testid="qty-max">
+            {t('opt.qtyMax', { n: LIMITS.maxQty })}
+          </p>
+        {/if}
         <div class="addbar__qty">
           <Stepper
             value={qty}
@@ -580,8 +585,15 @@
     flex: 1;
     min-width: 0;
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 12px;
+  }
+  .maxed {
+    flex: 1 0 100%;
+    font-size: 0.8125rem;
+    color: var(--ink2);
+    text-align: center;
   }
   .addbar__qty {
     flex: none;
@@ -604,6 +616,7 @@
     white-space: nowrap;
   }
   .addbar.is-narrow {
+    flex-wrap: nowrap;
     flex-direction: column;
     align-items: stretch;
   }
@@ -646,6 +659,16 @@
     font-size: 0.9375rem;
     font-weight: 500;
     text-align: center;
+  }
+  /* a short sideways phone: the hero is a thin strip (Sheet.svelte), no picture */
+  @media (max-height: 420px) {
+    .hero__ic,
+    .hero__steam {
+      display: none;
+    }
+    .close {
+      top: 8px;
+    }
   }
   @media (prefers-reduced-motion: reduce) {
     .seg__opt span,
