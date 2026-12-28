@@ -445,7 +445,10 @@ class StaffStore {
       const r = await this.api.reconcilePayments(orderId);
       return r.state ?? (r.paid ? 'paid' : 'unpaid');
     } catch (e) {
-      this.#handle(e);
+      // gateway down, order not found, server error: say what to do, not "something failed"
+      const code = e instanceof StaffError ? e.code : 'unknown';
+      if (code === 'unknown') this.showToast(t('staff.pay.checkFailed'), { kind: 'error' });
+      else this.#handle(e);
       return null;
     } finally {
       this.#setBusy(orderId, false);
@@ -490,7 +493,7 @@ class StaffStore {
     this.refundedRecent = next;
   }
 
-  async resolveIssue(id: string): Promise<void> {
+  async resolveIssue(id: PaymentIssue['id']): Promise<void> {
     if (!this.api || this.#blocked()) return;
     try {
       await this.api.resolvePaymentIssue(id);

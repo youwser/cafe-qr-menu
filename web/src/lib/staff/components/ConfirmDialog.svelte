@@ -34,6 +34,8 @@
     children: Snippet;
   } = $props();
 
+  // several dialogs live on one screen: each needs its own ids
+  const uid = $props.id();
   let dlg = $state<HTMLDialogElement | null>(null);
 
   $effect(() => {
@@ -48,16 +50,16 @@
   class="s-dialog confirm"
   class:at-top={place === 'top'}
   class:at-bottom={place === 'bottom'}
-  aria-labelledby="confirm-title"
-  aria-describedby="confirm-body"
+  aria-labelledby="{uid}-title"
+  aria-describedby="{uid}-body"
   oncancel={(e) => {
     e.preventDefault();
     oncancel();
   }}
 >
   {#if eyebrow}<p class="s-eyebrow">{eyebrow}</p>{/if}
-  <h2 id="confirm-title" class="s-dialog__title" class:has-eyebrow={!!eyebrow}>{title}</h2>
-  <div class="confirm__body" id="confirm-body">{@render children()}</div>
+  <h2 id="{uid}-title" class="s-dialog__title" class:has-eyebrow={!!eyebrow}>{title}</h2>
+  <div class="confirm__body" id="{uid}-body">{@render children()}</div>
   <div class="confirm__acts">
     {#if primaryConfirm}
       <button type="button" class="s-btn s-btn--block" disabled={busy} onclick={(e) => onconfirm(e)}

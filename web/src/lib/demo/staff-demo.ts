@@ -62,8 +62,8 @@ type State = DemoState & {
   options?: StaffOption[];
   shop?: ShopDetails;
   issues?: (PaymentIssue & { resolved?: boolean })[];
-  /** Cash order request ids -> what was returned. */
-  requests?: Record<string, CashOrderResult>;
+  /** Cash order request ids -> the ticket and what was returned. */
+  requests?: Record<string, { ticket: string; result: CashOrderResult }>;
 };
 type Row = DemoOrder & {
   refunded_at?: string | null;
@@ -402,8 +402,12 @@ export function createDemoStaffApi(opts: DemoOptions = {}): StaffApi & { control
 
     createCashOrder: (input) =>
       write((s) => {
+        const ticket = JSON.stringify([input.lines, input.pickupName, input.note]);
         const again = input.requestId ? s.requests?.[input.requestId] : undefined;
-        if (again) return again;
+        if (again) {
+          if (again.ticket !== ticket) throw new OrderError('invalid_cart');
+          return again.result;
+        }
         const name = cleanText(input.pickupName) ?? 'Walk-in';
         if (charLength(name) > LIMITS.maxPickupName) throw new OrderError('invalid_name');
         const note = cleanText(input.note);
@@ -431,7 +435,7 @@ export function createDemoStaffApi(opts: DemoOptions = {}): StaffApi & { control
           total_sen: o.total_sen,
           cash_pending: o.cash_pending
         };
-        if (input.requestId) (s.requests ??= {})[input.requestId] = result;
+        if (input.requestId) (s.requests ??= {})[input.requestId] = { ticket, result };
         return result;
       }),
 

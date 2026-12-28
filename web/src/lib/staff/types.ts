@@ -101,7 +101,8 @@ export type PaymentIssueKind =
   | 'webhook_refused';
 
 export interface PaymentIssue {
-  id: string;
+  /** A number from the server; only ever handed back. */
+  id: number | string;
   kind: PaymentIssueKind;
   amount_sen: number | null;
   expected_sen: number | null;
@@ -242,7 +243,7 @@ export interface StaffApi {
   listRefundsOwed(): Promise<RefundOwed[]>;
   listUnpaidOrders(): Promise<UnpaidOrder[]>;
   listPaymentIssues(): Promise<PaymentIssue[]>;
-  resolvePaymentIssue(id: string): Promise<void>;
+  resolvePaymentIssue(id: PaymentIssue['id']): Promise<void>;
   saveMenuItem(item: MenuItemDraft): Promise<string>;
   saveOptionPrice(
     code: string,

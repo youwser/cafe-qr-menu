@@ -17,7 +17,10 @@ async function recordAnimations(page: Page) {
     const orig = Element.prototype.animate;
     Element.prototype.animate = function (frames, opts) {
       const o = typeof opts === 'number' ? { duration: opts } : (opts ?? {});
-      const no = this.querySelector?.('[data-order-no]')?.getAttribute('data-order-no');
+      // a held place carries the number as data-held
+      const no =
+        this.querySelector?.('[data-order-no]')?.getAttribute('data-order-no') ??
+        this.querySelector?.('[data-held]')?.getAttribute('data-held');
       rec.push({
         slot: no ?? '',
         cls: typeof this.className === 'string' ? this.className : '',

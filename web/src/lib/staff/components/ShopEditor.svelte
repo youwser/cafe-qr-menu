@@ -69,10 +69,11 @@
     /></label
   >
   <label class="field"
-    >{t('staff.shop.hoursText')}<input
+    >{t('staff.shop.hoursText')}<textarea
       class="s-input"
+      rows="3"
       maxlength="240"
       bind:value={form.opening_hours}
-    /></label
+    ></textarea></label
   >
 </FormDialog>

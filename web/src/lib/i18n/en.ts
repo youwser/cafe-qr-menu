@@ -414,6 +414,8 @@ export const en = {
   'staff.pay.result.mismatch':
     'Money arrived, but the amount is wrong. See “Needs your attention”.',
   'staff.pay.result.busy': 'Just checked. Wait a few seconds, then try again.',
+  'staff.pay.checkFailed':
+    'Could not check just now. Try again in a minute, or look in the HitPay dashboard.',
   'staff.pay.sorted': 'I sorted it',
   'staff.pay.sortedTitle': 'Is this sorted?',
   'staff.pay.sortedBody':
@@ -436,9 +438,9 @@ export const en = {
     '{amount} arrived but no order matches. Check your payment company app. If nobody claims it, give it back.',
   'staff.issue.paid_after_cancel': 'Paid after you cancelled',
   'staff.issue.paid_after_cancel.do': 'Give back {amount} in your payment company app.',
-  'staff.issue.webhook_refused': 'A payment message was refused',
+  'staff.issue.webhook_refused': 'Online payments are not set up right',
   'staff.issue.webhook_refused.do':
-    'It could not be trusted, so nothing changed. Check your payment company app. If money arrived, call your developer.',
+    'The payment company’s messages are being refused. Call your developer. Until it is fixed, check payments in the HitPay dashboard.',
   'staff.eod.title': 'End of day',
   'staff.eod.received': 'Cash received',
   'staff.eod.pending': 'Cash not received yet',

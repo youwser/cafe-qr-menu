@@ -142,6 +142,7 @@ describe('demo: cash and end of day', () => {
     const a = await api.createCashOrder(input);
     const b = await api.createCashOrder(input);
     expect(b).toEqual(a);
+    expect(await code(api.createCashOrder({ ...input, pickupName: 'Bo' }))).toBe('invalid_cart');
     expect((await api.fetchBoard(today)).filter((o) => o.pickup_name === 'Ana')).toHaveLength(1);
   });
 

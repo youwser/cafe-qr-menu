@@ -51,7 +51,7 @@
           {[
             i.order_no ? t('staff.pay.order', { ref: `#${i.order_no}` }) : '',
             i.pickup_name,
-            money(i.amount_sen),
+            i.amount_sen === null ? '' : money(i.amount_sen),
             clock12(i.created_at, staff.tz)
           ]
             .filter(Boolean)

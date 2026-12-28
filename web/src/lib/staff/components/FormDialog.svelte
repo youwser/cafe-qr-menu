@@ -23,6 +23,7 @@
     children: Snippet;
   } = $props();
 
+  const uid = $props.id();
   let dlg = $state<HTMLDialogElement | null>(null);
   $effect(() => {
     if (dlg && !dlg.open) dlg.showModal();
@@ -32,7 +33,7 @@
 <dialog
   bind:this={dlg}
   class="s-dialog formdlg"
-  aria-labelledby="form-title"
+  aria-labelledby="{uid}-title"
   data-testid="edit-dialog"
   oncancel={(e) => {
     e.preventDefault();
@@ -46,7 +47,7 @@
       onsave();
     }}
   >
-    <h2 id="form-title" class="s-dialog__title">{title}</h2>
+    <h2 id="{uid}-title" class="s-dialog__title">{title}</h2>
     <div class="formdlg__body">{@render children()}</div>
     {#if error}<p class="s-err formdlg__err" role="alert">{error}</p>{/if}
     <div class="formdlg__acts">
