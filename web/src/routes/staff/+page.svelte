@@ -882,4 +882,10 @@
       gap: 16px;
     }
   }
+  /* a very short window (200% text): it would cover the tabs, which show the count */
+  @media (max-height: 480px) {
+    .belowwrap {
+      display: none;
+    }
+  }
 </style>

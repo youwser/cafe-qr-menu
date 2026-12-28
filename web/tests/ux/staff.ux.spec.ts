@@ -278,7 +278,7 @@ test('ST-5 undo: one tap, offered ≥ 4.5 s, and each recently advanced order ke
   await signIn(page);
   await card(page, 'A010').getByTestId('advance').click();
   await page.waitForTimeout(4500);
-  const undo = page.getByRole('button', { name: 'Undo', exact: true });
+  const undo = page.getByTestId('toast').getByRole('button', { name: 'Undo', exact: true });
   const toastUndoAfter4500 = await undo.isVisible();
   await undo.click();
   await expect(page.getByTestId('toast')).toContainText('#A010 moved back to Received');
@@ -524,6 +524,7 @@ test('ST-14 announcements and focus: toast is live, focus is not lost after adva
   await page.getByRole('button', { name: 'Drop connection' }).click();
   const bannerRole = await banner.getAttribute('role');
   await page.getByRole('button', { name: 'Reconnect' }).click();
+  await expect(banner).toBeHidden(); // while reconnecting nothing is saved, and it says so
   // Keyboard user (iPad with keyboard / Switch Control) advances an order
   await card(page, 'A010').getByTestId('advance').focus();
   await page.keyboard.press('Enter');
@@ -536,9 +537,9 @@ test('ST-14 announcements and focus: toast is live, focus is not lost after adva
     info,
     'ST-14 a11y announcements/focus',
     { toastAriaLive: live, reconnectBannerRole: bannerRole, focusAfterAdvance: focus },
-    live === 'polite' && bannerRole === 'status' && focus !== 'BODY'
+    live === 'polite' && bannerRole === 'alert' && focus !== 'BODY'
   );
   expect(live).toBe('polite');
-  expect(bannerRole).toBe('status');
+  expect(bannerRole).toBe('alert'); // urgent: orders are not arriving
   expect(focus, 'focus dropped to <body> after the card left the tab').not.toBe('BODY');
 });

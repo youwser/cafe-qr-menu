@@ -185,7 +185,7 @@ test('E11 order number A999 → the next order is A1000, shown in full on the ph
     .evaluate((el) => el.scrollWidth > el.clientWidth + 1);
   expect(clipped).toBe(false);
   await page.getByTestId('order-more').click();
-  await expect(page.getByTestId('order-pill')).toContainText('#A1000');
+  await expect(page.getByTestId('order-pill').first()).toContainText('#A1000');
   await noSideways(page);
 });
 

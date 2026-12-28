@@ -549,8 +549,9 @@
   .odone :global(.s-btn) {
     font-size: 1rem;
   }
+  /* as far from the big button as Mark paid is: no mis-tap */
   .ocancel {
-    margin-top: 8px;
+    margin-top: 16px;
     display: flex;
     flex-wrap: wrap;
     justify-content: center;

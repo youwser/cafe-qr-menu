@@ -164,10 +164,7 @@ test('M5b the "below" cue never covers the tabs or the header', async ({ page })
     for (const id of ['tab-new', 'tab-preparing', 'tab-ready', 'tab-done', 'new-cash-order']) {
       const b = (await page.getByTestId(id).boundingBox())!;
       const overlap =
-        c.x < b.x + b.width &&
-        b.x < c.x + c.width &&
-        c.y < b.y + b.height &&
-        b.y < c.y + c.height;
+        c.x < b.x + b.width && b.x < c.x + c.width && c.y < b.y + b.height && b.y < c.y + c.height;
       expect(overlap, `${id} at ${size.width}x${size.height}`).toBe(false);
     }
     await page.screenshot({
@@ -189,7 +186,10 @@ test('H5 Payments: alert on the board, check an unpaid order, sort a problem', a
   await signIn(page);
   await expect(page.getByTestId('pay-alert')).toHaveCount(0);
   await page.getByRole('button', { name: 'Payment problem' }).click();
-  await page.getByRole('link', { name: /Payments/ }).first().click();
+  await page
+    .getByRole('link', { name: /Payments/ })
+    .first()
+    .click();
   await expect(page.getByTestId('pay-issue')).toContainText('Customer paid twice');
   const row = page.getByTestId('unpaid-row').filter({ hasText: 'Devi' });
   await expect(row).toContainText('1× Latte');
@@ -238,9 +238,9 @@ test('H6 add an item, change a price (confirming an unusual one), edit hours', a
   await form.getByLabel('Price (RM)').fill('12.50');
   await form.getByRole('button', { name: 'Save' }).click();
   await expect(form).toHaveCount(0);
-  await expect(
-    page.getByTestId('menu-row').filter({ hasText: 'House Latte' })
-  ).toContainText('RM 12.50');
+  await expect(page.getByTestId('menu-row').filter({ hasText: 'House Latte' })).toContainText(
+    'RM 12.50'
+  );
 
   await page.getByRole('button', { name: 'Online order hours' }).click();
   await form.getByLabel('No set hours').uncheck();
@@ -267,6 +267,7 @@ test('M1/H4 end of day: cash figures, payout note, end the day pauses, reminder 
   await page.reload();
   await page.evaluate(() => localStorage.removeItem('kopi-staff-shift-dismissed-v1'));
   await page.getByRole('link', { name: 'Orders' }).click();
+  await page.waitForURL(/\/staff$/);
   await page.reload();
   await expect(page.getByTestId('shift-online-warning')).toContainText('PAUSED');
 });
@@ -298,10 +299,15 @@ test('screenshots of the changed screens', async ({ page }, info) => {
   await shot('05-offline-scrolled');
   await page.getByRole('button', { name: controls.back }).click();
   await page.getByTestId('board-scroll').evaluate((el) => el.scrollTo(0, 0));
-  await card(page, 'A011').getByRole('button', { name: /Mark paid/ }).click();
+  await card(page, 'A011')
+    .getByRole('button', { name: /Mark paid/ })
+    .click();
   await shot('06-confirm-paid');
   await page.getByRole('button', { name: 'Not yet' }).click();
-  await page.getByRole('link', { name: /Payments/ }).first().click();
+  await page
+    .getByRole('link', { name: /Payments/ })
+    .first()
+    .click();
   await shot('07-payments');
   await page.getByRole('link', { name: 'Menu' }).click();
   await shot('08-menu');

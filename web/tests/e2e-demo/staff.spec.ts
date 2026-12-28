@@ -106,7 +106,9 @@ test('advance through every status with undo', async ({ page }) => {
   await hafiz.getByTestId('advance').click();
   await expect(page.getByTestId('toast')).toContainText('#A010 moved to Preparing');
   await expect(page.getByTestId('count-new')).toHaveText('2');
-  await page.getByRole('button', { name: 'Undo' }).click();
+  // offered twice: in the card's held place and in the toast
+  await expect(page.getByTestId('held-undo')).toBeVisible();
+  await page.getByTestId('toast').getByRole('button', { name: 'Undo' }).click();
   await expect(page.getByTestId('toast')).toContainText('#A010 moved back to Received');
   await expect(page.getByTestId('count-new')).toHaveText('3');
   await expect(hafiz).toBeVisible();

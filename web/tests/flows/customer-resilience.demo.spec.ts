@@ -86,7 +86,7 @@ test('C9 reopening the browser restores the cart and the order', async ({ page, 
   await ctx.close();
 });
 
-test('C10 two orders in a row from one phone → both tracked, the menu pill shows the latest', async ({
+test('C10 two orders in a row from one phone → both tracked, each with its own menu pill', async ({
   page
 }) => {
   await openMenu(page);
@@ -108,7 +108,7 @@ test('C10 two orders in a row from one phone → both tracked, the menu pill sho
   expect(tokenOf(page)).not.toBe(/\/order\/([0-9a-f]{48})/.exec(firstUrl)![1]);
 
   await page.getByTestId('order-more').click();
-  await expect(page.getByTestId('order-pill')).toContainText('#A014');
+  await expect(page.getByTestId('order-pill')).toContainText(['#A014', '#A013']); // both, newest first
 
   // both status pages still work and track their own order
   await page.goto(firstUrl);
@@ -118,7 +118,7 @@ test('C10 two orders in a row from one phone → both tracked, the menu pill sho
   await expect(page.getByTestId('order-no')).toHaveText('A014');
   await expect(page.getByTestId('status-line')).toContainText('Received');
 
-  // once the latest is collected, the pill falls back to the one still in progress
+  // once the latest is collected, only the one still in progress is left
   await baristaNext(page, 'Preparing');
   await baristaNext(page, 'Ready');
   await baristaNext(page, 'Collected');

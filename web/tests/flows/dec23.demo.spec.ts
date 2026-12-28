@@ -203,6 +203,7 @@ test.describe('staff board at 200 % on an iPad (landscape)', () => {
     await expect(more).toBeVisible();
     await tabs.evaluate((el) => (el.scrollLeft = el.scrollWidth));
     await expect(more).toHaveCount(0);
+    await tabs.scrollIntoViewIfNeeded(); // the demo bar takes most of this short window
     await expect(page.getByTestId('tab-done')).toBeInViewport({ ratio: 0.99 });
   });
 });
