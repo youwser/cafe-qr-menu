@@ -12,6 +12,7 @@
   // gets the same element back, so the transitions change nothing else on it).
   import { untrack } from 'svelte';
   import { formatSen } from '#lib/shared.ts';
+  import { resolve } from '$app/paths';
   import { glide, MOTION, ms } from '#lib/motion.ts';
   import type { OrderStatus } from '#lib/status.ts';
   import { ageLevel, methodShort, waitLabel } from '#lib/staff/format.ts';
@@ -30,8 +31,62 @@
   let cancelling = $state<BoardOrder | null>(null);
   let cancelBusy = $state(false);
   let resuming = $state(false);
+  let cancelHeight = 0;
+  /** The order waiting for "yes, I have the cash". */
+  let paying = $state<BoardOrder | null>(null);
+  let payPlace = $state<'top' | 'bottom'>('top');
 
-  const list = $derived(ordersForTab(staff.orders, staff.tab, staff.today));
+  // the list for this tab, plus the places held for cards that just left it
+  const list = $derived.by(() => {
+    const live = ordersForTab(staff.orders, staff.tab, staff.today);
+    const held = Object.values(staff.holds).filter((h) => h.tab === staff.tab);
+    if (!held.length) return live.map((order) => ({ order, held: null }));
+    const rows = [
+      ...live
+        .filter((o) => !staff.holds[o.id] || staff.holds[o.id]!.tab !== staff.tab)
+        .map((order) => ({ order, held: null })),
+      ...held.map((h) => ({ order: h.order, held: h }))
+    ];
+    return rows.sort((a, b) =>
+      staff.tab === 'done'
+        ? b.order.status_updated_at.localeCompare(a.order.status_updated_at)
+        : a.order.paid_at.localeCompare(b.order.paid_at)
+    );
+  });
+
+  // New orders that are out of sight below: say so (nothing moves to make room).
+  let belowCount = $state(0);
+  function checkBelow() {
+    const sc = document.querySelector('[data-testid="board-scroll"]');
+    if (!sc) return;
+    const limit = sc.getBoundingClientRect().bottom - 60;
+    belowCount = [...sc.querySelectorAll('.ocard.is-fresh')].filter(
+      (c) => c.getBoundingClientRect().top > limit
+    ).length;
+  }
+  $effect(() => {
+    const sc = document.querySelector('[data-testid="board-scroll"]');
+    sc?.addEventListener('scroll', checkBelow, { passive: true });
+    window.addEventListener('resize', checkBelow);
+    return () => {
+      sc?.removeEventListener('scroll', checkBelow);
+      window.removeEventListener('resize', checkBelow);
+    };
+  });
+  $effect(() => {
+    void list;
+    void staff.seen;
+    const raf = requestAnimationFrame(checkBelow);
+    return () => cancelAnimationFrame(raf);
+  });
+  function showBelow(e: MouseEvent) {
+    if (!staff.acceptTap(e)) return;
+    const sc = document.querySelector('[data-testid="board-scroll"]');
+    const limit = sc?.getBoundingClientRect().bottom ?? 0;
+    [...(sc?.querySelectorAll('.ocard.is-fresh') ?? [])]
+      .find((c) => c.getBoundingClientRect().top > limit - 60)
+      ?.scrollIntoView({ block: 'center' });
+  }
 
   // ---- card motion ----------------------------------------------------------------
   const RANK: Partial<Record<OrderStatus, number>> = {
@@ -92,6 +147,15 @@
   const showToMake = $derived(
     staff.tab === 'open' || staff.tab === 'new' || staff.tab === 'preparing'
   );
+  // while a place is held the strip keeps its height, or the cards below would jump up
+  let stripLock = $state(0);
+  let stripEl = $state<HTMLElement | null>(null);
+  const holding = $derived(Object.keys(staff.holds).length > 0);
+  $effect.pre(() => {
+    // runs before the DOM changes: the strip is still as she saw it
+    const lock = holding;
+    untrack(() => (stripLock = lock ? stripLock || (stripEl?.offsetHeight ?? 0) : 0));
+  });
   const label: Record<
     BoardTab,
     | 'staff.col.open'
@@ -238,16 +302,41 @@
     resuming = false;
   }
 
+  function askPaid(o: BoardOrder, tapY: number) {
+    payPlace = tapY > window.innerHeight / 2 ? 'top' : 'bottom';
+    paying = o;
+  }
+  function confirmPaid(e?: MouseEvent) {
+    if (!paying || !staff.acceptTap(e)) return;
+    const o = paying;
+    paying = null;
+    void staff.markPaid(o);
+  }
+
   async function confirmCancel(e?: MouseEvent) {
     if (!cancelling || cancelBusy || !staff.acceptTap(e)) return;
     cancelBusy = true;
-    await staff.cancel(cancelling);
+    await staff.cancel(cancelling, e?.detail ? cancelHeight : 0);
     cancelBusy = false;
     cancelling = null;
   }
 </script>
 
 <StaffHeader title={t('staff.orders')} board>
+  {#snippet below()}
+    {#if belowCount}
+      <button type="button" class="belowcue" data-testid="new-below" onclick={showBelow}
+        >{t('staff.below', { n: belowCount })}</button
+      >
+    {/if}
+  {/snippet}
+  {#if staff.attention}
+    <a class="paypill" data-testid="pay-alert" href={resolve('/staff/payments')}
+      ><Icon name="alert" size={18} stroke={2.2} />{t('staff.pay.button', {
+        n: staff.attention
+      })}</a
+    >
+  {/if}
   {#if staff.shiftStarted}
     <span class="shiftpill shiftpill--on" data-testid="shift-on"
       ><span class="s-dot"></span>{t('shift.on')}</span
@@ -335,8 +424,14 @@
   {:else}
     <!-- first full-width row of the grid: appearing with the cards, it moves nothing
          that was already on screen (no layout shift on load) -->
-    {#if toMake.length && showToMake}
-      <section class="tomake" aria-labelledby="tomake-h" data-testid="to-make">
+    {#if (toMake.length || stripLock) && showToMake}
+      <section
+        class="tomake"
+        aria-labelledby="tomake-h"
+        data-testid="to-make"
+        bind:this={stripEl}
+        style:min-height={stripLock ? `${stripLock}px` : undefined}
+      >
         <h2 class="tomake__h" id="tomake-h">{t('board.toMake')}</h2>
         <ul class="tomake__list" bind:this={toMakeList} id="tomake-list">
           {#each toMake as l (l.key)}
@@ -361,7 +456,7 @@
       </section>
     {/if}
     {#key staff.tab}
-      {#each list as order (order.id)}
+      {#each list as { order, held } (order.id)}
         <div
           class="cardslot"
           data-slot={order.id}
@@ -369,7 +464,38 @@
           in:cardIn={{ id: order.id }}
           out:cardOut={{ id: order.id }}
         >
-          <OrderCard {order} oncancel={(o) => (cancelling = o)} />
+          {#if held}
+            <!-- the card's place: no button where the card's buttons were -->
+            <div class="held" data-held={order.order_no} style:height="{held.height}px">
+              <p>
+                {held.to === 'cancelled'
+                  ? t('staff.held.cancelled', { no: order.order_no })
+                  : t('staff.held.moved', {
+                      no: order.order_no,
+                      status: t(`status.${held.to}`)
+                    })}
+              </p>
+              {#if staff.recent[order.id]?.to === held.to}
+                <button
+                  type="button"
+                  class="s-btn s-btn--ghost"
+                  data-testid="held-undo"
+                  onclick={(e) => {
+                    if (staff.acceptTap(e)) void staff.undo(order, held.to);
+                  }}>{t('board.undo')}</button
+                >
+              {/if}
+            </div>
+          {:else}
+            <OrderCard
+              {order}
+              oncancel={(o, h) => {
+                cancelHeight = h;
+                cancelling = o;
+              }}
+              onmarkpaid={askPaid}
+            />
+          {/if}
         </div>
       {:else}
         <div class="sempty">
@@ -383,7 +509,7 @@
 <CashOrderSheet open={cashOpen} onclose={() => (cashOpen = false)} />
 
 <ShiftPrompt
-  open={!staff.shiftStarted && !staff.shiftPromptDismissed && !cashOpen && !cancelling}
+  open={!staff.shiftStarted && !staff.shiftPromptDismissed && !cashOpen && !cancelling && !paying}
   ondismiss={() => staff.dismissShiftPrompt()}
 />
 
@@ -412,10 +538,70 @@
     {#if cancelling.payment_method !== 'cash'}
       <p class="confirm__sub">{t('cancel.onlineSub', { name: cancelling.pickup_name ?? '' })}</p>
     {/if}
+    {#if !cancelling.cash_pending}
+      <p class="confirm__sub">{t('staff.cancel.record')}</p>
+    {/if}
   {/if}
 </ConfirmDialog>
 
+<ConfirmDialog
+  open={!!paying}
+  place={payPlace}
+  primaryConfirm
+  title={t('staff.paid.title', { no: paying?.order_no ?? '' })}
+  confirmLabel={t('staff.paid.yes', { price: formatSen(paying?.total_sen ?? 0) })}
+  cancelLabel={t('staff.paid.no')}
+  onconfirm={confirmPaid}
+  oncancel={(e) => {
+    staff.acceptTap(e);
+    paying = null;
+  }}
+>
+  <p>{t('staff.paid.body', { price: formatSen(paying?.total_sen ?? 0) })}</p>
+</ConfirmDialog>
+
 <style>
+  .held {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 14px;
+    padding: 20px 16px;
+    border: 2px dashed var(--control);
+    border-radius: 24px;
+    text-align: center;
+    font-size: 1.125rem;
+    font-weight: 600;
+    overflow: hidden;
+  }
+  .paypill {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 48px;
+    padding: 0 18px;
+    border-radius: var(--pill);
+    background: var(--accent);
+    color: #fff;
+    font-weight: 700;
+    text-decoration: none;
+    white-space: nowrap;
+  }
+  .belowcue {
+    position: absolute;
+    top: 100%;
+    left: 50%;
+    transform: translateX(-50%);
+    min-height: 48px;
+    padding: 0 22px;
+    border-radius: var(--pill);
+    background: var(--ink);
+    color: var(--surface);
+    font-weight: 700;
+    white-space: nowrap;
+    box-shadow: var(--shadow-btn);
+  }
   .shiftpill {
     display: inline-flex;
     align-items: center;

@@ -13,7 +13,16 @@ import { t } from '#lib/i18n/index.svelte.ts';
 import { buildCatalog, formatSen, type PricingCatalog } from '#lib/shared.ts';
 import type { OrderStatus } from '#lib/status.ts';
 import { loadStaffApi } from './api.ts';
-import { chime, releaseWakeLock, requestWakeLock, unlockAudio, type WakeState } from './chime.ts';
+import { offlineDue, repeatDue } from './alerts.ts';
+import {
+  audioReady,
+  chime,
+  releaseWakeLock,
+  requestWakeLock,
+  resumeAudio,
+  unlockAudio,
+  type WakeState
+} from './chime.ts';
 import { businessDate, DEFAULT_TZ } from './format.ts';
 import {
   StaffError,
@@ -21,9 +30,12 @@ import {
   type CashOrderInput,
   type CashOrderResult,
   type ConnectionState,
+  type PaymentIssue,
+  type RefundOwed,
   type StaffApi,
   type StaffMenu,
-  type StaffSession
+  type StaffSession,
+  type UnpaidOrder
 } from './types.ts';
 
 /** 'open' = New + Preparing + Ready in one list (the lunch rush: no switching tabs). */
@@ -50,6 +62,15 @@ export const UNDO_WINDOW_MS = 50_000;
  * button slides under the finger; without this, a hurried double tap moved two orders.
  */
 export const TAP_GUARD_MS = 600;
+/**
+ * A card that leaves the list keeps its place (a plain note, no buttons under the finger)
+ * until she touches something else, or this long after her last card action.
+ */
+export const HOLD_MS = 6_000;
+/** "Undo paid" and "Undo refunded" stay as long as the server allows. */
+export const MONEY_UNDO_MS = 60_000;
+const RECONCILE_MS = 120_000;
+const ALERT_TICK_MS = 5_000;
 export const TAP_GUARD_PX = 80;
 const SAFETY_REFRESH_MS = 60_000;
 /** New orders the owner has opened or acted on, on this iPad (Q15). */
@@ -92,6 +113,15 @@ export interface RecentAdvance {
   at: number;
 }
 
+export interface Hold {
+  /** The order as it was when it left (number, place in the list). */
+  order: BoardOrder;
+  tab: BoardTab;
+  to: OrderStatus;
+  /** Height of the card, so nothing below it moves. */
+  height: number;
+}
+
 export interface Toast {
   id: number;
   message: string;
@@ -117,7 +147,9 @@ export function ordersForTab(orders: readonly BoardOrder[], tab: BoardTab, today
   if (tab === 'done') {
     return orders
       .filter(
-        (o) => (o.status === 'collected' || o.status === 'cancelled') && o.business_date === today
+        (o) =>
+          (o.status === 'collected' || o.status === 'cancelled') &&
+          (o.business_date === today || (o.status === 'collected' && o.cash_pending))
       )
       .sort((a, b) => b.status_updated_at.localeCompare(a.status_updated_at));
   }
@@ -165,6 +197,16 @@ class StaffStore {
   /** Orders advanced from this iPad recently: each card offers its own undo. */
   recent = $state<Record<string, RecentAdvance>>({});
   toast = $state<Toast | null>(null);
+  holds = $state<Record<string, Hold>>({});
+  /** Orders marked paid here in the last 60 s (the card and Sales offer Undo). */
+  paidRecent = $state<Record<string, BoardOrder>>({});
+  /** Refunds ticked off here in the last 60 s. */
+  refundedRecent = $state<Record<string, RefundOwed>>({});
+  issues = $state<PaymentIssue[]>([]);
+  unpaid = $state<UnpaidOrder[]>([]);
+  refunds = $state<RefundOwed[]>([]);
+  /** Things on the Payments screen that need her. */
+  attention = $derived(this.issues.length + this.refunds.length);
   /** Order ids the owner has seen (opened, advanced, cancelled, created). */
   seen = $state<Record<string, true>>(loadSeen());
 
@@ -203,6 +245,15 @@ class StaffStore {
   #recentTimers = new Map<string, ReturnType<typeof setTimeout>>();
 
   #initing: Promise<void> | null = null;
+  #holdTimer: ReturnType<typeof setTimeout> | undefined;
+  #paidTimers = new Map<string, ReturnType<typeof setTimeout>>();
+  #refundTimers = new Map<string, ReturnType<typeof setTimeout>>();
+  #paySeq = 0;
+  /** New orders nobody has touched or seen yet: id -> arrival time (they keep chiming). */
+  #unheard = new Map<string, number>();
+  #lastAlert = 0;
+  #offlineSince: number | null = null;
+  #lastOfflineSound: number | null = null;
 
   /** Load the adapter and the session. Safe to call again: callers share one load. */
   init(): Promise<void> {
@@ -214,7 +265,15 @@ class StaffStore {
   }
 
   async #init(): Promise<void> {
-    if (typeof document !== 'undefined')
+    if (typeof document !== 'undefined') {
+      // she touched the iPad: she is here, stop repeating the new-order sound
+      document.addEventListener('pointerdown', () => this.#unheard.clear(), true);
+      // a tap anywhere else lets the held places go (after that tap has done its work)
+      document.addEventListener('click', (e) => {
+        if (e.detail === 0 || this.#curTap?.action) return;
+        if (e.target instanceof Element && e.target.closest('[data-held]')) return;
+        this.releaseHolds();
+      });
       document.addEventListener(
         'click',
         (e) => {
@@ -224,6 +283,7 @@ class StaffStore {
         },
         true
       );
+    }
     const api = await loadStaffApi();
     this.api = api;
     this.session = await api.getSession().catch(() => null);
@@ -285,16 +345,24 @@ class StaffStore {
           if (s === 'live') {
             this.everLive = true;
             void this.refreshAll(); // (re)connected: fetch everything so nothing is missed
+            void this.reconcile();
           }
         }
       })
     );
 
     const clock = setInterval(() => (this.now = Date.now()), CLOCK_MS);
-    const safety = setInterval(() => void this.refreshBoard(), SAFETY_REFRESH_MS);
+    const safety = setInterval(() => {
+      void this.refreshBoard();
+      void this.refreshPayments();
+    }, SAFETY_REFRESH_MS);
+    const reconcile = setInterval(() => void this.reconcile(), RECONCILE_MS);
+    const alerts = setInterval(() => this.#alertTick(), ALERT_TICK_MS);
     this.#stops.push(
       () => clearInterval(clock),
-      () => clearInterval(safety)
+      () => clearInterval(safety),
+      () => clearInterval(reconcile),
+      () => clearInterval(alerts)
     );
 
     if (typeof document !== 'undefined') {
@@ -302,7 +370,11 @@ class StaffStore {
         if (document.visibilityState !== 'visible') return;
         this.now = Date.now();
         void this.refreshAll();
-        if (this.shiftStarted) void requestWakeLock().then((w) => (this.wake = w));
+        void this.reconcile();
+        if (this.shiftStarted) {
+          void requestWakeLock().then((w) => (this.wake = w));
+          void resumeAudio().then((ok) => (this.soundOk = ok));
+        }
       };
       // Back online: refetch, then show what the live subscription last reported. If the
       // socket survived a short drop it is still 'live' and emits nothing new, so the
@@ -331,7 +403,167 @@ class StaffStore {
   }
 
   async refreshAll(): Promise<void> {
-    await Promise.all([this.refreshMenu(), this.refreshBoard()]);
+    await Promise.all([this.refreshMenu(), this.refreshBoard(), this.refreshPayments()]);
+  }
+
+  async refreshPayments(): Promise<void> {
+    if (!this.api || !this.session) return;
+    const seq = ++this.#paySeq;
+    try {
+      const [issues, unpaid, refunds] = await Promise.all([
+        this.api.listPaymentIssues(),
+        this.api.listUnpaidOrders(),
+        this.api.listRefundsOwed()
+      ]);
+      if (seq !== this.#paySeq) return;
+      this.issues = issues;
+      this.unpaid = unpaid;
+      this.refunds = refunds;
+    } catch (e) {
+      if (seq === this.#paySeq) this.#handle(e, { silent: true });
+    }
+  }
+
+  /** Ask the gateway about unpaid orders (safety net for lost webhooks). Quiet. */
+  async reconcile(): Promise<void> {
+    if (!this.api || !this.session || this.#browserOffline() || this.connection === 'offline')
+      return;
+    try {
+      const r = await this.api.reconcilePayments();
+      if (r.paid) await this.refreshBoard();
+      if (r.checked) await this.refreshPayments();
+    } catch {
+      /* quiet: the next round tries again */
+    }
+  }
+
+  /** The Payments screen's "Check payment". Null when the check itself failed. */
+  async checkPayment(orderId: string) {
+    if (!this.api || this.#blocked() || this.busy[orderId]) return null;
+    this.#setBusy(orderId, true);
+    try {
+      const r = await this.api.reconcilePayments(orderId);
+      return r.state ?? (r.paid ? 'paid' : 'unpaid');
+    } catch (e) {
+      this.#handle(e);
+      return null;
+    } finally {
+      this.#setBusy(orderId, false);
+      void this.refreshBoard();
+      void this.refreshPayments();
+    }
+  }
+
+  async markRefunded(r: RefundOwed): Promise<void> {
+    if (!this.api || this.#blocked() || this.busy[r.order_id]) return;
+    this.#setBusy(r.order_id, true);
+    try {
+      await this.api.markRefundDone(r.order_id);
+      this.#keep(this.#refundTimers, r.order_id, () => this.#setRefunded(r.order_id, null));
+      this.#setRefunded(r.order_id, r);
+      await this.refreshPayments();
+    } catch (e) {
+      this.#handle(e);
+    } finally {
+      this.#setBusy(r.order_id, false);
+    }
+  }
+
+  async undoRefunded(r: RefundOwed): Promise<void> {
+    if (!this.api || this.#blocked() || this.busy[r.order_id]) return;
+    this.#setBusy(r.order_id, true);
+    try {
+      await this.api.undoMarkRefundDone(r.order_id);
+      this.#setRefunded(r.order_id, null);
+      await this.refreshPayments();
+    } catch (e) {
+      this.#handle(e);
+    } finally {
+      this.#setBusy(r.order_id, false);
+    }
+  }
+
+  #setRefunded(id: string, r: RefundOwed | null) {
+    const next = { ...this.refundedRecent };
+    if (r) next[id] = r;
+    else delete next[id];
+    this.refundedRecent = next;
+  }
+
+  async resolveIssue(id: string): Promise<void> {
+    if (!this.api || this.#blocked()) return;
+    try {
+      await this.api.resolvePaymentIssue(id);
+      await this.refreshPayments();
+    } catch (e) {
+      this.#handle(e);
+    }
+  }
+
+  #keep(timers: Map<string, ReturnType<typeof setTimeout>>, id: string, drop: () => void) {
+    clearTimeout(timers.get(id));
+    timers.set(id, setTimeout(drop, MONEY_UNDO_MS));
+  }
+
+  // ---- held places ----------------------------------------------------------
+  #hold(o: BoardOrder, to: OrderStatus, height: number) {
+    this.holds = { ...this.holds, [o.id]: { order: o, tab: this.tab, to, height } };
+    clearTimeout(this.#holdTimer);
+    this.#holdTimer = setTimeout(() => this.releaseHolds(), HOLD_MS);
+  }
+
+  #unhold(id: string) {
+    if (!this.holds[id]) return;
+    const next = { ...this.holds };
+    delete next[id];
+    this.holds = next;
+  }
+
+  releaseHolds(): void {
+    clearTimeout(this.#holdTimer);
+    if (Object.keys(this.holds).length) this.holds = {};
+  }
+
+  // ---- offline --------------------------------------------------------------
+  #browserOffline(): boolean {
+    return typeof navigator !== 'undefined' && navigator.onLine === false;
+  }
+
+  /** No internet at all: say so and do nothing, so nothing looks saved when it is not. */
+  #blocked(): boolean {
+    if (!this.#browserOffline()) return false;
+    this.showToast(t('staff.offline.notSaved'), { kind: 'error' });
+    return true;
+  }
+
+  // ---- alerts ---------------------------------------------------------------
+  /** Repeat the new-order sound, sound the offline alarm, and check the sound works. */
+  #alertTick(): void {
+    const now = Date.now();
+    if (!this.reconnecting) {
+      this.#offlineSince = null;
+      this.#lastOfflineSound = null;
+    } else this.#offlineSince ??= now;
+
+    for (const id of [...this.#unheard.keys()]) {
+      const o = this.orders.find((x) => x.id === id);
+      if (!o || !this.isNew(o)) this.#unheard.delete(id);
+    }
+    if (!this.shiftStarted) return;
+    this.soundOk = audioReady();
+    if (!this.soundOk) return;
+    if (this.#offlineSince !== null) {
+      if (offlineDue(now, this.#offlineSince, this.#lastOfflineSound)) {
+        this.#lastOfflineSound = now;
+        chime({ offline: true });
+      }
+    } else if (this.#unheard.size) {
+      const since = Math.max(...this.#unheard.values());
+      if (repeatDue(now, since, Math.max(this.#lastAlert, since))) {
+        this.#lastAlert = now;
+        chime();
+      }
+    }
   }
 
   async refreshMenu(): Promise<void> {
@@ -357,12 +589,16 @@ class StaffStore {
       );
       for (const o of orders) this.#known.add(o.id);
       if (!this.#firstLoad && fresh.length) {
-        if (this.shiftStarted) chime();
         const at = Date.now();
+        for (const o of fresh) this.#unheard.set(o.id, at);
+        this.#lastAlert = at;
+        if (this.shiftStarted) this.soundOk = chime();
         this.arrived = { ...this.arrived, ...Object.fromEntries(fresh.map((o) => [o.id, at])) };
       }
       this.#firstLoad = false;
-      this.orders = orders;
+      // an earlier day's cash order just marked paid stays in the list while Undo lasts
+      const have = new Set(orders.map((o) => o.id));
+      this.orders = [...orders, ...Object.values(this.paidRecent).filter((o) => !have.has(o.id))];
       // forget seen ids of orders that left the board (keeps the stored list small)
       const ids = new Set(orders.map((o) => o.id));
       const kept = Object.keys(this.seen).filter((id) => ids.has(id));
@@ -385,7 +621,7 @@ class StaffStore {
   async startShift(): Promise<void> {
     const sound = unlockAudio();
     this.soundOk = await sound;
-    if (this.soundOk) chime({ check: true });
+    if (this.soundOk) this.soundOk = chime({ check: true });
     this.wake = await requestWakeLock();
     this.shiftStarted = true;
   }
@@ -447,25 +683,39 @@ class StaffStore {
     this.busy = next;
   }
 
-  async advance(o: BoardOrder): Promise<void> {
+  /** `height`: the tapped card's height; its place is kept if it leaves the list. */
+  async advance(o: BoardOrder, height = 0): Promise<void> {
     const next = NEXT[o.status];
-    if (!next || this.busy[o.id] || !this.api) return;
+    if (!next || this.busy[o.id] || !this.api || this.#blocked()) return;
     const from = o.status;
     this.markSeen(o.id);
     this.#setBusy(o.id, true);
-    this.#patch(o.id, { status: next, status_updated_at: new Date().toISOString() });
+    // only a healthy connection shows the change before the server says yes
+    const early = this.connection === 'live';
+    const apply = () => {
+      if (height && !(this.tab === 'open' && next !== 'collected')) this.#hold(o, next, height);
+      this.#patch(o.id, { status: next, status_updated_at: new Date().toISOString() });
+    };
+    if (early) apply();
     try {
       await this.api.advance(o.id, from);
+      if (!early) apply();
       this.#remember(o.id, { from, to: next, at: Date.now() });
       this.showToast(t('board.moved', { no: o.order_no, status: t(`status.${next}`) }), {
         undo: () => void this.undo(o, next)
       });
     } catch (e) {
+      if (early) this.#rollback(o);
       this.#handle(e);
       void this.refreshBoard();
     } finally {
       this.#setBusy(o.id, false);
     }
+  }
+
+  #rollback(o: BoardOrder) {
+    this.#unhold(o.id);
+    this.#patch(o.id, { status: o.status, status_updated_at: o.status_updated_at });
   }
 
   /** The undo this card can offer now, if any (same status as we left it, within the window). */
@@ -488,13 +738,15 @@ class StaffStore {
     this.recent = next;
   }
 
-  async undo(o: BoardOrder, current: OrderStatus): Promise<void> {
-    if (!this.api || this.busy[o.id]) return;
+  async undo(o: BoardOrder, current: OrderStatus, height = 0): Promise<void> {
+    if (!this.api || this.busy[o.id] || this.#blocked()) return;
     if (this.toast?.undo) this.dismissToast();
     this.#remember(o.id, null);
+    this.#unhold(o.id);
     this.#setBusy(o.id, true);
     try {
       const prev = await this.api.undoAdvance(o.id, current);
+      if (height && this.tab !== 'open') this.#hold(o, prev, height);
       this.#patch(o.id, { status: prev });
       this.showToast(t('board.undone', { no: o.order_no, status: t(`status.${prev}`) }));
     } catch (e) {
@@ -505,14 +757,22 @@ class StaffStore {
     }
   }
 
-  async cancel(o: BoardOrder): Promise<boolean> {
-    if (!this.api) return false;
+  async cancel(o: BoardOrder, height = 0): Promise<boolean> {
+    if (!this.api || this.#blocked()) return false;
     this.markSeen(o.id);
     this.#setBusy(o.id, true);
     try {
-      await this.api.cancel(o.id);
-      this.#patch(o.id, { status: 'cancelled', status_updated_at: new Date().toISOString() });
+      const { refund_required } = await this.api.cancel(o.id);
+      if (height && this.tab !== 'done') this.#hold(o, 'cancelled', height);
+      this.#patch(o.id, {
+        status: 'cancelled',
+        status_updated_at: new Date().toISOString(),
+        refund_status: refund_required ? 'owed' : null,
+        refund_sen: refund_required ? o.total_sen : null
+      });
+      this.#setPaidRecent(o.id, null);
       this.showToast(t('board.cancelled', { no: o.order_no }));
+      void this.refreshPayments();
       return true;
     } catch (e) {
       this.#handle(e);
@@ -523,12 +783,15 @@ class StaffStore {
     }
   }
 
+  /** Only ever called from a confirm step: money never moves on one tap. */
   async markPaid(o: BoardOrder): Promise<void> {
-    if (!this.api || this.busy[o.id]) return;
+    if (!this.api || this.busy[o.id] || this.#blocked()) return;
     this.markSeen(o.id);
     this.#setBusy(o.id, true);
     try {
       await this.api.markCashPaid(o.id);
+      this.#keep(this.#paidTimers, o.id, () => this.#setPaidRecent(o.id, null));
+      this.#setPaidRecent(o.id, { ...o, cash_pending: false });
       this.#patch(o.id, { cash_pending: false });
       this.showToast(t('board.markedPaid', { no: o.order_no }), {
         undo: () => void this.undoMarkPaid(o)
@@ -541,13 +804,14 @@ class StaffStore {
     }
   }
 
-  /** The Mark paid toast's Undo: back to "not paid" (the server allows 60 s). */
+  /** Back to "not paid" (the server allows 60 s). */
   async undoMarkPaid(o: BoardOrder): Promise<void> {
-    if (!this.api || this.busy[o.id]) return;
+    if (!this.api || this.busy[o.id] || this.#blocked()) return;
     if (this.toast?.undo) this.dismissToast();
     this.#setBusy(o.id, true);
     try {
       await this.api.undoMarkCashPaid(o.id);
+      this.#setPaidRecent(o.id, null);
       this.#patch(o.id, { cash_pending: true });
       this.showToast(t('board.unmarkedPaid', { no: o.order_no }));
     } catch (e) {
@@ -558,9 +822,17 @@ class StaffStore {
     }
   }
 
+  #setPaidRecent(id: string, o: BoardOrder | null) {
+    const next = { ...this.paidRecent };
+    if (o) next[id] = o;
+    else delete next[id];
+    this.paidRecent = next;
+  }
+
   /** Throws StaffError for the sheet to show (auth errors also end the session). */
   async createCashOrder(input: CashOrderInput): Promise<CashOrderResult> {
     if (!this.api) throw new StaffError('unknown');
+    if (this.#browserOffline()) throw new StaffError('network');
     try {
       const r = await this.api.createCashOrder(input);
       this.#known.add(r.order_id);
@@ -587,7 +859,7 @@ class StaffStore {
    * on a long list is easy); the Undo itself only confirms.
    */
   async setSoldOut(itemId: string, soldOut: boolean, opts: { undo?: boolean } = {}): Promise<void> {
-    if (!this.api || !this.menu) return;
+    if (!this.api || !this.menu || this.#blocked()) return;
     const item = this.menu.items.find((i) => i.id === itemId);
     if (!item) return;
     if (this.toast?.undo) this.dismissToast();
@@ -606,6 +878,10 @@ class StaffStore {
           : { undo: () => void this.setSoldOut(itemId, !soldOut, { undo: false }) }
       );
     } catch (e) {
+      this.menu = {
+        ...this.menu!,
+        items: this.menu!.items.map((i) => (i.id === itemId ? item : i))
+      };
       this.#handle(e);
       void this.refreshMenu();
     }
@@ -620,7 +896,7 @@ class StaffStore {
     featured: boolean,
     opts: { undo?: boolean } = {}
   ): Promise<void> {
-    if (!this.api || !this.menu) return;
+    if (!this.api || !this.menu || this.#blocked()) return;
     const item = this.menu.items.find((i) => i.id === itemId);
     if (!item) return;
     if (this.toast?.undo) this.dismissToast();
@@ -645,15 +921,31 @@ class StaffStore {
   }
 
   async setOnlinePaused(paused: boolean, opts: { toast?: boolean } = {}): Promise<void> {
-    if (!this.api || !this.menu) return;
+    if (!this.api || !this.menu || this.#blocked()) return;
+    const was = this.menu.onlinePaused;
     this.#menuSeq++;
     this.menu = { ...this.menu, onlinePaused: paused };
     try {
       await this.api.setOnlinePaused(paused);
       if (opts.toast) this.showToast(t(paused ? 'menuMgr.pausedToast' : 'menuMgr.resumedToast'));
     } catch (e) {
+      this.menu = { ...this.menu!, onlinePaused: was };
       this.#handle(e);
       void this.refreshMenu();
+    }
+  }
+
+  /** Menu and shop edits: true when saved. The form stays open (and filled) if not. */
+  async save(act: (api: StaffApi) => Promise<unknown>): Promise<boolean> {
+    if (!this.api || this.#blocked()) return false;
+    try {
+      await act(this.api);
+      await this.refreshMenu();
+      this.showToast(t('staff.saved'));
+      return true;
+    } catch (e) {
+      this.#handle(e);
+      return false;
     }
   }
 
@@ -697,6 +989,17 @@ class StaffStore {
     this.lastSync = null;
     this.arrived = {};
     for (const id of [...this.#recentTimers.keys()]) this.#remember(id, null);
+    this.releaseHolds();
+    for (const timers of [this.#paidTimers, this.#refundTimers]) {
+      for (const id of timers.values()) clearTimeout(id);
+      timers.clear();
+    }
+    this.paidRecent = {};
+    this.refundedRecent = {};
+    this.issues = [];
+    this.unpaid = [];
+    this.refunds = [];
+    this.#unheard.clear();
   }
 
   dispose(): void {
@@ -717,7 +1020,11 @@ export function errorMessage(err: StaffError, menu: StaffMenu | null): string {
     case 'item_unavailable':
       return t('err.item_unavailable', { name: itemName() });
     case 'network':
-      return t('err.network');
+      return t('staff.offline.notSaved');
+    case 'invalid_menu_item':
+      return t('staff.err.menuItem');
+    case 'invalid_settings':
+      return t('staff.err.settings');
     case 'forbidden':
       return t('err.forbidden');
     default:

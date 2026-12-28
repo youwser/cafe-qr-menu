@@ -3,6 +3,7 @@
   // reload, when sound and wake lock need a fresh tap). "Not now" hides it until the
   // next sign-in or reload; the top bar's "Shift off" pill still starts the shift in one tap.
   import { t } from '#lib/i18n/index.svelte.ts';
+  import { closedByHours } from '../hours.ts';
   import { staff } from '../store.svelte.ts';
   import Icon from './Icon.svelte';
 
@@ -10,6 +11,10 @@
 
   let dlg = $state<HTMLDialogElement | null>(null);
   let starting = $state(false);
+  const paused = $derived(!!staff.menu?.onlinePaused);
+  const closed = $derived(
+    !paused && closedByHours(staff.menu?.shop.online_hours, staff.now, staff.tz)
+  );
 
   $effect(() => {
     if (!dlg) return;
@@ -47,6 +52,21 @@
   <h2 id="shift-title" class="s-dialog__title shift__title">{t('shift.title')}</h2>
   <p id="shift-lead" class="shift__lead">{t('shift.lead')}</p>
 
+  {#if paused || closed}
+    <div class="shift__warn" data-testid="shift-online-warning">
+      <b>{paused ? t('staff.shift.paused') : t('staff.shift.closed')}</b>
+      {#if paused}
+        <button
+          type="button"
+          class="s-btn s-btn--ghost"
+          onclick={(e) => {
+            if (staff.acceptTap(e)) void staff.setOnlinePaused(false, { toast: true });
+          }}>{t('staff.shift.turnOn')}</button
+        >
+      {/if}
+    </div>
+  {/if}
+
   <ul class="shift__list">
     <li>
       <span class="shift__ic"><Icon name="speaker" size={24} stroke={1.6} /></span>
@@ -76,6 +96,17 @@
 </dialog>
 
 <style>
+  .shift__warn {
+    margin-top: 16px;
+    padding: 12px 16px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    border-radius: var(--radius-sm);
+    background: var(--caramel);
+    font-size: 1.0625rem;
+  }
   .shift {
     width: min(540px, calc(100% - 32px));
     padding: 44px 48px 36px;

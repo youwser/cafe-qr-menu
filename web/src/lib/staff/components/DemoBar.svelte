@@ -18,6 +18,9 @@
       <button type="button" onclick={() => controls.simulateOnlineOrder()}
         >{t('demo.simulateOrder')}</button
       >
+      <button type="button" onclick={() => controls.simulatePaymentProblem()}
+        >{t('staff.demo.problem')}</button
+      >
       {#if offline}
         <button
           type="button"

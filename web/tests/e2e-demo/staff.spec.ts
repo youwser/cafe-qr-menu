@@ -92,6 +92,7 @@ test('new cash order with drink options: running total, unpaid, mark paid', asyn
   await expect(c).toContainText('“At the window”');
   await expect(c.getByTestId('pay-badge')).toHaveText('Not paid · Cash');
   await c.getByRole('button', { name: 'Mark paid' }).click();
+  await page.getByRole('button', { name: /Yes, I have RM/ }).click();
   await expect(c.getByTestId('pay-badge')).toHaveText('Paid · Cash');
   await expect(c.getByRole('button', { name: 'Mark paid' })).toHaveCount(0);
 });

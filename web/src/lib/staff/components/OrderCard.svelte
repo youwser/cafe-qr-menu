@@ -5,6 +5,7 @@
   import {
     ageLabel,
     ageLevel,
+    businessDate,
     clockTime,
     methodShort,
     optionSummary,
@@ -14,10 +15,27 @@
   import type { BoardOrder } from '../types.ts';
   import Icon from './Icon.svelte';
 
-  let { order, oncancel }: { order: BoardOrder; oncancel: (o: BoardOrder) => void } = $props();
+  let {
+    order,
+    oncancel,
+    onmarkpaid
+  }: {
+    order: BoardOrder;
+    /** `height`: this card, to keep its place if it leaves the list. */
+    oncancel: (o: BoardOrder, height: number) => void;
+    /** Opens the confirm step, away from where she tapped. */
+    onmarkpaid: (o: BoardOrder, tapY: number) => void;
+  } = $props();
 
   const open = $derived(['received', 'preparing', 'ready'].includes(order.status));
   const busy = $derived(!!staff.busy[order.id]);
+  // the server lets her cancel a collected order the same day or the day after
+  const refundable = $derived(
+    order.status === 'collected' &&
+      (order.business_date === staff.today ||
+        order.business_date === businessDate(staff.now - 86_400_000, staff.tz))
+  );
+  const paidUndo = $derived(!!staff.paidRecent[order.id] && !order.cash_pending);
   // NEW until the owner opens or acts on it (Q15), however long it has waited
   const fresh = $derived(staff.isNew(order));
   // waiting time (Q12): only while the order is still to be made (New / Preparing);
@@ -65,18 +83,26 @@
     await p;
   }
 
+  /** Keyboard activation keeps the plain behaviour (focus moves to the next card). */
+  const heightFor = (e: MouseEvent) => (e.detail === 0 ? 0 : (el?.offsetHeight ?? 0));
   function onAdvance(e: MouseEvent) {
     if (!staff.acceptTap(e)) return;
-    void keepFocus(() => staff.advance(order));
+    const h = heightFor(e);
+    void keepFocus(() => staff.advance(order, h));
   }
   function onMarkPaid(e: MouseEvent) {
     if (!staff.acceptTap(e)) return;
-    void staff.markPaid(order);
+    staff.markSeen(order.id);
+    onmarkpaid(order, e.clientY);
+  }
+  function onUndoPaid(e: MouseEvent) {
+    if (!staff.acceptTap(e)) return;
+    void staff.undoMarkPaid(order);
   }
   function onCancel(e: MouseEvent) {
     if (!staff.acceptTap(e)) return;
     menuOpen = false;
-    oncancel(order);
+    oncancel(order, heightFor(e));
   }
   // Opening the menu is harmless and not a board action: no tap guard here, or the
   // quick "More → Cancel order" taps (close together) would count as a double tap.
@@ -105,7 +131,8 @@
   });
   function onUndo(e: MouseEvent) {
     if (!staff.acceptTap(e) || !undo) return;
-    void keepFocus(() => staff.undo(order, order.status));
+    const h = heightFor(e);
+    void keepFocus(() => staff.undo(order, order.status, h));
   }
 
   const stageKey = $derived(
@@ -142,7 +169,7 @@
     <h2 class="ono" id="h-{order.id}">{order.order_no}</h2>
     {#if fresh}<span class="newtag">{t('board.newTag')}</span>{/if}
     <span class="ometa" data-level={level} data-testid="card-age">{age}</span>
-    {#if open}
+    {#if open || refundable}
       <div class="omore">
         <button
           type="button"
@@ -158,7 +185,9 @@
         {#if menuOpen}
           <div class="omore__menu" id="more-{order.id}">
             <button type="button" class="omore__item" disabled={busy} onclick={onCancel}
-              ><Icon name="close" size={18} />{t('board.cancel')}</button
+              ><Icon name="close" size={18} />{open
+                ? t('board.cancel')
+                : t('staff.cancel.collected')}</button
             >
           </div>
         {/if}
@@ -210,6 +239,9 @@
         data-testid="advance"
         onclick={onAdvance}>{t(advanceKey)}</button
       >
+      {#if busy && staff.connection !== 'live'}<p class="osaving" role="status">
+          {t('staff.offline.saving')}
+        </p>{/if}
       {#if order.cash_pending}
         <button
           type="button"
@@ -221,6 +253,11 @@
       {/if}
     </div>
     <div class="ocancel">
+      {#if paidUndo}
+        <button type="button" class="s-link oundo" disabled={busy} onclick={onUndoPaid}
+          ><Icon name="undo" size={18} />{t('staff.paid.undo')}</button
+        >
+      {/if}
       {#if undo}
         <button
           type="button"
@@ -259,6 +296,11 @@
           })}</button
         >
       {/if}
+      {#if paidUndo}
+        <button type="button" class="s-link oundo" disabled={busy} onclick={onUndoPaid}
+          ><Icon name="undo" size={18} />{t('staff.paid.undo')}</button
+        >
+      {/if}
       {#if order.cash_pending && order.status !== 'cancelled'}
         <button
           type="button"
@@ -276,7 +318,7 @@
   .ocard {
     display: flex;
     flex-direction: column;
-    padding: 24px;
+    padding: 18px 18px 20px;
     border-radius: 24px;
     background: var(--surface);
     box-shadow: var(--shadow-soft);
@@ -414,7 +456,7 @@
     gap: 8px 12px;
   }
   .oname {
-    font-size: 1.0625rem;
+    font-size: 1.1875rem;
     font-weight: 500;
     line-height: 1.3;
     overflow-wrap: break-word;
@@ -451,38 +493,42 @@
     text-transform: uppercase;
   }
   .olines {
-    margin-top: 16px;
-    padding-top: 14px;
+    margin-top: 10px;
+    padding-top: 8px;
     border-top: 1px solid var(--line-soft);
     display: flex;
     flex-direction: column;
-    gap: 12px;
+    gap: 6px;
   }
   .olines li {
-    font-size: 1rem;
-    line-height: 1.4;
+    font-size: 1.25rem;
+    line-height: 1.3;
     overflow-wrap: anywhere;
   }
   .olines .q {
-    font-weight: 600;
+    font-weight: 700;
   }
   .olines small {
     display: block;
-    margin-top: 2px;
-    font-size: 1rem;
-    color: var(--ink2);
+    font-size: 1.125rem;
+    font-weight: 500;
+    color: var(--ink);
   }
   .onote {
-    margin-top: 14px;
-    padding: 10px 14px;
+    margin-top: 8px;
+    padding: 6px 12px;
     border-radius: var(--radius-sm);
     background: var(--bg);
-    font-size: 1rem;
-    line-height: 1.45;
+    font-size: 1.125rem;
+    line-height: 1.35;
     overflow-wrap: anywhere;
   }
+  .osaving {
+    text-align: center;
+    font-weight: 600;
+  }
   .ofoot {
-    margin-top: 16px;
+    margin-top: 10px;
     display: flex;
     justify-content: space-between;
     font-size: 1rem;
@@ -494,7 +540,7 @@
     font-weight: 600;
   }
   .oact {
-    margin-top: 18px;
+    margin-top: 12px;
     display: flex;
     flex-direction: column;
     gap: 16px;
@@ -504,7 +550,7 @@
     font-size: 1rem;
   }
   .ocancel {
-    margin-top: 16px;
+    margin-top: 8px;
     display: flex;
     flex-wrap: wrap;
     justify-content: center;

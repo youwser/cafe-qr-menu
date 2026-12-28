@@ -11,6 +11,8 @@
     confirmLabel,
     cancelLabel,
     busy = false,
+    place,
+    primaryConfirm = false,
     onconfirm,
     oncancel,
     children
@@ -22,6 +24,10 @@
     confirmLabel: string;
     cancelLabel: string;
     busy?: boolean;
+    /** Away from the finger: the half of the screen she did not just tap. */
+    place?: 'top' | 'bottom';
+    /** The action is the normal, expected one (money received): it is the big button. */
+    primaryConfirm?: boolean;
     /** Receives the click so callers can apply the double-tap guard. */
     onconfirm: (e?: MouseEvent) => void;
     oncancel: (e?: MouseEvent) => void;
@@ -40,6 +46,8 @@
 <dialog
   bind:this={dlg}
   class="s-dialog confirm"
+  class:at-top={place === 'top'}
+  class:at-bottom={place === 'bottom'}
   aria-labelledby="confirm-title"
   aria-describedby="confirm-body"
   oncancel={(e) => {
@@ -51,16 +59,43 @@
   <h2 id="confirm-title" class="s-dialog__title" class:has-eyebrow={!!eyebrow}>{title}</h2>
   <div class="confirm__body" id="confirm-body">{@render children()}</div>
   <div class="confirm__acts">
-    <button type="button" class="s-btn s-btn--block" onclick={(e) => oncancel(e)}
-      >{cancelLabel}</button
-    >
-    <button type="button" class="confirm__danger" disabled={busy} onclick={(e) => onconfirm(e)}
-      >{confirmLabel}</button
-    >
+    {#if primaryConfirm}
+      <button type="button" class="s-btn s-btn--block" disabled={busy} onclick={(e) => onconfirm(e)}
+        >{confirmLabel}</button
+      >
+      <button type="button" class="confirm__danger" onclick={(e) => oncancel(e)}
+        >{cancelLabel}</button
+      >
+    {:else}
+      <button type="button" class="s-btn s-btn--block" onclick={(e) => oncancel(e)}
+        >{cancelLabel}</button
+      >
+      <button type="button" class="confirm__danger" disabled={busy} onclick={(e) => onconfirm(e)}
+        >{confirmLabel}</button
+      >
+    {/if}
   </div>
 </dialog>
 
 <style>
+  .confirm.at-top {
+    margin-top: 12px;
+    margin-bottom: auto;
+    max-height: calc(50% - 16px);
+    padding-top: 24px;
+    padding-bottom: 16px;
+  }
+  .confirm.at-bottom {
+    margin-top: auto;
+    margin-bottom: 12px;
+    max-height: calc(50% - 16px);
+    padding-top: 24px;
+    padding-bottom: 16px;
+  }
+  .at-top .confirm__acts,
+  .at-bottom .confirm__acts {
+    margin-top: 16px;
+  }
   .has-eyebrow {
     margin-top: 10px;
   }

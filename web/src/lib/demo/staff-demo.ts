@@ -6,7 +6,14 @@
  * owner-only writes, server pricing via the shared pricing mirror, order numbers per
  * business day) but nothing here is a security boundary.
  */
-import { buildCatalog, cleanText, charLength, LIMITS, OrderError, priceLines } from '#lib/shared.ts';
+import {
+  buildCatalog,
+  cleanText,
+  charLength,
+  LIMITS,
+  OrderError,
+  priceLines
+} from '#lib/shared.ts';
 import type { CartLineInput } from '#lib/shared.ts';
 import type { OrderStatus } from '#lib/status.ts';
 import { businessDate } from '#lib/staff/format.ts';

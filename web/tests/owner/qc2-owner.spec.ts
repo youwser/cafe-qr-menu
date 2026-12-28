@@ -143,6 +143,7 @@ test('QC2-6 Mark paid can be undone from its toast (server window 60 s)', async 
   await page.waitForTimeout(700); // tap guard after "Not now"
   const c = card(page, 'A011');
   await c.getByRole('button', { name: /Mark paid/ }).click();
+  await page.getByRole('button', { name: /Yes, I have RM/ }).click(); // money needs a confirm
   await expect(c.getByTestId('pay-badge')).toHaveText('Paid · Cash');
   const toast = page.getByTestId('toast');
   await expect(toast).toContainText('#A011 marked paid');

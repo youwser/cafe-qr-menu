@@ -42,17 +42,25 @@ export function audioReady(): boolean {
   return ctx?.state === 'running';
 }
 
-/** Two soft notes (E5 -> A5), at most once per CHIME_GAP_MS. Returns false if audio is not unlocked. */
-export function chime(opts: { check?: boolean } = {}): boolean {
+/** After the iPad wakes or a call ends: try to get the sound back (may need a tap). */
+export async function resumeAudio(): Promise<boolean> {
+  return ctx ? unlockAudio() : false;
+}
+
+/**
+ * Two soft notes (E5 -> A5), at most once per CHIME_GAP_MS. `offline` is a lower, falling
+ * pair, so "no internet" never sounds like a new order. Returns false if audio is not unlocked.
+ */
+export function chime(opts: { check?: boolean; offline?: boolean } = {}): boolean {
   if (!ctx || ctx.state !== 'running') return false;
-  if (!opts.check) {
+  if (!opts.check && !opts.offline) {
     // `check` = the sound check when a shift starts: always plays, uses up no gap
     const at = Date.now();
     if (at - lastChimeAt < CHIME_GAP_MS) return true; // part of the same burst: stay quiet
     lastChimeAt = at;
   }
   const t0 = ctx.currentTime;
-  for (const [i, freq] of [659.25, 880].entries()) {
+  for (const [i, freq] of (opts.offline ? [440, 329.63] : [659.25, 880]).entries()) {
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
     osc.type = 'sine';

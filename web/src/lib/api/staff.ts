@@ -178,7 +178,10 @@ export function createSupabaseStaffApi(): StaffApi {
               'id,category_id,name,description,allergens,price_sen,has_temp,iced_only,has_size,has_sugar,has_extras,icon,sold_out,sort,active,featured'
             )
             .order('sort'),
-          sb.from('option_prices').select('code,kind,price_sen,sort,active,allergens').order('sort'),
+          sb
+            .from('option_prices')
+            .select('code,kind,price_sen,sort,active,allergens')
+            .order('sort'),
           sb
             .from('settings')
             .select(

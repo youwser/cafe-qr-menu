@@ -55,7 +55,7 @@
       const next = page.url.pathname + page.url.search;
       // eslint-disable-next-line svelte/no-navigation-without-resolve -- loginPath comes from resolve(); only a query string is appended
       void goto(`${loginPath}?next=${encodeURIComponent(next)}`, { replaceState: true });
-    } else if (authed && isLogin) {
+    } else if (authed && isLogin && !page.url.searchParams.has('reset')) {
       const raw = page.url.searchParams.get('next') ?? '';
       // Only same-app /staff paths are accepted (no open redirect).
       const next = raw.startsWith('/staff') && !raw.startsWith('//') ? raw : resolve('/staff');
@@ -89,7 +89,8 @@
   const nav = [
     { path: '/staff', label: 'staff.orders', icon: 'receipt' },
     { path: '/staff/stats', label: 'staff.stats', icon: 'chart' },
-    { path: '/staff/menu', label: 'staff.menu', icon: 'cup' }
+    { path: '/staff/menu', label: 'staff.menu', icon: 'cup' },
+    { path: '/staff/payments', label: 'staff.pay.title', icon: 'cash' }
   ] as const;
 
   async function logout(e: MouseEvent) {
@@ -141,6 +142,9 @@
                   class="rail__dot rail__dot--paused"
                   data-testid="menu-paused-dot"
                   ><span class="sr-only">{t('staff.menuPaused')}</span></span
+                >{/if}{#if n.icon === 'cash' && staff.attention}<span
+                  class="rail__count"
+                  data-testid="rail-pay-count">{staff.attention}</span
                 >{/if}</a
             >
           {/each}
@@ -202,7 +206,7 @@
     margin-top: 10px;
   }
   .rail__links {
-    margin-top: 44px;
+    margin-top: 36px;
     display: flex;
     flex-direction: column;
     gap: 10px;
@@ -238,6 +242,21 @@
     height: 6px;
     border-radius: 50%;
     background: var(--accent);
+  }
+  .rail__count {
+    position: absolute;
+    top: 6px;
+    right: 8px;
+    min-width: 22px;
+    height: 22px;
+    padding: 0 6px;
+    display: grid;
+    place-items: center;
+    border-radius: var(--pill);
+    background: var(--accent);
+    color: #fff;
+    font-weight: 700;
+    font-size: 0.8125rem;
   }
   /* online orders paused: a bigger amber ring, not the red "new orders" dot */
   .rail__dot--paused {

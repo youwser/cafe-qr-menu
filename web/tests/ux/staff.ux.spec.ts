@@ -181,9 +181,11 @@ test('ST-3b double taps on Mark paid, Create order and the sheet × do nothing e
     await page.touchscreen.tap(x, y);
     await page.waitForTimeout(700);
   };
-  // Mark paid on A011: the button disappears and "Cancel order" moves up under the finger.
+  // Mark paid on A011: a double tap only opens the confirm step (no money moves).
   const newBefore = await count('new');
   await dbl(card(page, 'A011').getByRole('button', { name: 'Mark paid' }));
+  await page.getByRole('button', { name: /Yes, I have RM/ }).click();
+  await page.waitForTimeout(700);
   const markPaid = {
     paid: (await card(page, 'A011').getByTestId('pay-badge').textContent())?.includes('Paid'),
     stillNew: (await count('new')) === newBefore
