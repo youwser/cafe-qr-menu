@@ -7,7 +7,7 @@
   import StaffHeader from '#lib/staff/components/StaffHeader.svelte';
   import { clock12, methodShort } from '#lib/staff/format.ts';
   import { staff } from '#lib/staff/store.svelte.ts';
-  import type { PaymentIssue, RefundOwed } from '#lib/staff/types.ts';
+  import type { PaymentIssue } from '#lib/staff/types.ts';
 
   let sorting = $state<PaymentIssue | null>(null);
   /** The last "Check payment" answer, shown until the next one. */
