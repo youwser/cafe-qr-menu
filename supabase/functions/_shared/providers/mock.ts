@@ -14,6 +14,7 @@ import type { AppEnv } from '../config.ts';
 import { hmacSha256Hex, randomHex, timingSafeEqual } from '../crypto.ts';
 import { redactPayload } from './redact.ts';
 import {
+  parseJsonOrNull,
   statusCheckEventId,
   type CreatePaymentInput,
   type CreatePaymentResult,
@@ -29,7 +30,7 @@ export interface MockEventBody {
   id: string;
   type: PaymentEventType;
   created: number;
-  data: { ref: string; amount_sen: number; currency: string };
+  data: { ref: string; amount_sen: number; currency: string; payment_id?: string };
 }
 
 export async function signMockPayload(
@@ -46,6 +47,7 @@ export interface MockStatus {
   status: 'paid' | 'pending' | 'failed';
   amountSen: number;
   currency: string;
+  paymentId?: string;
 }
 
 export interface MockProviderOptions {
@@ -109,6 +111,7 @@ export class MockProvider implements PaymentProvider {
       amountSen: found.amountSen,
       currency: found.currency,
       status: found.status,
+      paymentId: found.paymentId ?? null,
       raw: redactPayload({ ref: gatewayRef, status: found.status, event: 'status_check' })
     };
   }
@@ -171,7 +174,17 @@ export class MockProvider implements PaymentProvider {
       amountSen: d.amount_sen,
       currency: d.currency,
       status,
+      paymentId: paymentIdOrNull(d.payment_id),
       raw: redactPayload(body)
     };
   }
+
+  claimedGatewayRef(rawBody: string): string | null {
+    const ref = (parseJsonOrNull(rawBody) as Partial<MockEventBody> | null)?.data?.ref;
+    return typeof ref === 'string' && MOCK_REF_PATTERN.test(ref) ? ref : null;
+  }
+}
+
+function paymentIdOrNull(v: unknown): string | null {
+  return typeof v === 'string' && v.length >= 1 && v.length <= 128 ? v : null;
 }

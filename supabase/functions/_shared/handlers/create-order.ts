@@ -26,7 +26,7 @@ import {
 import type { PaymentProvider } from '../providers/types.ts';
 import type { OrderStore } from '../store.ts';
 import { verifyTurnstile, type FetchLike } from '../turnstile.ts';
-import { OrderError, parseCreateOrderRequest } from '../validation.ts';
+import { OrderError, parseCreateOrderRequest, type OrderErrorCode } from '../validation.ts';
 
 export interface CreateOrderDeps {
   store: OrderStore;
@@ -53,6 +53,16 @@ export const PAYMENT_PENDING_RETRY_S = 2;
 const PENDING_WAIT_MS = 3_000;
 const PENDING_POLL_MS = 250;
 
+const SHOP_STATE_ERRORS: ReadonlySet<OrderErrorCode> = new Set([
+  'online_paused',
+  'shop_closed',
+  'busy',
+  'item_sold_out',
+  'item_unavailable',
+  'order_expired',
+  'rate_limited'
+]);
+
 export async function handleCreateOrder(req: Request, deps: CreateOrderDeps): Promise<Response> {
   const log = deps.log ?? console;
   const cors = corsHeaders(req, deps.config.allowedOrigins);
@@ -62,9 +72,9 @@ export async function handleCreateOrder(req: Request, deps: CreateOrderDeps): Pr
   const rateKey = (await sha256Hex(`${deps.config.rateLimitSalt}|${clientIp(req)}`)).slice(0, 32);
 
   /**
-   * A rejected attempt counts toward the client's limit too (SEC-01, Q16c): it is
-   * recorded in its own transaction, and once over the limit every further request
-   * gets 429, so bad requests cannot be used to probe for free.
+   * An INVALID request counts toward its own per-client budget (SEC-01, Q16c), recorded in
+   * its own transaction; over it, further invalid requests get 429. Valid orders have a
+   * separate budget, so one person's junk never blocks the neighbours on a shared address.
    */
   const rejected = async (res: Response): Promise<Response> => {
     let allowed = true;
@@ -188,13 +198,14 @@ export async function handleCreateOrder(req: Request, deps: CreateOrderDeps): Pr
     );
   } catch (e) {
     if (e instanceof OrderError) {
-      return rejected(
-        json(
-          e.detail ? { error: e.code, detail: e.detail } : { error: e.code },
-          orderErrorStatus(e.code),
-          cors
-        )
+      const res = json(
+        e.detail ? { error: e.code, detail: e.detail } : { error: e.code },
+        orderErrorStatus(e.code),
+        cors
       );
+      // "Closed", "busy", "sold out" … are the shop's state, not a bad request: honest
+      // customers get the true answer however often they ask.
+      return SHOP_STATE_ERRORS.has(e.code) ? res : rejected(res);
     }
     log.error('create-order failed', e instanceof Error ? e.message : e);
     return json({ error: 'internal_error' }, 500, cors);

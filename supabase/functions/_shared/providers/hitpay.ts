@@ -53,6 +53,7 @@ import { assertSen, parseDecimalAmountToSen, senToDecimalString } from '../money
 import type { OnlinePaymentMethod } from '../validation.ts';
 import { redactPayload } from './redact.ts';
 import {
+  parseJsonOrNull,
   statusCheckEventId,
   type CreatePaymentInput,
   type CreatePaymentResult,
@@ -306,34 +307,33 @@ export class HitPayProvider implements PaymentProvider {
           ? 'payment.failed'
           : 'payment.other';
     const payments = Array.isArray(body.payments) ? body.payments.filter(isObject) : [];
-    const succeeded = payments.find((p) => p.status === 'succeeded');
+    const [succeeded, ...more] = succeededPayments(payments);
     if (type === 'payment.paid' && !succeeded) {
       // 'completed' without a succeeded payment: we do not understand it, refuse.
       throw new HitPayError('HitPay get payment status: completed without a succeeded payment');
     }
     // Money that went back (even in part) must not start an order: the owner decides.
     const returned = type === 'payment.paid' && hasRefund(succeeded);
-    const money = moneyOf(type, body, succeeded);
-    return {
-      eventId: statusCheckEventId(gatewayRef),
-      type: returned ? 'payment.other' : type,
-      gatewayRef,
-      amountSen: money.amountSen,
-      currency: money.currency,
-      status,
-      raw: redactPayload({
-        id: gatewayRef,
-        status: status ?? undefined,
-        amount: typeof body.amount === 'string' ? body.amount : undefined,
-        currency: typeof body.currency === 'string' ? body.currency : undefined,
-        reference: typeof body.reference_number === 'string' ? body.reference_number : undefined,
-        event: 'status_check',
-        payment_id:
-          typeof succeeded?.id === 'string' && GATEWAY_ID.test(succeeded.id)
-            ? succeeded.id
-            : undefined
-      })
+    const eventOf = (p: Record<string, unknown> | undefined, eventId: string): PaymentEvent => {
+      const paymentId = paymentIdOf(p);
+      return {
+        eventId,
+        type: returned ? 'payment.other' : type,
+        gatewayRef,
+        ...moneyOf(type, body, p),
+        status,
+        paymentId,
+        raw: rawOf(body, gatewayRef, status, 'status_check', paymentId)
+      };
     };
+    const event = eventOf(succeeded, statusCheckEventId(gatewayRef));
+    if (event.type === 'payment.paid') {
+      const others = otherPayments(more, (p, id) =>
+        eventOf(p, `${statusCheckEventId(gatewayRef)}:${id}`)
+      );
+      if (others.length) event.others = others;
+    }
+    return event;
   }
 
   async verifyWebhook(rawBody: string, headers: Headers): Promise<boolean> {
@@ -342,6 +342,14 @@ export class HitPayProvider implements PaymentProvider {
     if (!/^[0-9a-fA-F]{64}$/.test(given)) return false;
     const expected = await hmacSha256Hex(this.#salt, rawBody);
     return timingSafeEqual(expected, given.toLowerCase());
+  }
+
+  claimedGatewayRef(rawBody: string): string | null {
+    const body = parseJsonOrNull(rawBody);
+    if (!isObject(body)) return null;
+    // charge.* bodies name the request in payment_request_id, payment_request.* in id
+    const ref = body.payment_request_id ?? body.id;
+    return typeof ref === 'string' && PAYMENT_REQUEST_ID.test(ref) ? ref : null;
   }
 
   parseEvent(rawBody: string, headers: Headers): PaymentEvent {
@@ -365,6 +373,7 @@ export class HitPayProvider implements PaymentProvider {
         amountSen: amountOrNull(body.amount),
         currency: currencyOrNull(body.currency),
         status,
+        paymentId: null,
         raw: redactPayload({
           id,
           status: status ?? undefined,
@@ -375,8 +384,8 @@ export class HitPayProvider implements PaymentProvider {
 
     const payments = Array.isArray(body.payments) ? body.payments.filter(isObject) : [];
     const wanted = status === 'completed' ? 'succeeded' : null;
-    const payment =
-      (wanted && payments.find((p) => p.status === wanted)) || payments[payments.length - 1];
+    const [succeeded, ...more] = wanted ? succeededPayments(payments) : [];
+    const payment = succeeded ?? payments[payments.length - 1];
     if (payment !== undefined && (typeof payment.id !== 'string' || !GATEWAY_ID.test(payment.id))) {
       throw new HitPayError('invalid HitPay payment id');
     }
@@ -398,9 +407,8 @@ export class HitPayProvider implements PaymentProvider {
       type = 'payment.failed';
     }
 
-    const { amountSen, currency } = moneyOf(type, body, payment);
-
-    return {
+    const eventName = `payment_request.${action ?? 'unknown'}`;
+    const event: PaymentEvent = {
       // A completed body we ignore gets its own id: unique(provider, event_id) would
       // otherwise drop the paying delivery that follows as a duplicate.
       eventId: eventIdFor(
@@ -411,20 +419,65 @@ export class HitPayProvider implements PaymentProvider {
       ),
       type,
       gatewayRef: id,
-      amountSen,
-      currency,
+      ...moneyOf(type, body, payment),
       status,
-      raw: redactPayload({
-        id,
-        status: status ?? undefined,
-        amount: typeof body.amount === 'string' ? body.amount : undefined,
-        currency: typeof body.currency === 'string' ? body.currency : undefined,
-        reference: typeof body.reference_number === 'string' ? body.reference_number : undefined,
-        event: `payment_request.${action ?? 'unknown'}`,
-        payment_id: paymentId
-      })
+      paymentId: paymentId ?? null,
+      raw: rawOf(body, id, status, eventName, paymentId ?? null)
     };
+    if (type === 'payment.paid') {
+      const others = otherPayments(more, (p, otherId) => ({
+        ...event,
+        eventId: eventIdFor('completed', otherId),
+        ...moneyOf(type, body, p),
+        paymentId: otherId,
+        raw: rawOf(body, id, status, eventName, otherId)
+      }));
+      if (others.length) event.others = others;
+    }
+    return event;
   }
+}
+
+/** Succeeded payments, the ones that kept their money first (stable order otherwise). */
+function succeededPayments(payments: Record<string, unknown>[]): Record<string, unknown>[] {
+  const ok = payments.filter((p) => p.status === 'succeeded');
+  return [...ok.filter((p) => !hasRefund(p)), ...ok.filter(hasRefund)];
+}
+
+/** The customer paid one request more than once: every further payment that was kept. */
+function otherPayments(
+  more: Record<string, unknown>[],
+  eventOf: (p: Record<string, unknown>, paymentId: string) => PaymentEvent
+): PaymentEvent[] {
+  const out: PaymentEvent[] = [];
+  for (const p of more) {
+    const id = paymentIdOf(p);
+    if (id && !hasRefund(p)) out.push(eventOf(p, id));
+  }
+  return out;
+}
+
+function paymentIdOf(p: Record<string, unknown> | undefined): string | null {
+  return typeof p?.id === 'string' && GATEWAY_ID.test(p.id) ? p.id : null;
+}
+
+function rawOf(
+  body: Record<string, unknown>,
+  id: string,
+  status: string | null,
+  event: string,
+  paymentId: string | null
+) {
+  const text = (v: unknown) => (typeof v === 'string' ? v : undefined);
+  return redactPayload({
+    id,
+    status: status ?? undefined,
+    amount: text(body.amount),
+    currency: text(body.currency),
+    reference: text(body.reference_number),
+    event,
+    payment_id: paymentId ?? undefined
+  });
 }
 
 /**
@@ -437,15 +490,16 @@ function eventIdFor(status: string, key: string): string {
 }
 
 /**
- * Amount (sen) and currency of a payment request body. For a paid event they must be
- * exact, and the payment and its payment request must agree (a mismatch means we do not
- * understand the payload: refuse rather than guess). Otherwise best effort.
+ * Amount (sen) and currency of a payment request body. For a paid event the amount must be
+ * readable exactly (or throw). When the payment and its payment request disagree we do not
+ * guess: the PAYMENT's numbers are reported with `conflict`, so the money is recorded and
+ * shown to the owner but never pays the order. Otherwise best effort.
  */
 function moneyOf(
   type: PaymentEventType,
   body: Record<string, unknown>,
   payment: Record<string, unknown> | undefined
-): { amountSen: number | null; currency: string | null } {
+): Pick<PaymentEvent, 'amountSen' | 'currency' | 'conflict'> {
   const amountSource = payment?.amount ?? body.amount;
   const currencySource = payment?.currency ?? body.currency;
   if (type !== 'payment.paid') {
@@ -455,11 +509,11 @@ function moneyOf(
   const currency = currencyOrNull(currencySource);
   if (!currency) throw new HitPayError('invalid HitPay currency');
   if (payment !== undefined) {
-    if (body.amount !== undefined && amountOrNull(body.amount) !== amountSen) {
-      throw new HitPayError('HitPay payment / request amount differ');
-    }
     if (body.currency !== undefined && currencyOrNull(body.currency) !== currency) {
-      throw new HitPayError('HitPay payment / request currency differ');
+      return { amountSen, currency, conflict: 'currency' };
+    }
+    if (body.amount !== undefined && amountOrNull(body.amount) !== amountSen) {
+      return { amountSen, currency, conflict: 'amount' };
     }
   }
   return { amountSen, currency };

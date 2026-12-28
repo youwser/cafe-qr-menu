@@ -28,11 +28,14 @@ export const ORDER_ERROR_CODES = [
   'invalid_method',
   'invalid_gateway',
   'online_paused',
+  'shop_closed',
   'rate_limited',
   'busy',
   'invalid_transition',
   'stale_status',
-  'order_expired'
+  'order_expired',
+  'invalid_menu_item',
+  'invalid_settings'
 ] as const;
 
 export type OrderErrorCode = (typeof ORDER_ERROR_CODES)[number];

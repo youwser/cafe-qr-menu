@@ -208,7 +208,7 @@ describe('held up (regression)', () => {
     expect((await deliver(provider, swapped)).data.outcome).toBe('amount_mismatch');
   });
 
-  it('a second payment on one request, and a webhook after cancel, change nothing', async () => {
+  it('a second payment on one request, and a webhook after cancel, never change the order', async () => {
     const { provider, requests } = fakeHitPay();
     const o = await placeOrder(provider);
     const first = paymentRequestEvent({ id: o.ref, amount: o.amount });
@@ -216,7 +216,7 @@ describe('held up (regression)', () => {
     expect((await check(provider, o.token)).state).toBe('paid');
     const before = await statusOf(o.id);
     const second = paymentRequestEvent({ id: o.ref, amount: o.amount, paymentId: randomUUID() });
-    expect((await deliver(provider, second)).data.outcome).toBe('already_paid');
+    expect((await deliver(provider, second)).data.outcome).toBe('paid_twice');
     expect(await statusOf(o.id)).toEqual(before);
     await rpc(OWNER, 'cancel_order', { p_order_id: o.id });
     expect((await deliver(provider, first)).data.outcome).toBe('already_paid');

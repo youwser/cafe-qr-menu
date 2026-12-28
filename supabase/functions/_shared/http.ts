@@ -103,6 +103,7 @@ export function orderErrorStatus(code: OrderErrorCode): number {
     case 'busy':
       return 503;
     case 'online_paused':
+    case 'shop_closed':
     case 'item_sold_out':
     case 'item_unavailable':
     case 'stale_status':

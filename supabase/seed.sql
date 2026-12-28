@@ -22,8 +22,10 @@ select v.* from (values
 where not exists (select 1 from public.categories);
 
 -- Option surcharges (iced +RM1, large +RM2, extras).
-insert into public.option_prices (code, kind, label, price_sen, sort)
-select v.* from (values
+-- PLACEHOLDER allergens for the two extras that obviously have one: the owner must check
+-- them against the bottle / carton.
+insert into public.option_prices (code, kind, label, price_sen, sort, allergens)
+select v.*, a.allergens from (values
   ('iced',       'temp',  'Iced',        100, 10),
   ('large',      'size',  'Large',       200, 20),
   ('extra_shot', 'extra', 'Extra shot',  200, 30),
@@ -31,6 +33,10 @@ select v.* from (values
   ('vanilla',    'extra', 'Vanilla',     150, 50),
   ('hazelnut',   'extra', 'Hazelnut',    150, 60)
 ) as v(code, kind, label, price_sen, sort)
+left join (values
+  ('oat_milk', 'Oats (gluten)'),
+  ('hazelnut', 'Nuts (hazelnut)')
+) as a(code, allergens) on a.code = v.code
 where not exists (select 1 from public.option_prices);
 
 -- The menu. Three lists joined by id: the items (last column: the everyday picks for the

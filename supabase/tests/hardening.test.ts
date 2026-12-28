@@ -148,18 +148,21 @@ describe('SR-01 one gateway payment per order', () => {
     expect(replies.every((r) => r.status === 200 || r.data.error === 'payment_pending')).toBe(true);
   });
 
-  it('every repeat of a request id counts toward the per-IP limit (30 per 10 min)', async () => {
+  it('repeats of a request id are limited per checkout (30 per 10 min), apart from new orders', async () => {
     const gw = countingGateway();
     const body = { ...base, request_id: RID };
     expect((await post(body, gw.provider)).status).toBe(200);
-    for (let i = 0; i < 29; i++) expect((await post(body, gw.provider)).status).toBe(200);
-    expect(await rateHits()).toBe(30);
+    for (let i = 0; i < 30; i++) expect((await post(body, gw.provider)).status).toBe(200);
+    expect(await rateHits()).toBe(1); // the new-order budget: one order, not 31 tries
     const over = await post(body, gw.provider);
     expect(over.status).toBe(429);
     expect(over.data.error).toBe('rate_limited');
-    // another phone (IP) holding the same id is not blocked by the first one's limit
-    expect((await post(body, gw.provider, '198.51.100.20')).status).toBe(200);
+    // changing address does not help: the limit belongs to the checkout
+    expect((await post(body, gw.provider, '198.51.100.20')).status).toBe(429);
     expect(gw.calls).toHaveLength(1);
+    // a neighbour on the same address orders normally
+    const neighbour = { ...body, request_id: '11111111-2222-4333-8444-555555555555' };
+    expect((await post(neighbour, gw.provider)).status).toBe(200);
   });
 
   it('no payment is created for an order that expired before the retry', async () => {
@@ -323,7 +326,8 @@ describe('RT-02 Turnstile on create-order (behind TURNSTILE_SECRET)', () => {
     expect(r.data.error).toBe('captcha_failed');
     expect(f.seen).toHaveLength(0);
     expect(await count()).toBe(0);
-    expect(await rateHits()).toBe(1);
+    expect(await rateHits()).toBe(0); // not from the budget for real orders
+    expect(await asAdmin(`select hits from private.rate_limits`)).toEqual([{ hits: 1 }]);
   });
 
   it('on: an invalid or reused token is refused', async () => {
@@ -482,7 +486,7 @@ describe('PRIV payment_events store no payer details', () => {
 });
 
 // -------------------------------------------------------------------------------------
-describe('RETENTION finished orders lose pickup name and notes after N days (default 90)', () => {
+describe('RETENTION orders lose pickup name and notes after N days (default 90)', () => {
   /** A cash order (paid, numbered) moved to `status`, created `ageDays` ago. */
   async function oldOrder(name: string, status: string, ageDays: number) {
     const r = await rpc<{ order_id: string }>(OWNER, 'create_cash_order', {
@@ -551,7 +555,7 @@ describe('RETENTION finished orders lose pickup name and notes after N days (def
     }
   });
 
-  it('collected / cancelled / expired orders older than 90 days are anonymised; amounts, status, times kept', async () => {
+  it('every order older than 90 days is anonymised, also one never closed (M3); amounts, status, times kept', async () => {
     const collected = await oldOrder('Collected Old', 'collected', 91);
     const cancelled = await oldOrder('Cancelled Old', 'cancelled', 120);
     const expired = await oldExpired('Expired Old', 95);
@@ -559,9 +563,9 @@ describe('RETENTION finished orders lose pickup name and notes after N days (def
     const open = await oldOrder('Still Preparing', 'preparing', 200);
     const before = await row(collected);
 
-    expect(await run()).toBe(3);
+    expect(await run()).toBe(4);
 
-    for (const id of [collected, cancelled, expired]) {
+    for (const id of [collected, cancelled, expired, open]) {
       const r = await row(id);
       expect(r.pickup_name, id).toBeNull();
       expect(r.note, id).toBeNull();
@@ -576,9 +580,9 @@ describe('RETENTION finished orders lose pickup name and notes after N days (def
     });
     expect(after.paid_at).toEqual(before.paid_at);
     expect(after.created_at).toEqual(before.created_at);
-    // newer finished orders and unfinished ones keep their name
+    expect((await row(open)).status).toBe('preparing');
+    // newer orders keep their name
     expect((await row(recent)).pickup_name).toBe('Collected Recent');
-    expect((await row(open)).pickup_name).toBe('Still Preparing');
     // a second run has nothing left to do
     expect(await run()).toBe(0);
   });
@@ -591,7 +595,7 @@ describe('RETENTION finished orders lose pickup name and notes after N days (def
     expect((await row(id)).pickup_name).toBeNull();
   });
 
-  it('only finished orders may lose their name (schema check)', async () => {
+  it('a name can only be missing after retention removed it (schema check)', async () => {
     const id = await oldOrder('Open', 'ready', 1);
     expect(
       await codeOf(asAdmin(`update public.orders set pickup_name = null where id = $1`, [id]))

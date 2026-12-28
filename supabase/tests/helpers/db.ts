@@ -118,9 +118,15 @@ export async function resetDb(): Promise<void> {
   await pool.query(`
     truncate public.order_items, public.payment_events, public.orders,
              public.menu_items, public.categories, public.option_prices, public.settings,
-             private.order_counters, private.rate_limits restart identity cascade;
+             private.order_counters, private.rate_limits, private.payment_issues,
+             private.order_clients restart identity cascade;
   `);
   await pool.query(SEED);
+}
+
+/** End every unpaid order's 15 minutes, so the "6 unpaid at a time" limit has room again. */
+export async function closeOpenOrders(): Promise<void> {
+  await pool.query(`update public.orders set expires_at = now() where status = 'awaiting_payment'`);
 }
 
 /** Error code (message) raised by a promise, or null if it resolved. */
