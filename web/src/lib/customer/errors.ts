@@ -51,7 +51,11 @@ export function describeCheckoutError(e: unknown): CheckoutProblem {
     case 'captcha_unavailable':
       return { ...base, key: 'checkout.captcha', retryable: true };
     case 'rate_limited':
-      return { ...base, key: 'checkout.rateLimited' };
+      // "open_orders": too many of this phone's (or network's) orders are still unpaid
+      return {
+        ...base,
+        key: e.detail === 'open_orders' ? 'checkout.openOrders' : 'checkout.rateLimited'
+      };
     case 'busy':
       return { ...base, key: 'checkout.busy', retryable: true };
     case 'shop_closed':

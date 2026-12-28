@@ -364,14 +364,17 @@ export const ms: Partial<Messages> = {
   'paid.ok': 'OK',
   'repeat.why':
     'Bakul ini ada item yang sama. Kalau anda bayar, ia jadi pesanan kedua dan anda dicaj sekali lagi.',
-  'cart.cash':
-    'Nak bayar tunai? Pesan di kaunter trak. Pesanan di telefon ini dibayar secara online sahaja.',
+  'cart.cash': 'Nak bayar tunai? Pesan di kaunter trak.',
   'closed.title': 'Pesanan online ditutup sekarang',
   'closed.today': 'Dibuka hari ini pada {time}.',
   'closed.tomorrow': 'Dibuka esok pada {time}.',
   'closed.day': 'Dibuka hari {day} pada {time}.',
   'closed.saved': 'Bakul anda disimpan di telefon ini.',
+  'closed.pill': 'Tutup',
   'closed.pay': 'Pesanan online ditutup',
+  'checkout.openOrders':
+    'Anda sudah ada pesanan yang menunggu bayaran. Selesaikan bayaran, atau tunggu sehingga ia luput (kira-kira 15 minit). Anda juga boleh bayar tunai di kaunter trak.',
+  'checkout.openOrderLink': 'Ke pesanan belum dibayar',
   'checkout.closed': 'Pesanan online ditutup sekarang. Anda tidak dicaj, dan bakul anda disimpan.',
   'slip.title': 'Sudah bayar? Tunjukkan ini di trak',
   'slip.name': 'Nama',

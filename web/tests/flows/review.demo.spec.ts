@@ -162,6 +162,8 @@ test('cash is explained before checkout', async ({ page }) => {
   await quickAdd(page, 'croissant', 'Butter Croissant');
   await toCart(page);
   await expect(page.getByTestId('cash-note')).toContainText('window');
+  // beside Pay, seen without scrolling
+  await expect(page.getByTestId('cash-note')).toBeInViewport();
 });
 
 test('quick picks on an empty basket include the curry puff', async ({ page }) => {
@@ -258,6 +260,7 @@ test('outside the online hours: closed, next opening shown, basket kept', async 
   await page.reload();
   await expect(page.getByTestId('closed-banner')).toContainText('tomorrow');
   await expect(page.getByTestId('closed-banner')).toContainText('8:00');
+  await expect(page.getByTestId('open-pill')).toHaveText('Closed');
   await toCart(page);
   await expect(page.getByTestId('closed-banner')).toContainText('tomorrow');
   await expect(page.getByTestId('pay')).toBeDisabled();

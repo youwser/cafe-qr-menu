@@ -68,3 +68,17 @@ describe('checkout errors', () => {
     }
   });
 });
+
+describe('limits and hours from the server', () => {
+  it('says plainly when too many orders are still unpaid', () => {
+    const p = describeCheckoutError(new ApiError(429, 'rate_limited', 'open_orders'));
+    expect(p.key).toBe('checkout.openOrders');
+    expect(describeCheckoutError(new ApiError(429, 'rate_limited')).key).toBe(
+      'checkout.rateLimited'
+    );
+  });
+  it('knows the shop is closed', () => {
+    const p = describeCheckoutError(new ApiError(409, 'shop_closed'));
+    expect(p).toMatchObject({ key: 'checkout.closed', refreshMenu: true });
+  });
+});

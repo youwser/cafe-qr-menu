@@ -125,6 +125,12 @@
     const paidOrder = paidRepeat(recentOrders.list, cart.lines, Date.now());
     return paidOrder && repeatOk !== basketKey(cart.lines) ? paidOrder : null;
   });
+  /** The newest order on this phone that can still be paid. */
+  const unpaidOrder = $derived(
+    recentOrders.list.find(
+      (r) => r.status === 'awaiting_payment' && Date.parse(r.expiresAt) > Date.now()
+    ) ?? null
+  );
   // "Quick picks" on the empty order: items that need no choices, favourites first.
   const quickPicks = $derived.by(() => {
     const ok = (i: MenuItem | undefined): i is MenuItem => !!i && !i.sold_out && !needsOptions(i);
@@ -558,7 +564,7 @@
   />
   {#if cart.lines.length}<Steps current={1} />{/if}
   <h1 class="head title">{t('cart.title')}</h1>
-  <div class="paidslot"><PaidNotice /></div>
+  {#if !repeat}<div class="paidslot"><PaidNotice /></div>{/if}
 
   {#if cart.lines.length === 0}
     <!-- an order already on its way: the way back to it (e.g. after Back from its page) -->
@@ -679,6 +685,13 @@
       <div class="block" bind:this={problemBox} tabindex="-1">
         <Banner alert testid="checkout-error">
           {t(problem.key, { name: problemItem ? nameById(problemItem) : '' })}
+          {#if problem.key === 'checkout.openOrders' && unpaidOrder}
+            <a
+              class="pbtn pbtn--ghost rm"
+              href={resolve('/(customer)/order/[token]', { token: unpaidOrder.token })}
+              >{t('checkout.openOrderLink')}</a
+            >
+          {/if}
           {#if problem.key === 'checkout.network' || problem.key === 'checkout.networkUnsure'}
             <button type="button" class="pbtn pbtn--ghost rm" aria-busy={submitting} onclick={pay}
               >{t('checkout.retry')}</button
@@ -806,7 +819,6 @@
     {#if !paused && !closed}
       <!-- how to pay: directly above the pinned total and Pay, which names the choice -->
       <div class="block checkout">
-        <p class="cashnote" data-testid="cash-note">{t('cart.cash')}</p>
         <PaymentMethods bind:value={cart.method} />
         <p class="payto" data-testid="pay-to">
           {t('cart.payTo', { price: formatSen(total), ...payTo })}
@@ -865,6 +877,9 @@
         {t('cart.pay', { price: formatSen(total), method: t(`cart.payWith.${cart.method}`) })}
       {/if}
     </button>
+    {#if !paused && !closed}
+      <p class="cashnote" data-testid="cash-note">{t('cart.cash')}</p>
+    {/if}
     {#if TURNSTILE_SITE_KEY}
       <div class="robot" bind:this={robotBox} data-testid="robot-check"></div>
     {/if}
@@ -974,12 +989,11 @@
     min-height: 48px;
   }
   .cashnote {
-    margin-bottom: 16px;
-    padding: 12px 16px;
-    border: 1px solid var(--control);
-    border-radius: 16px;
-    font-size: 0.9375rem;
-    line-height: 1.5;
+    margin-top: 8px;
+    font-size: 0.875rem;
+    line-height: 1.4;
+    text-align: center;
+    color: var(--ink);
   }
   .block:focus {
     outline: none;

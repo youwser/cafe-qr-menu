@@ -378,13 +378,17 @@ export const en = {
   'paid.ok': 'OK',
   'repeat.why':
     'This basket has the same items. If you pay, it is a second order and you are charged again.',
-  'cart.cash': 'Paying cash? Order at the truck window. Orders on this phone are paid online only.',
+  'cart.cash': 'Paying cash? Order at the truck window.',
   'closed.title': 'Online ordering is closed now',
   'closed.today': 'Opens today at {time}.',
   'closed.tomorrow': 'Opens tomorrow at {time}.',
   'closed.day': 'Opens {day} at {time}.',
   'closed.saved': 'Your basket is saved on this phone.',
+  'closed.pill': 'Closed',
   'closed.pay': 'Closed for online orders',
+  'checkout.openOrders':
+    'You already have orders waiting for payment. Finish paying, or wait until they expire (about 15 minutes). You can also pay cash at the truck window.',
+  'checkout.openOrderLink': 'Go to the unpaid order',
   'checkout.closed':
     'Online ordering is closed now. You have not been charged, and your basket is saved.',
   'slip.title': 'Paid already? Show this at the truck',

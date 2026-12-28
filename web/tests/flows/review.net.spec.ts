@@ -25,3 +25,31 @@ for (const [what, hang] of [
     expect(b.createOrderBodies).toHaveLength(1);
   });
 }
+
+test('too many unpaid orders: said plainly, with the earlier one and cash offered', async ({
+  page
+}) => {
+  await fakeBackend(page, { status: 'awaiting_payment' });
+  await page.goto('/');
+  await page.locator('li[data-item-id="croissant"]').getByTestId('quick-add').click();
+  await page.getByTestId('cart-bar').click();
+  await page.getByTestId('pickup-name').fill('Aisyah');
+  await page.getByTestId('pay').click();
+  await expect(page.getByTestId('mock-pay')).toBeVisible();
+  await page.route(`${API}/functions/v1/create-order`, (r) =>
+    r.fulfill({
+      status: 429,
+      contentType: 'application/json',
+      headers: { 'access-control-allow-origin': '*' },
+      body: JSON.stringify({ error: 'rate_limited', detail: 'open_orders' })
+    })
+  );
+  await page.goto('/cart');
+  await page.getByRole('button', { name: 'One more Butter Croissant' }).click();
+  await page.getByTestId('pay').click();
+  const error = page.getByTestId('checkout-error');
+  await expect(error).toContainText('waiting for payment');
+  await expect(error).toContainText('cash');
+  await error.getByRole('link').click();
+  await expect(page).toHaveURL(/\/order\/[0-9a-f]{48}$/);
+});

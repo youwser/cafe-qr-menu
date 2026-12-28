@@ -98,7 +98,9 @@ export async function refreshOrders(): Promise<RecentOrder[]> {
   if (open.length) {
     const api = await loadCustomerApi();
     const mine = sameBasketOrders(open, cart.lines, now).map((r) => r.token);
-    await Promise.all(open.map((r) => checkOrder(api, r, mine.includes(r.token)).catch(() => null)));
+    await Promise.all(
+      open.map((r) => checkOrder(api, r, mine.includes(r.token)).catch(() => null))
+    );
   }
   return settleBasket();
 }
