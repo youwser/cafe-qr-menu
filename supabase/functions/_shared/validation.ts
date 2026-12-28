@@ -68,7 +68,7 @@ const INVISIBLE_CHARS =
   /[\u00AD\u115F\u1160\u200B\u200E\u200F\u202A-\u202E\u2060-\u2064\u2066-\u2069\u2800\u3164\uFEFF\uFFA0]/g;
 /** Nothing here can be seen: spaces of any width, joiners, variation selectors, tags. */
 const BLANK_ONLY =
-  /^(?:[ \u00A0\u1680\u2000-\u200A\u200C\u200D\u202F\u205F\u3000\uFE00-\uFE0F]|[\u{E0000}-\u{E01EF}])*$/u;
+  /^(?:[ \u00A0\u1680\u2000-\u200A\u202F\u205F\u3000]|\u200C|\u200D|[\uFE00-\uFE0F]|[\u{E0000}-\u{E01EF}])*$/u;
 
 /**
  * Mirror of SQL private.clean_text(): control chars and line/paragraph separators ->

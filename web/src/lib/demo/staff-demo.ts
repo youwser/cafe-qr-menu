@@ -38,7 +38,7 @@ import {
   type DemoOrder,
   type DemoState
 } from './db.ts';
-import { DEMO_CATEGORIES, DEMO_OPTIONS } from './menu-data.ts';
+import { DEMO_CATEGORIES, DEMO_OPTIONS, DEMO_SHOP } from './menu-data.ts';
 import { computeDayStats } from './stats.ts';
 
 /**
@@ -59,8 +59,6 @@ const PREV: Partial<Record<OrderStatus, OrderStatus>> = {
 
 /** Staff-only demo data, kept in the same stored object as the shared demo db. */
 type State = DemoState & {
-  options?: StaffOption[];
-  shop?: ShopDetails;
   issues?: (PaymentIssue & { resolved?: boolean })[];
   /** Cash order request ids -> the ticket and what was returned. */
   requests?: Record<string, { ticket: string; result: CashOrderResult }>;
@@ -73,13 +71,7 @@ type Row = DemoOrder & {
 };
 
 const DAY_MS = 86_400_000;
-const NO_SHOP: ShopDetails = {
-  online_hours: null,
-  opening_hours: null,
-  location: null,
-  location_url: null,
-  contact_phone: null
-};
+const NO_SHOP: ShopDetails = { online_hours: null, ...DEMO_SHOP };
 
 export interface DemoControls {
   simulateOnlineOrder(): Promise<BoardOrder>;

@@ -22,7 +22,9 @@ import {
   DEMO_CATEGORY_NAMES,
   DEMO_DESCRIPTIONS,
   DEMO_NAMES_ZH,
-  DEMO_OPTIONS
+  DEMO_ITEMS,
+  DEMO_OPTIONS,
+  DEMO_SHOP
 } from './menu-data.ts';
 
 /** Build marker checked by web/scripts/assert-no-demo.mjs. */
@@ -35,11 +37,7 @@ const RATE_LIMIT = 30;
  * ones come from public.settings, which the seed leaves NULL (nothing is shown).
  */
 const DEMO_BUSINESS_INFO = {
-  payment_gateway: 'Test payment',
-  opening_hours: 'Sample: Tue–Sun, 7:30 am – 2 pm\nClosed on Mondays',
-  location: 'Sample: Jalan Kinari, outside Block C (blue truck)',
-  location_url: 'https://www.google.com/maps/search/?api=1&query=Kuala+Lumpur',
-  contact_phone: '+60 12-345 6789'
+  payment_gateway: 'Test payment'
 };
 const RATE_WINDOW_MS = 10 * 60_000;
 const NEXT: Partial<Record<OrderStatus, OrderStatus>> = {
@@ -47,6 +45,24 @@ const NEXT: Partial<Record<OrderStatus, OrderStatus>> = {
   preparing: 'ready',
   ready: 'collected'
 };
+
+/** Address, hours text and contact as the demo owner last saved them. */
+function shopText(s: DemoState) {
+  const { opening_hours, location, location_url, contact_phone } = s.shop ?? DEMO_SHOP;
+  return { opening_hours, location, location_url, contact_phone };
+}
+/** An edited text shows the owner's words, not the old translation (like save_menu_item). */
+function translations(i: DemoState['items'][number]) {
+  const was = DEMO_ITEMS.find((d) => d.id === i.id);
+  const [name, desc] = [was?.name === i.name, was?.description === i.description];
+  return {
+    zh: {
+      name: name ? DEMO_NAMES_ZH[i.id] : undefined,
+      description: desc ? DEMO_DESCRIPTIONS[i.id]?.zh : undefined
+    },
+    ms: { description: desc ? DEMO_DESCRIPTIONS[i.id]?.ms : undefined }
+  };
+}
 
 export interface CustomerDemoControls {
   /** Plays the barista: moves a paid order one step (received → … → collected). */
@@ -116,26 +132,26 @@ export function createDemoCustomerApi(
         })),
         items: s.items.map((i) => ({
           ...i,
-          i18n: {
-            zh: { name: DEMO_NAMES_ZH[i.id], description: DEMO_DESCRIPTIONS[i.id]?.zh },
-            ms: { description: DEMO_DESCRIPTIONS[i.id]?.ms }
-          },
+          i18n: translations(i),
           image_url: null
         })),
-        options: DEMO_OPTIONS.map(({ code, kind, price_sen, sort, active, allergens }) => ({
-          code,
-          kind,
-          price_sen,
-          sort,
-          active,
-          allergens: allergens ?? null
-        })),
+        options: (s.options ?? DEMO_OPTIONS).map(
+          ({ code, kind, price_sen, sort, active, allergens }) => ({
+            code,
+            kind,
+            price_sen,
+            sort,
+            active,
+            allergens: allergens ?? null
+          })
+        ),
         settings: {
           business_name: s.settings.businessName,
           online_paused: s.settings.onlinePaused,
-          online_hours: s.settings.onlineHours ?? null,
+          online_hours: s.shop?.online_hours ?? null,
           timezone: db.tz,
-          ...DEMO_BUSINESS_INFO
+          ...DEMO_BUSINESS_INFO,
+          ...shopText(s)
         }
       })),
 
@@ -143,7 +159,7 @@ export function createDemoCustomerApi(
       call((s) => ({
         items: s.items.filter((i) => i.active).map(({ id, sold_out }) => ({ id, sold_out })),
         online_paused: s.settings.onlinePaused,
-        online_hours: s.settings.onlineHours ?? null
+        online_hours: s.shop?.online_hours ?? null
       })),
 
     createOrder: (body) =>
@@ -167,7 +183,7 @@ export function createDemoCustomerApi(
         }
         if (s.settings.onlinePaused) throw new OrderError('online_paused');
         const now = db.now();
-        if (!openState(s.settings.onlineHours, now, db.tz).open) {
+        if (!openState(s.shop?.online_hours ?? null, now, db.tz).open) {
           throw new ApiError(409, 'shop_closed');
         }
         s.rate = s.rate.filter((t) => t > now - RATE_WINDOW_MS);

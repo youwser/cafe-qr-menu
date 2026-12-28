@@ -12,10 +12,15 @@
  */
 import { buildCatalog, priceLines } from '#lib/shared.ts';
 import type { CartLineInput } from '#lib/shared.ts';
-import type { OnlineHours } from '#lib/customer/hours.ts';
 import type { OrderStatus, PaymentMethod } from '#lib/status.ts';
 import { businessDate, DEFAULT_TZ } from '#lib/staff/format.ts';
-import type { BoardItem, BoardOrder, StaffMenuItem } from '#lib/staff/types.ts';
+import type {
+  BoardItem,
+  BoardOrder,
+  ShopDetails,
+  StaffMenuItem,
+  StaffOption
+} from '#lib/staff/types.ts';
 import { DEMO_CATEGORIES, DEMO_ITEMS, DEMO_OPTIONS } from './menu-data.ts';
 
 /** localStorage key (versioned: bump on incompatible shape changes). */
@@ -43,7 +48,10 @@ export interface DemoState {
   /** Business day the seed orders belong to; a new day reseeds. */
   seedDate: string;
   items: StaffMenuItem[];
-  settings: { businessName: string; onlinePaused: boolean; onlineHours?: OnlineHours | null };
+  settings: { businessName: string; onlinePaused: boolean };
+  /** Extras and shop details once the demo owner has edited them (both apps read them). */
+  options?: StaffOption[];
+  shop?: ShopDetails;
   orders: DemoOrder[];
   /** Order numbers per business day. */
   counters: Record<string, number>;
@@ -249,7 +257,8 @@ export function createDemoDb(opts: DemoDbOptions = {}): DemoDb {
   const tz = DEFAULT_TZ;
   let mem: DemoState | null = null;
 
-  const catalog = (s: DemoState) => buildCatalog(s.items, DEMO_OPTIONS, DEMO_CATEGORIES);
+  const catalog = (s: DemoState) =>
+    buildCatalog(s.items, s.options ?? DEMO_OPTIONS, DEMO_CATEGORIES);
 
   function nextNumber(s: DemoState, at: number): { no: string; date: string } {
     const date = businessDate(at, tz);

@@ -233,3 +233,11 @@ export const DEMO_DESCRIPTIONS: Record<string, { ms: string; zh: string }> = {
   hazel: { ms: 'Satu pam, untuk mana-mana minuman.', zh: '一泵，任何饮料都可加。' },
   eggs: { ms: 'Dengan kicap dan serbuk lada putih.', zh: '配酱油和白胡椒粉。' },
 };
+
+/** What the shop says about itself until the demo owner edits it (Menu > Shop). */
+export const DEMO_SHOP = {
+  opening_hours: 'Sample: Tue–Sun, 7:30 am – 2 pm\nClosed on Mondays',
+  location: 'Sample: Jalan Kinari, outside Block C (blue truck)',
+  location_url: 'https://www.google.com/maps/search/?api=1&query=Kuala+Lumpur',
+  contact_phone: '+60 12-345 6789'
+};

@@ -255,7 +255,7 @@ test('outside the online hours: closed, next opening shown, basket kept', async 
   await editDb(
     page,
     `const d = ((new Date(Date.now() + 8 * 3600e3).getUTCDay() + 6) % 7) + 1;
-     db.settings.onlineHours = { [(d % 7) + 1]: { open: '08:00', close: '14:00' } };`
+     db.shop = { ...db.shop, online_hours: { [(d % 7) + 1]: { open: '08:00', close: '14:00' } } };`
   );
   await page.reload();
   await expect(page.getByTestId('closed-banner')).toContainText('tomorrow');
@@ -273,7 +273,7 @@ test('the shop closing while on the cart: Pay is refused and the basket kept', a
   await toCart(page);
   await fillName(page, 'Aiman');
   await expect(page.getByTestId('pay')).toBeEnabled();
-  await editDb(page, `db.settings.onlineHours = {};`);
+  await editDb(page, `db.shop = { ...db.shop, online_hours: {} };`);
   await page.getByTestId('pay').click();
   await expect(page.getByTestId('closed-banner')).toBeVisible();
   await expect(page.getByTestId('pay')).toBeDisabled();

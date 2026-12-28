@@ -184,7 +184,14 @@ test('ST-3b double taps on Mark paid, Create order and the sheet × do nothing e
   // Mark paid on A011: the button disappears and "Cancel order" moves up under the finger.
   const newBefore = await count('new');
   await dbl(card(page, 'A011').getByRole('button', { name: 'Mark paid' }));
+  // money always asks first: the double tap only opened the question
+  const askedFirst = !(await card(page, 'A011').getByTestId('pay-badge').textContent())?.includes(
+    'Paid ·'
+  );
+  await page.getByRole('button', { name: /Yes, I have RM/ }).click();
+  await page.waitForTimeout(700);
   const markPaid = {
+    askedFirst,
     paid: (await card(page, 'A011').getByTestId('pay-badge').textContent())?.includes('Paid'),
     stillNew: (await count('new')) === newBefore
   };
@@ -213,7 +220,7 @@ test('ST-3b double taps on Mark paid, Create order and the sheet × do nothing e
     Object.values(res).every((o) => Object.values(o).every(Boolean))
   );
   expect(res).toEqual({
-    markPaid: { paid: true, stillNew: true },
+    markPaid: { askedFirst: true, paid: true, stillNew: true },
     create: { created: true, nothingAdvanced: true },
     close: { stillSignedIn: true, shiftNotStarted: true }
   });
