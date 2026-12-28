@@ -501,6 +501,7 @@ export const en = {
   'staff.eod.close': 'Done',
   'staff.shift.paused': 'Online orders are PAUSED. Customers cannot order.',
   'staff.shift.closed': 'Online orders are CLOSED now by your opening hours.',
+  'staff.shift.soldOut': 'Still marked sold out: {names}. Change it in Menu.',
   'staff.shift.turnOn': 'Turn online orders on',
   'staff.menu.add': 'Add item',
   'staff.menu.edit': 'Edit {name}',

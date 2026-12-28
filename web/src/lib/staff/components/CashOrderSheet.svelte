@@ -769,5 +769,17 @@
       border-top: 1px solid var(--line);
       overflow: visible;
     }
+    /* phone (the backup when the iPad is dead): always in reach, below no list */
+    .ticket {
+      padding-bottom: 104px;
+    }
+    .ticket [data-testid='cash-create'] {
+      position: fixed;
+      z-index: 3;
+      left: 16px;
+      right: 16px;
+      bottom: calc(16px + env(safe-area-inset-bottom));
+      width: auto;
+    }
   }
 </style>

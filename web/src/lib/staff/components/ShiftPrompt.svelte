@@ -16,6 +16,11 @@
     !paused && closedByHours(staff.menu?.shop.online_hours, staff.now, staff.tz)
   );
 
+  /** Still switched off, maybe since yesterday. */
+  const soldOut = $derived(
+    (staff.menu?.items ?? []).filter((i) => i.active && i.sold_out).map((i) => i.name)
+  );
+
   $effect(() => {
     if (!dlg) return;
     if (open && !dlg.open) dlg.showModal();
@@ -67,6 +72,15 @@
     </div>
   {/if}
 
+  {#if soldOut.length}
+    <p class="shift__out" data-testid="shift-sold-out">
+      {t('staff.shift.soldOut', {
+        names:
+          soldOut.slice(0, 3).join(', ') + (soldOut.length > 3 ? ` +${soldOut.length - 3}` : '')
+      })}
+    </p>
+  {/if}
+
   <ul class="shift__list">
     <li>
       <span class="shift__ic"><Icon name="speaker" size={24} stroke={1.6} /></span>
@@ -96,6 +110,11 @@
 </dialog>
 
 <style>
+  .shift__out {
+    margin-top: 12px;
+    font-size: 1rem;
+    line-height: 1.5;
+  }
   .shift__warn {
     margin-top: 16px;
     padding: 12px 16px;

@@ -27,3 +27,18 @@ test('owner edits an extra, the hours and the shop: the customer app follows', a
   await expect(page.getByText('13.50').first()).toBeVisible();
   await expect(page.getByTestId('closed-banner').first()).toBeVisible();
 });
+
+test('cash order on a phone: Create order is always in reach', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/staff');
+  await page.locator('#staff-email').fill('owner@example.com');
+  await page.locator('#staff-pw').fill('demo');
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('shift-sold-out')).toContainText('Almond Croissant');
+  await page.getByTestId('shift-prompt-start').click();
+  await page.getByTestId('new-cash-order').click();
+  await page.getByTestId('cash-sheet').locator('[data-item-id="croissant"]').click();
+  await expect(page.getByTestId('cash-create')).toBeInViewport({ ratio: 1 });
+  await page.getByTestId('cash-create').click();
+  await expect(page.getByTestId('cash-sheet')).toBeHidden();
+});
