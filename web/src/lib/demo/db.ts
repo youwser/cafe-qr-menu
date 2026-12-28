@@ -12,6 +12,7 @@
  */
 import { buildCatalog, priceLines } from '#lib/shared.ts';
 import type { CartLineInput } from '#lib/shared.ts';
+import type { OnlineHours } from '#lib/customer/hours.ts';
 import type { OrderStatus, PaymentMethod } from '#lib/status.ts';
 import { businessDate, DEFAULT_TZ } from '#lib/staff/format.ts';
 import type { BoardItem, BoardOrder, StaffMenuItem } from '#lib/staff/types.ts';
@@ -42,7 +43,7 @@ export interface DemoState {
   /** Business day the seed orders belong to; a new day reseeds. */
   seedDate: string;
   items: StaffMenuItem[];
-  settings: { businessName: string; onlinePaused: boolean };
+  settings: { businessName: string; onlinePaused: boolean; onlineHours?: OnlineHours | null };
   orders: DemoOrder[];
   /** Order numbers per business day. */
   counters: Record<string, number>;

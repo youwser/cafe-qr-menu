@@ -54,6 +54,8 @@ export function describeCheckoutError(e: unknown): CheckoutProblem {
       return { ...base, key: 'checkout.rateLimited' };
     case 'busy':
       return { ...base, key: 'checkout.busy', retryable: true };
+    case 'shop_closed':
+      return { ...base, key: 'checkout.closed', refreshMenu: true };
     case 'online_paused':
       return { ...base, key: 'menu.paused', refreshMenu: true };
     case 'item_sold_out':

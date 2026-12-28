@@ -7,6 +7,16 @@
   import { resolve } from '$app/paths';
   import { BRAND_FALLBACK, TURNSTILE_SITE_KEY } from '#lib/config.ts';
   import { loadCustomerApi } from '#lib/customer/api.ts';
+  import {
+    checkOrder,
+    refreshOrders,
+    settleBasket,
+    watchUnpaid,
+    withTimeout
+  } from '#lib/customer/basket.svelte.ts';
+  import { basketKey, paidRepeat, sameBasketOrders } from '#lib/customer/paid.ts';
+  import ClosedBanner from '#lib/customer/components/ClosedBanner.svelte';
+  import PaidNotice from '#lib/customer/components/PaidNotice.svelte';
   import { cart } from '#lib/customer/cart.svelte.ts';
   import { describeCheckoutError, type CheckoutProblem } from '#lib/customer/errors.ts';
   import { ApiError, type CreateOrderBody } from '#lib/api/public.ts';
@@ -18,6 +28,7 @@
     cartTotal,
     defaultOptions,
     needsOptions,
+    QUICK_PICKS,
     reconcileCart,
     unitPrice
   } from '#lib/customer/menu.ts';
@@ -61,6 +72,7 @@
   let nameBlock = $state<HTMLElement>();
   let problemBox = $state<HTMLElement>();
   let priceBox = $state<HTMLElement>();
+  let repeatBox = $state<HTMLElement>();
   let payBar = $state<HTMLElement>();
   /** The pay bar is too tall to pin (zoomed text): it scrolls with the page instead. */
   let barStatic = $state(false);
@@ -79,6 +91,8 @@
   const issueAt = $derived(new Map(issues.map((i) => [i.index, i.code])));
   const total = $derived(catalog ? cartTotal(cart.lines, catalog) : 0);
   const paused = $derived(menuStore.paused);
+  // outside the online hours: like paused, nothing to fill in and no Pay
+  const closed = $derived(menuStore.closed);
   // who the money goes to, said before the redirect
   const payTo = $derived({
     business: menu?.settings?.business_name ?? BRAND_FALLBACK,
@@ -94,6 +108,7 @@
       !!catalog &&
       issues.length === 0 &&
       !paused &&
+      !closed &&
       !submitting &&
       !menuStore.refreshFailed
   );
@@ -103,11 +118,17 @@
   });
   const editLine = $derived(editIndex === null ? null : (cart.lines[editIndex] ?? null));
   const editItem = $derived(editLine ? (menuStore.byId.get(editLine.item_id) ?? null) : null);
+  // paid already: this basket matches a recent PAID order (paid.ts). "Order the same
+  // again" is a deliberate tap, remembered for this basket only.
+  let repeatOk = $state<string | null>(null);
+  const repeat = $derived.by(() => {
+    const paidOrder = paidRepeat(recentOrders.list, cart.lines, Date.now());
+    return paidOrder && repeatOk !== basketKey(cart.lines) ? paidOrder : null;
+  });
   // "Quick picks" on the empty order: items that need no choices, favourites first.
-  const PICKS = ['kopipeng', 'croissant', 'tehtarik', 'curry'];
   const quickPicks = $derived.by(() => {
     const ok = (i: MenuItem | undefined): i is MenuItem => !!i && !i.sold_out && !needsOptions(i);
-    const fav = PICKS.map((id) => menuStore.byId.get(id)).filter(ok);
+    const fav = QUICK_PICKS.map((id) => menuStore.byId.get(id)).filter(ok);
     const rest = (menu?.items ?? []).filter((i) => ok(i) && !fav.includes(i));
     return [...fav, ...rest].slice(0, 2);
   });
@@ -280,19 +301,20 @@
       return;
     }
     if (!canPay || !name) return;
+    if (repeat) {
+      await showRepeat();
+      return;
+    }
 
     submitting = true;
     problem = null;
     problemItem = null;
     const seenTotal = total;
+    // another tab may have paid or changed this basket since the page was drawn
+    recentOrders.reload();
+    cart.sync();
     if (navigator.onLine === false) {
-      const sig = checkoutSignature({
-        lines: cart.lines,
-        pickup_name: name,
-        note: cleanText(cart.note),
-        method: cart.method
-      });
-      await showOffline(!!reusableOrder(recentOrders.list, sig, Date.now()));
+      await showOffline(sameBasketOrders(recentOrders.list, cart.lines, Date.now()).length > 0);
       return;
     }
     // Never pay from the cached menu (stale-while-revalidate): wait for the fresh one,
@@ -303,7 +325,7 @@
         await showOffline(false);
         return;
       }
-      if (issues.length || menuStore.paused) {
+      if (issues.length || menuStore.paused || menuStore.closed) {
         submitting = false;
         return;
       }
@@ -326,25 +348,45 @@
     try {
       const api = await loadCustomerApi();
 
-      // Same checkout as an order we already created and can still pay (back button
-      // from the gateway, or a retry after a dropped connection): reuse it.
+      // Never a second payment without asking about the first (H1): every recent order
+      // with this basket is checked with the server. No answer means no payment.
+      for (const rec of sameBasketOrders(recentOrders.list, cart.lines, Date.now())) {
+        let st;
+        try {
+          st = await checkOrder(api, rec, true);
+        } catch {
+          await showOffline(true);
+          return;
+        }
+        if (st?.status === 'cancelled') {
+          await goto(resolve('/(customer)/order/[token]', { token: rec.token }));
+          return;
+        }
+      }
+      const taken = settleBasket();
+      if (taken.length) {
+        submitting = false;
+        await leaveIfPaid(taken);
+        return;
+      }
+      if (repeat) {
+        submitting = false;
+        await showRepeat();
+        return;
+      }
+
+      // Same checkout as an unpaid order we can still pay (back button from the gateway,
+      // or a retry after a dropped connection): reuse it.
       const prev = reusableOrder(recentOrders.list, signature, Date.now());
       if (prev) {
-        const st = await api.getOrderStatus(prev.token).catch(() => null);
-        if (
-          (!st || st.status === 'awaiting_payment') &&
-          !(await canLeaveFor(prev.redirectUrl, window.location.href))
-        ) {
+        const st = await withTimeout(api.getOrderStatus(prev.token)).catch(() => undefined);
+        if (st === undefined || !(await canLeaveFor(prev.redirectUrl, window.location.href))) {
           await showOffline(true);
           return;
         }
         // an order at an older price is left to expire: a new one is made below
         if (st?.status === 'awaiting_payment' && st.total_sen === seenTotal) {
           redirect(prev.redirectUrl);
-          return;
-        }
-        if (st && st.status !== 'expired' && st.status !== 'awaiting_payment') {
-          await goto(resolve('/(customer)/order/[token]', { token: prev.token }));
           return;
         }
       }
@@ -422,32 +464,25 @@
     }
   }
 
-  /**
-   * Back on the cart after the payment app (browser back / bfcache): if the order for
-   * this exact cart is already paid, show its status instead of the cart.
-   */
-  async function checkPaidOnReturn() {
-    const name = cleanText(cart.pickupName);
-    if (!name || !cart.lines.length) return;
-    const sig = checkoutSignature({
-      lines: cart.lines,
-      pickup_name: name,
-      note: cleanText(cart.note),
-      method: cart.method
-    });
-    const rec = recentOrders.list.find(
-      (r) => r.signature === sig && r.status === 'awaiting_payment'
-    );
-    if (!rec) return;
-    try {
-      const api = await loadCustomerApi();
-      const st = await api.getOrderStatus(rec.token);
-      if (st && st.status !== 'awaiting_payment' && st.status !== 'expired') {
-        await goto(resolve('/(customer)/order/[token]', { token: rec.token }));
-      }
-    } catch {
-      /* stay on the cart */
+  /** A paid order emptied the basket: its page is the answer. Else the notice says so. */
+  async function leaveIfPaid(taken: { token: string }[]) {
+    const last = taken.at(-1);
+    if (last && !cart.lines.length) {
+      await goto(resolve('/(customer)/order/[token]', { token: last.token }));
     }
+  }
+
+  /** Pay on a basket that is already paid for: bring the warning into view. */
+  async function showRepeat() {
+    await tick();
+    const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    repeatBox?.scrollIntoView({ block: 'center', behavior: reduce ? 'auto' : 'smooth' });
+    repeatBox?.focus({ preventScroll: true });
+  }
+
+  /** Back on the cart (from the payment app, or opened again): ask about open orders. */
+  async function checkPaidOnReturn() {
+    await leaveIfPaid(await refreshOrders());
   }
 
   /**
@@ -480,6 +515,7 @@
         problem = null;
       }
       void menuStore.load();
+      void checkPaidOnReturn();
     };
     const onOffline = () => (online = false);
     window.addEventListener('online', onOnline);
@@ -497,13 +533,15 @@
     const stop = onResume(() => {
       void menuStore.load();
       cart.reload();
-      recentOrders.reload();
+      void checkPaidOnReturn();
     });
+    const stopWatch = watchUnpaid();
     const stopLive = menuStore.liveWhileVisible(CART_POLL_MS);
     return () => {
       window.removeEventListener('online', onOnline);
       window.removeEventListener('offline', onOffline);
       stopLive();
+      stopWatch();
       window.removeEventListener('pageshow', reset);
       stop();
     };
@@ -520,6 +558,7 @@
   />
   {#if cart.lines.length}<Steps current={1} />{/if}
   <h1 class="head title">{t('cart.title')}</h1>
+  <div class="paidslot"><PaidNotice /></div>
 
   {#if cart.lines.length === 0}
     <!-- an order already on its way: the way back to it (e.g. after Back from its page) -->
@@ -560,6 +599,7 @@
         >{t('cart.browse')}</a
       >
     </div>
+    {#if closed}<div class="block"><ClosedBanner basket /></div>{/if}
     {#if quickPicks.length && !paused}
       <section class="block picks" aria-labelledby="picks-h">
         <h2 class="eyebrow" id="picks-h">{t('cart.quickPicks')}</h2>
@@ -579,6 +619,30 @@
       </section>
     {/if}
   {:else}
+    {#if repeat}
+      <div class="block">
+        <div class="repeat" bind:this={repeatBox} tabindex="-1" data-testid="repeat-order">
+          <p><b>{t('paid.title', { no: `#${repeat.orderNo ?? ''}` })}</b></p>
+          <p>{t('repeat.why')}</p>
+          <a
+            class="pbtn pbtn--go pbtn--block"
+            href={resolve('/(customer)/order/[token]', { token: repeat.token })}>{t('paid.view')}</a
+          >
+          <button
+            type="button"
+            class="pbtn pbtn--ghost pbtn--block"
+            onclick={() => {
+              if (blocked()) return;
+              settle();
+              repeatOk = basketKey(cart.lines);
+            }}>{t('order.sameAgain')}</button
+          >
+        </div>
+      </div>
+    {/if}
+    {#if !paused && closed}
+      <div class="block"><ClosedBanner basket /></div>
+    {/if}
     {#if paused}
       <div class="block">
         <!-- nothing to fill in while paused: the name and payment method are hidden -->
@@ -669,7 +733,7 @@
 
     <!-- the name follows the items, so the order is what you see first; Pay without a
          name scrolls here -->
-    {#if !paused}
+    {#if !paused && !closed}
       <section class="block pickup" aria-labelledby="pickup-h" bind:this={nameBlock}>
         <h2 class="sr-only" id="pickup-h">{t('cart.pickup')}</h2>
         <label class="fld">
@@ -739,9 +803,10 @@
 
     <p class="block hint">{t('cart.priceNote')}</p>
 
-    {#if !paused}
+    {#if !paused && !closed}
       <!-- how to pay: directly above the pinned total and Pay, which names the choice -->
       <div class="block checkout">
+        <p class="cashnote" data-testid="cash-note">{t('cart.cash')}</p>
         <PaymentMethods bind:value={cart.method} />
         <p class="payto" data-testid="pay-to">
           {t('cart.payTo', { price: formatSen(total), ...payTo })}
@@ -792,6 +857,9 @@
       {:else if paused}
         <Icon name="pause" size={16} stroke={2} />
         {t('cart.payPaused')}
+      {:else if closed}
+        <Icon name="pause" size={16} stroke={2} />
+        {t('closed.pay')}
       {:else}
         <Icon name="lock" size={16} stroke={2} />
         {t('cart.pay', { price: formatSen(total), method: t(`cart.payWith.${cart.method}`) })}
@@ -801,7 +869,7 @@
       <div class="robot" bind:this={robotBox} data-testid="robot-check"></div>
     {/if}
   </div>
-  {#if barStatic && !paused}
+  {#if barStatic && !paused && !closed}
     <!-- the full panel scrolls with the page: one slim pinned line says where Pay is -->
     <div class="payslim" data-testid="pay-slim" hidden={panelInView}>
       <button
@@ -887,6 +955,31 @@
   }
   .block {
     padding: 22px var(--gutter) 0;
+  }
+  .paidslot :global(.paid) {
+    margin: 16px var(--gutter) 0;
+  }
+  .repeat {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 16px 20px;
+    border: 2px solid var(--accent);
+    border-radius: 24px;
+    background: var(--surface);
+    font-size: 0.9375rem;
+    line-height: 1.5;
+  }
+  .repeat .pbtn {
+    min-height: 48px;
+  }
+  .cashnote {
+    margin-bottom: 16px;
+    padding: 12px 16px;
+    border: 1px solid var(--control);
+    border-radius: 16px;
+    font-size: 0.9375rem;
+    line-height: 1.5;
   }
   .block:focus {
     outline: none;

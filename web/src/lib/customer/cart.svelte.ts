@@ -54,6 +54,21 @@ export class CartStore {
     this.#saved = this.#content();
   }
 
+  /** Pick up what another tab saved; keeps memory when storage holds nothing. */
+  sync(): void {
+    if (readJson(this.#store, CART_KEY) !== null) this.reload();
+  }
+
+  /** Save now, not on the next tick (another tab or page must see it at once). */
+  flush(): void {
+    this.#saved = this.#content();
+    writeJson(this.#store, CART_KEY, {
+      v: 1,
+      ...JSON.parse(this.#saved),
+      savedAt: Date.now()
+    });
+  }
+
   get count(): number {
     return itemCount(this.lines);
   }

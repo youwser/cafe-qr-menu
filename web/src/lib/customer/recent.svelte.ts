@@ -19,6 +19,12 @@ class RecentOrders {
 
   constructor() {
     this.reload();
+    // another tab placed, paid or settled an order: follow it
+    if (typeof window !== 'undefined') {
+      window.addEventListener('storage', (e) => {
+        if (e.key === ORDERS_KEY) this.reload();
+      });
+    }
   }
 
   reload(): void {
@@ -42,6 +48,11 @@ class RecentOrders {
   add(rec: RecentOrder): void {
     this.reload();
     this.#save(upsertRecent(this.list, rec));
+  }
+
+  /** What has been done about this order's items in the basket (persist.ts). */
+  mark(token: string, basket: 'settled' | 'removed'): void {
+    this.#save(patchRecent(this.list, token, { basket }));
   }
 
   update(token: string, patch: { orderNo?: string | null; status?: OrderStatus }): void {

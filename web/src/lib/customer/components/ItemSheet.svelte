@@ -1,6 +1,6 @@
 <script lang="ts">
-  import { allergenText } from '#lib/customer/allergens.ts';
-  import { itemName } from '#lib/customer/names.ts';
+  import { allergenText, withExtras } from '#lib/customer/allergens.ts';
+  import { itemDescription, itemName } from '#lib/customer/names.ts';
   // Item options page: served (hot/iced) and size side by side, sugar, extras as chips
   // you can see without scrolling (Q3: all of it fits a 390×844 phone), a note, and
   // quantity + "Add · RM x" in the bottom bar, with a live price from the shared pricing
@@ -10,6 +10,7 @@
   // (200 % zoom) it scrolls with the options and a one-line "Add · RM x" stays pinned. While online ordering is paused the page is for
   // reading only: the bar says so instead of offering Add.
   import type { CartLine } from '#lib/cart/cart.ts';
+  import type { MenuOption } from '#lib/api/public.ts';
   import type { MenuItem } from '#lib/customer/types.ts';
   import { t, tOr } from '#lib/i18n/index.svelte.ts';
   import {
@@ -17,7 +18,6 @@
     formatSen,
     LIMITS,
     type PricingCatalog,
-    type PricingOption,
     type Size,
     type Sugar,
     type Temp
@@ -42,7 +42,7 @@
   }: {
     item: MenuItem | null;
     catalog: PricingCatalog;
-    options: readonly PricingOption[];
+    options: readonly MenuOption[];
     /** Editing an existing cart line. */
     initial?: CartLine | null;
     /** Online ordering paused: browse only. */
@@ -89,6 +89,13 @@
 
   const unit = $derived(line ? unitPrice(catalog, line) : null);
   const noteLen = $derived(charLength(note));
+  /** "Contains": the item and whatever extras are ticked. */
+  const contains = $derived(
+    withExtras(
+      item?.allergens,
+      extras.map((code) => options.find((o) => o.code === code && o.kind === 'extra')?.allergens)
+    )
+  );
 
   /** The required choices have been on screen since this item was opened. */
   let choicesSeen = $state(false);
@@ -174,11 +181,14 @@
       <h2 class="head title" id="item-sheet-title">{itemName(item)}</h2>
       <span class="base">{formatSen(item.price_sen)}</span>
     </div>
-    {#if item.description}<p class="desc">{item.description}</p>{/if}
+    {#if item.description}<p class="desc">{itemDescription(item)}</p>{/if}
     {#if item.iced_only}<p class="desc">{t('opt.servedIced')}</p>{/if}
-    {#if item.allergens}<p class="desc" data-testid="item-allergens">
-        {t('opt.contains', { list: allergenText(item.allergens) })}
-      </p>{/if}
+    <div aria-live="polite">
+      {#if contains}<p class="desc" data-testid="item-allergens">
+          {t('opt.contains', { list: allergenText(contains) })}
+        </p>{/if}
+    </div>
+    <p class="desc">{t('menu.allergens')}</p>
 
     <div bind:this={choicesEl}>
       {#if choices.temps.length || choices.sizes.length}

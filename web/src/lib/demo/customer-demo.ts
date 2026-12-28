@@ -16,7 +16,14 @@ import type { CartLineInput, OrderErrorCode } from '#lib/shared.ts';
 import type { OrderStatus } from '#lib/status.ts';
 import type { CustomerApi } from '#lib/customer/types.ts';
 import { createDemoDb, randomHex, type DemoDb, type DemoOrder, type DemoState } from './db.ts';
-import { DEMO_CATEGORIES, DEMO_CATEGORY_NAMES, DEMO_NAMES_ZH, DEMO_OPTIONS } from './menu-data.ts';
+import { openState } from '#lib/customer/hours.ts';
+import {
+  DEMO_CATEGORIES,
+  DEMO_CATEGORY_NAMES,
+  DEMO_DESCRIPTIONS,
+  DEMO_NAMES_ZH,
+  DEMO_OPTIONS
+} from './menu-data.ts';
 
 /** Build marker checked by web/scripts/assert-no-demo.mjs. */
 export const CUSTOMER_DEMO_MARKER = 'kopi-demo-customer-adapter';
@@ -109,19 +116,24 @@ export function createDemoCustomerApi(
         })),
         items: s.items.map((i) => ({
           ...i,
-          i18n: { zh: { name: DEMO_NAMES_ZH[i.id] } },
+          i18n: {
+            zh: { name: DEMO_NAMES_ZH[i.id], description: DEMO_DESCRIPTIONS[i.id]?.zh },
+            ms: { description: DEMO_DESCRIPTIONS[i.id]?.ms }
+          },
           image_url: null
         })),
-        options: DEMO_OPTIONS.map(({ code, kind, price_sen, sort, active }) => ({
+        options: DEMO_OPTIONS.map(({ code, kind, price_sen, sort, active, allergens }) => ({
           code,
           kind,
           price_sen,
           sort,
-          active
+          active,
+          allergens: allergens ?? null
         })),
         settings: {
           business_name: s.settings.businessName,
           online_paused: s.settings.onlinePaused,
+          online_hours: s.settings.onlineHours ?? null,
           timezone: db.tz,
           ...DEMO_BUSINESS_INFO
         }
@@ -130,7 +142,8 @@ export function createDemoCustomerApi(
     fetchLiveState: () =>
       call((s) => ({
         items: s.items.filter((i) => i.active).map(({ id, sold_out }) => ({ id, sold_out })),
-        online_paused: s.settings.onlinePaused
+        online_paused: s.settings.onlinePaused,
+        online_hours: s.settings.onlineHours ?? null
       })),
 
     createOrder: (body) =>
@@ -154,6 +167,9 @@ export function createDemoCustomerApi(
         }
         if (s.settings.onlinePaused) throw new OrderError('online_paused');
         const now = db.now();
+        if (!openState(s.settings.onlineHours, now, db.tz).open) {
+          throw new ApiError(409, 'shop_closed');
+        }
         s.rate = s.rate.filter((t) => t > now - RATE_WINDOW_MS);
         if (s.rate.length >= RATE_LIMIT) throw new OrderError('rate_limited');
         s.rate.push(now);

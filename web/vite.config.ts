@@ -46,6 +46,14 @@ function config(mode: string): ViteUserConfig {
           // stay out of the customer's download.
           codeSplitting: {
             groups: [
+              // SvelteKit's boot values are filled in by start() before the app's modules
+              // may read them. Grouped with them, `version` was read first (undefined),
+              // so every error page thought a new version was out and reloaded for ever.
+              {
+                name: 'kit-boot',
+                test: /@sveltejs[\\/]kit[\\/]src[\\/]runtime[\\/]client[\\/]payload/,
+                priority: 30
+              },
               {
                 // ms.ts and zh.ts stay out: English visitors never download them
                 name: 'framework',

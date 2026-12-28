@@ -5,7 +5,7 @@
 import type { StaffCategory as DemoCategory, StaffMenuItem as DemoItem } from '#lib/staff/types.ts';
 import type { PricingOption } from '#lib/shared.ts';
 
-type DemoOption = PricingOption & { label: string };
+type DemoOption = PricingOption & { label: string; allergens?: string };
 
 export const DEMO_CATEGORIES: DemoCategory[] = [
   { id: 'coffee', name: 'Coffee', sort: 10, active: true },
@@ -27,9 +27,25 @@ export const DEMO_OPTIONS: DemoOption[] = [
     sort: 30,
     active: true
   },
-  { code: 'oat_milk', kind: 'extra', label: 'Oat milk', price_sen: 200, sort: 40, active: true },
+  {
+    code: 'oat_milk',
+    kind: 'extra',
+    label: 'Oat milk',
+    price_sen: 200,
+    sort: 40,
+    active: true,
+    allergens: 'Oats (gluten)'
+  },
   { code: 'vanilla', kind: 'extra', label: 'Vanilla', price_sen: 150, sort: 50, active: true },
-  { code: 'hazelnut', kind: 'extra', label: 'Hazelnut', price_sen: 150, sort: 60, active: true }
+  {
+    code: 'hazelnut',
+    kind: 'extra',
+    label: 'Hazelnut',
+    price_sen: 150,
+    sort: 60,
+    active: true,
+    allergens: 'Nuts (hazelnut)'
+  }
 ];
 
 // prettier-ignore
@@ -170,4 +186,50 @@ export const DEMO_CATEGORY_NAMES: Record<string, { zh: string; ms: string }> = {
   special: { zh: '特饮与季节限定', ms: 'Istimewa & Bermusim' },
   pastry: { zh: '糕点小吃', ms: 'Pastri & Snek' },
   addon: { zh: '加料', ms: 'Tambahan' }
+};
+
+/** The seed's translated descriptions (menu_items.i18n.<lang>.description). */
+// prettier-ignore
+export const DEMO_DESCRIPTIONS: Record<string, { ms: string; zh: string }> = {
+  espresso: { ms: 'Dua syot pekat, kaya rasa.', zh: '双份浓缩，小杯浓郁。' },
+  americano: { ms: 'Dua syot espresso dan air. Ringan dan segar.', zh: '双份浓缩加水，清爽明亮。' },
+  latte: { ms: 'Dua syot espresso dengan susu panas yang lembut.', zh: '双份浓缩加上绵滑热奶。' },
+  cappuccino: { ms: 'Espresso, susu dan buih susu yang tebal.', zh: '浓缩咖啡、牛奶和厚厚的奶泡。' },
+  flatwhite: { ms: 'Ristretto dengan susu halus seperti baldu.', zh: '短萃浓缩配上细滑薄奶泡。' },
+  spanish: { ms: 'Latte yang dimaniskan dengan susu pekat.', zh: '加炼奶的香甜拿铁。' },
+  mocha: { ms: 'Espresso, coklat gelap dan susu.', zh: '浓缩咖啡、黑巧克力和牛奶。' },
+  caramel: { ms: 'Karamel buatan sendiri, dua syot espresso, susu.', zh: '自制焦糖、双份浓缩和牛奶。' },
+  kopio: { ms: 'Kopi hitam tradisional, biji sangai tempatan.', zh: '传统黑咖啡，本地烘焙。' },
+  kopipeng: { ms: 'Kopi ais dengan susu pekat.', zh: '加炼奶的冰咖啡。' },
+  coldbrew: { ms: 'Direndam 18 jam. Lembut, kurang masam.', zh: '冷泡18小时，顺口不酸。' },
+  choc: { ms: 'Koko pekat dengan susu panas.', zh: '香浓可可加热牛奶。' },
+  matcha: { ms: 'Matcha kisaran batu, dipukul bersama susu.', zh: '石磨抹茶，与牛奶一起打匀。' },
+  hojicha: { ms: 'Teh hijau sangai. Rasa lembut seperti kekacang.', zh: '烘焙绿茶，带坚果香，口感温和。' },
+  milodino: { ms: 'Milo ais dengan timbunan serbuk Milo.', zh: '冰美禄，上面加满美禄粉。' },
+  strawberry: { ms: 'Kompot strawberi buatan sendiri, susu sejuk.', zh: '自制草莓果酱加冰牛奶。' },
+  yuzu: { ms: 'Yuzu, soda dan sedikit madu.', zh: '日本柚子、苏打水和少许蜂蜜。' },
+  tehtarik: { ms: 'Teh susu ditarik, berbuih dan kaw.', zh: '手拉奶茶，泡沫多，茶味浓。' },
+  tehlimau: { ms: 'Teh O dengan limau segar.', zh: '红茶加新鲜青柠。' },
+  earlgrey: { ms: 'Teh hitam bergamot, dengan atau tanpa susu.', zh: '佛手柑红茶，可加奶或不加奶。' },
+  jasmine: { ms: 'Teh hijau ringan dengan haruman bunga.', zh: '清淡绿茶，带茉莉花香。' },
+  peach: { ms: 'Teh oolong dengan pic putih.', zh: '乌龙茶加白桃。' },
+  tehc3: { ms: 'Gula melaka, susu cair dan teh.', zh: '马六甲椰糖、淡奶和茶。' },
+  gulamelaka: { ms: 'Gula melaka, dua syot espresso, susu.', zh: '马六甲椰糖、双份浓缩和牛奶。' },
+  pandan: { ms: 'Pandan segar, santan, espresso.', zh: '新鲜香兰、椰浆和浓缩咖啡。' },
+  orangeamer: { ms: 'Jus oren segar dengan espresso di atas.', zh: '鲜橙汁，上面加浓缩咖啡。' },
+  coconutcb: { ms: 'Cold brew dengan air kelapa muda.', zh: '冷萃咖啡加嫩椰水。' },
+  seasalt: { ms: 'Disember sahaja. Krim masin di atas.', zh: '12月限定，上面加海盐奶盖。' },
+  croissant: { ms: 'Dibakar setiap pagi. Rangup, mentega tulen.', zh: '每天早上新鲜烘烤，酥脆，全牛油制作。' },
+  almond: { ms: 'Dibakar dua kali dengan krim badam.', zh: '加杏仁奶油，二次烘烤。' },
+  painchoc: { ms: 'Dua batang coklat gelap di dalam.', zh: '里面有两条黑巧克力。' },
+  banana: { ms: 'Pisang emas, gula perang, walnut.', zh: '黄金蕉、黑糖和核桃。' },
+  kaya: { ms: 'Roti bakar, kaya dan mentega sejuk.', zh: '烤面包配咖椰和冰牛油。' },
+  currypuff: { ms: 'Karipap pusing, inti kari ayam dan kentang.', zh: '螺旋酥皮，马铃薯咖喱鸡馅。' },
+  cookie: { ms: 'Mentega perang dan garam laut.', zh: '焦香牛油和海盐。' },
+  basque: { ms: 'Atas berkaramel, tengah lembut.', zh: '表面焦香，中间软滑。' },
+  xshot: { ms: 'Untuk mana-mana minuman. Tulis yang mana di Nota.', zh: '任何饮料都可加，请在备注写明加在哪一杯。' },
+  oat: { ms: 'Ganti susu dalam mana-mana minuman bersusu.', zh: '任何含奶饮料都可换成燕麦奶。' },
+  vanilla: { ms: 'Satu pam, untuk mana-mana minuman.', zh: '一泵，任何饮料都可加。' },
+  hazel: { ms: 'Satu pam, untuk mana-mana minuman.', zh: '一泵，任何饮料都可加。' },
+  eggs: { ms: 'Dengan kicap dan serbuk lada putih.', zh: '配酱油和白胡椒粉。' },
 };
