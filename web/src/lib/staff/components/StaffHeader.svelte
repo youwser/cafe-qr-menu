@@ -13,7 +13,6 @@
     board = false,
     lead,
     after,
-    below,
     children
   }: {
     title: string;
@@ -23,8 +22,6 @@
     lead?: Snippet;
     /** Right after the title (e.g. the date picker on Sales). */
     after?: Snippet;
-    /** Hangs under the fixed bar without taking room (e.g. "new orders below"). */
-    below?: Snippet;
     /** Right-aligned controls. */
     children?: Snippet;
   } = $props();
@@ -99,7 +96,6 @@
       <span class="sbanner__t">{warn}</span>
     </div>
   {/if}
-  {@render below?.()}
 </div>
 
 <style>

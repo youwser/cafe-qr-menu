@@ -147,6 +147,35 @@ test('M5 new orders below the fold are announced', async ({ page }) => {
     .toBeLessThan(hidden);
 });
 
+test('M5b the "below" cue never covers the tabs or the header', async ({ page }) => {
+  await signIn(page);
+  for (const size of [page.viewportSize()!, { width: 390, height: 664 }]) {
+    await page.setViewportSize(size);
+    await page.getByTestId('tab-open').click();
+    for (let i = 0; i < 4; i++) await page.getByRole('button', { name: controls.add }).click();
+    const scroller = page.getByTestId('board-scroll');
+    await scroller.evaluate((el) => el.scrollTo(0, 0));
+    const cue = page.getByTestId('new-below');
+    await expect(cue).toBeVisible();
+    const c = (await cue.boundingBox())!;
+    // inside the scrolling area, so never over the toast strip under it
+    const area = (await scroller.boundingBox())!;
+    expect(c.y + c.height).toBeLessThanOrEqual(area.y + area.height);
+    for (const id of ['tab-new', 'tab-preparing', 'tab-ready', 'tab-done', 'new-cash-order']) {
+      const b = (await page.getByTestId(id).boundingBox())!;
+      const overlap =
+        c.x < b.x + b.width &&
+        b.x < c.x + c.width &&
+        c.y < b.y + b.height &&
+        b.y < c.y + c.height;
+      expect(overlap, `${id} at ${size.width}x${size.height}`).toBe(false);
+    }
+    await page.screenshot({
+      path: `test-results/review-shots/${test.info().project.name}-below-cue-${size.width}.png`
+    });
+  }
+});
+
 test('M6 offline actions say they did not save, and nothing moves', async ({ page }) => {
   await signIn(page);
   await page.getByRole('button', { name: controls.drop }).click();

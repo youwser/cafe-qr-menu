@@ -323,13 +323,6 @@
 </script>
 
 <StaffHeader title={t('staff.orders')} board>
-  {#snippet below()}
-    {#if belowCount}
-      <button type="button" class="belowcue" data-testid="new-below" onclick={showBelow}
-        >{t('staff.below', { n: belowCount })}</button
-      >
-    {/if}
-  {/snippet}
   {#if staff.attention}
     <a class="paypill" data-testid="pay-alert" href={resolve('/staff/payments')}
       ><Icon name="alert" size={18} stroke={2.2} />{t('staff.pay.button', {
@@ -516,6 +509,15 @@
   ondismiss={() => staff.dismissShiftPrompt()}
 />
 
+<!-- sticks to the bottom of the scrolling area: above the toast strip, clear of header and tabs -->
+{#if belowCount}
+  <div class="belowwrap">
+    <button type="button" class="belowcue" data-testid="new-below" onclick={showBelow}
+      >{t('staff.below', { n: belowCount })}</button
+    >
+  </div>
+{/if}
+
 <ConfirmDialog
   open={!!cancelling}
   eyebrow={cancelling ? cancelEyebrow(cancelling) : ''}
@@ -591,9 +593,15 @@
     text-decoration: none;
     white-space: nowrap;
   }
+  .belowwrap {
+    position: sticky;
+    bottom: calc(12px + var(--safe-b));
+    z-index: 9;
+    height: 0;
+  }
   .belowcue {
     position: absolute;
-    top: 100%;
+    bottom: 0;
     left: 50%;
     transform: translateX(-50%);
     min-height: 48px;
