@@ -70,7 +70,7 @@ that must not be broken (money in sen, RLS, secrets, status lifecycle).
 
 ```
 awaiting_payment ──(verified webhook)──► received ─► preparing ─► ready ─► collected
-       │                                     └──────────┴──────────┴──► cancelled (owner; money is refunded by hand,\n                                                    the app lists what is owed)
+       │                                     └──────────┴──────────┴──► cancelled (owner; money is refunded by hand, the app lists what is owed)
        └──(15 min, pg_cron)──► expired   (a late verified payment still moves it to received)
 cash order (owner) ─────────────────────► received (numbered at creation;
                                            cash_pending until "Mark paid" if cash not yet received)

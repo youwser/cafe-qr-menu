@@ -21,9 +21,10 @@ trap 'rc=$?; [ $rc -eq 0 ] || rm -f "$file"' EXIT
 
 gpg_pass() { gpg --batch --quiet --pinentry-mode loopback --passphrase-fd 3 "$@" 3<<< "$BACKUP_PASSPHRASE"; }
 
-# hashed client IPs (rate_limits) are short-lived and not worth keeping
+# hashed client IPs (rate_limits, order_clients) are deleted within a day: never keep them longer here
 pg_dump --dbname="$BACKUP_DB_URL" --data-only --schema=public --schema=private \
-  --exclude-table-data=private.rate_limits --no-owner --no-privileges \
+  --exclude-table-data=private.rate_limits \
+  --exclude-table-data=private.order_clients --no-owner --no-privileges \
   | gzip -9 \
   | gpg_pass --symmetric --cipher-algo AES256 --output "$file"
 
