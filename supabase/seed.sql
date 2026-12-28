@@ -1,33 +1,50 @@
 -- Placeholder seed menu copied from the clickable prototype (41 items).
--- Money is integer sen: RM 12.00 = 1200. Regenerate/edit freely; prices are read from the DB at order time.
--- Safe to re-run: upserts by id. Re-running never resets the owner's Popular picks.
+-- Money is integer sen: RM 12.00 = 1200. Prices are read from the DB at order time.
+--
+-- INSERT ONLY. Each table is filled only while it is still EMPTY, so running this file
+-- again never changes, resets or re-adds anything: not prices, names, allergens, Popular
+-- picks or settings the owner has edited, and no placeholder item comes back into a real
+-- menu. To start over, empty the tables yourself first.
 
 insert into public.settings (id, business_name, online_paused, timezone, order_prefix)
 values (true, 'Kopi Kinari (placeholder)', false, 'Asia/Kuala_Lumpur', 'A')
-on conflict (id) do update set business_name = excluded.business_name, timezone = excluded.timezone;
+on conflict (id) do nothing;
 
-insert into public.categories (id, name, name_i18n, sort) values
+insert into public.categories (id, name, name_i18n, sort)
+select v.* from (values
   ('coffee', 'Coffee', '{"zh": "咖啡", "ms": "Kopi"}'::jsonb, 10),
   ('noncoffee', 'Non-coffee', '{"zh": "非咖啡", "ms": "Bukan kopi"}'::jsonb, 20),
   ('tea', 'Tea', '{"zh": "茶", "ms": "Teh"}'::jsonb, 30),
   ('special', 'Specials & Seasonal', '{"zh": "特饮与季节限定", "ms": "Istimewa & Bermusim"}'::jsonb, 40),
   ('pastry', 'Pastry & Snacks', '{"zh": "糕点小吃", "ms": "Pastri & Snek"}'::jsonb, 50),
   ('addon', 'Add-ons', '{"zh": "加料", "ms": "Tambahan"}'::jsonb, 60)
-on conflict (id) do update set name = excluded.name, name_i18n = excluded.name_i18n, sort = excluded.sort;
+) as v(id, name, name_i18n, sort)
+where not exists (select 1 from public.categories);
 
 -- Option surcharges (iced +RM1, large +RM2, extras).
-insert into public.option_prices (code, kind, label, price_sen, sort) values
+insert into public.option_prices (code, kind, label, price_sen, sort)
+select v.* from (values
   ('iced',       'temp',  'Iced',        100, 10),
   ('large',      'size',  'Large',       200, 20),
   ('extra_shot', 'extra', 'Extra shot',  200, 30),
   ('oat_milk',   'extra', 'Oat milk',    200, 40),
   ('vanilla',    'extra', 'Vanilla',     150, 50),
   ('hazelnut',   'extra', 'Hazelnut',    150, 60)
-on conflict (code) do update set kind = excluded.kind, label = excluded.label, price_sen = excluded.price_sen, sort = excluded.sort;
+) as v(code, kind, label, price_sen, sort)
+where not exists (select 1 from public.option_prices);
 
+-- The menu. Three lists joined by id: the items (last column: the everyday picks for the
+-- "Popular" row), their Malay / Chinese descriptions, and placeholder allergens.
 insert into public.menu_items
-  (id, category_id, name, description, i18n, price_sen, has_temp, iced_only, has_size, has_sugar, has_extras, icon, sold_out, sort, featured)
-values
+  (id, category_id, name, description, i18n, price_sen, has_temp, iced_only, has_size, has_sugar, has_extras, icon, sold_out, sort, featured, allergens)
+select v.id, v.category_id, v.name, v.description,
+       jsonb_build_object(
+         'zh', (v.i18n -> 'zh') || jsonb_build_object('description', t.zh),
+         'ms', jsonb_build_object('description', t.ms)),
+       v.price_sen, v.has_temp, v.iced_only, v.has_size, v.has_sugar, v.has_extras,
+       v.icon, v.sold_out, v.sort, v.featured,
+       a.allergens || ' (placeholder)'
+from (values
   ('espresso', 'coffee', 'Espresso', 'A short, syrupy double shot.', '{"zh": {"name": "意式浓缩"}}'::jsonb, 700, false, false, false, false, true, 'shot', false, 10, false),
   ('americano', 'coffee', 'Americano', 'Double shot and water. Clean and bright.', '{"zh": {"name": "美式咖啡"}}'::jsonb, 900, true, false, true, true, true, 'cup', false, 20, true),
   ('latte', 'coffee', 'Latte', 'Double shot with silky steamed milk.', '{"zh": {"name": "拿铁"}}'::jsonb, 1200, true, false, true, true, true, 'latte', false, 30, true),
@@ -69,26 +86,54 @@ values
   ('vanilla', 'addon', 'Vanilla syrup', 'One pump, for any drink.', '{"zh": {"name": "香草糖浆"}}'::jsonb, 150, false, false, false, false, false, 'bottle', false, 30, false),
   ('hazel', 'addon', 'Hazelnut syrup', 'One pump, for any drink.', '{"zh": {"name": "榛果糖浆"}}'::jsonb, 150, false, false, false, false, false, 'bottle', false, 40, false),
   ('eggs', 'addon', 'Soft-boiled eggs (2)', 'With soy sauce and white pepper.', '{"zh": {"name": "半生熟蛋（2颗）"}}'::jsonb, 300, false, false, false, false, false, 'egg', false, 50, false)
-on conflict (id) do update set
-  category_id = excluded.category_id, name = excluded.name, description = excluded.description,
-  i18n = excluded.i18n, price_sen = excluded.price_sen, has_temp = excluded.has_temp,
-  iced_only = excluded.iced_only, has_size = excluded.has_size, has_sugar = excluded.has_sugar,
-  has_extras = excluded.has_extras, icon = excluded.icon, sort = excluded.sort, updated_at = now(),
-  -- "Popular" row (featured): the owner's picks from the staff Menu tab are never reset.
-  -- The seed's everyday picks (Kopi-O, Latte, Americano, Teh Tarik, Croissant) only fill
-  -- in while every flag is still the default (nothing picked yet: a fresh menu, or the
-  -- column just added). The subquery sees the table as it was before this statement.
-  featured = case
-    when exists (select 1 from public.menu_items m where m.featured) then public.menu_items.featured
-    else excluded.featured
-  end;
-
-
+) as v(id, category_id, name, description, i18n, price_sen, has_temp, iced_only, has_size, has_sugar, has_extras, icon, sold_out, sort, featured)
+join (values
+  ('espresso', 'Dua syot pekat, kaya rasa.', '双份浓缩，小杯浓郁。'),
+  ('americano', 'Dua syot espresso dan air. Ringan dan segar.', '双份浓缩加水，清爽明亮。'),
+  ('latte', 'Dua syot espresso dengan susu panas yang lembut.', '双份浓缩加上绵滑热奶。'),
+  ('cappuccino', 'Espresso, susu dan buih susu yang tebal.', '浓缩咖啡、牛奶和厚厚的奶泡。'),
+  ('flatwhite', 'Ristretto dengan susu halus seperti baldu.', '短萃浓缩配上细滑薄奶泡。'),
+  ('spanish', 'Latte yang dimaniskan dengan susu pekat.', '加炼奶的香甜拿铁。'),
+  ('mocha', 'Espresso, coklat gelap dan susu.', '浓缩咖啡、黑巧克力和牛奶。'),
+  ('caramel', 'Karamel buatan sendiri, dua syot espresso, susu.', '自制焦糖、双份浓缩和牛奶。'),
+  ('kopio', 'Kopi hitam tradisional, biji sangai tempatan.', '传统黑咖啡，本地烘焙。'),
+  ('kopipeng', 'Kopi ais dengan susu pekat.', '加炼奶的冰咖啡。'),
+  ('coldbrew', 'Direndam 18 jam. Lembut, kurang masam.', '冷泡18小时，顺口不酸。'),
+  ('choc', 'Koko pekat dengan susu panas.', '香浓可可加热牛奶。'),
+  ('matcha', 'Matcha kisaran batu, dipukul bersama susu.', '石磨抹茶，与牛奶一起打匀。'),
+  ('hojicha', 'Teh hijau sangai. Rasa lembut seperti kekacang.', '烘焙绿茶，带坚果香，口感温和。'),
+  ('milodino', 'Milo ais dengan timbunan serbuk Milo.', '冰美禄，上面加满美禄粉。'),
+  ('strawberry', 'Kompot strawberi buatan sendiri, susu sejuk.', '自制草莓果酱加冰牛奶。'),
+  ('yuzu', 'Yuzu, soda dan sedikit madu.', '日本柚子、苏打水和少许蜂蜜。'),
+  ('tehtarik', 'Teh susu ditarik, berbuih dan kaw.', '手拉奶茶，泡沫多，茶味浓。'),
+  ('tehlimau', 'Teh O dengan limau segar.', '红茶加新鲜青柠。'),
+  ('earlgrey', 'Teh hitam bergamot, dengan atau tanpa susu.', '佛手柑红茶，可加奶或不加奶。'),
+  ('jasmine', 'Teh hijau ringan dengan haruman bunga.', '清淡绿茶，带茉莉花香。'),
+  ('peach', 'Teh oolong dengan pic putih.', '乌龙茶加白桃。'),
+  ('tehc3', 'Gula melaka, susu cair dan teh.', '马六甲椰糖、淡奶和茶。'),
+  ('gulamelaka', 'Gula melaka, dua syot espresso, susu.', '马六甲椰糖、双份浓缩和牛奶。'),
+  ('pandan', 'Pandan segar, santan, espresso.', '新鲜香兰、椰浆和浓缩咖啡。'),
+  ('orangeamer', 'Jus oren segar dengan espresso di atas.', '鲜橙汁，上面加浓缩咖啡。'),
+  ('coconutcb', 'Cold brew dengan air kelapa muda.', '冷萃咖啡加嫩椰水。'),
+  ('seasalt', 'Disember sahaja. Krim masin di atas.', '12月限定，上面加海盐奶盖。'),
+  ('croissant', 'Dibakar setiap pagi. Rangup, mentega tulen.', '每天早上新鲜烘烤，酥脆，全牛油制作。'),
+  ('almond', 'Dibakar dua kali dengan krim badam.', '加杏仁奶油，二次烘烤。'),
+  ('painchoc', 'Dua batang coklat gelap di dalam.', '里面有两条黑巧克力。'),
+  ('banana', 'Pisang emas, gula perang, walnut.', '黄金蕉、黑糖和核桃。'),
+  ('kaya', 'Roti bakar, kaya dan mentega sejuk.', '烤面包配咖椰和冰牛油。'),
+  ('currypuff', 'Karipap pusing, inti kari ayam dan kentang.', '螺旋酥皮，马铃薯咖喱鸡馅。'),
+  ('cookie', 'Mentega perang dan garam laut.', '焦香牛油和海盐。'),
+  ('basque', 'Atas berkaramel, tengah lembut.', '表面焦香，中间软滑。'),
+  ('xshot', 'Untuk mana-mana minuman. Tulis yang mana di Nota.', '任何饮料都可加，请在备注写明加在哪一杯。'),
+  ('oat', 'Ganti susu dalam mana-mana minuman bersusu.', '任何含奶饮料都可换成燕麦奶。'),
+  ('vanilla', 'Satu pam, untuk mana-mana minuman.', '一泵，任何饮料都可加。'),
+  ('hazel', 'Satu pam, untuk mana-mana minuman.', '一泵，任何饮料都可加。'),
+  ('eggs', 'Dengan kicap dan serbuk lada putih.', '配酱油和白胡椒粉。')
+) as t(id, ms, zh) on t.id = v.id
 -- PLACEHOLDER allergens: only the obvious ones from each item's name / description. The
--- owner must check every item against supplier labels and then edit the text. A re-run
--- never overwrites what is already there; items left NULL show no "Contains" line.
-update public.menu_items m set allergens = v.allergens || ' (placeholder)'
-from (values
+-- owner must check every item against supplier labels and then edit the text. Items not
+-- listed stay NULL and show no "Contains" line.
+left join (values
   ('latte', 'Milk'), ('cappuccino', 'Milk'), ('flatwhite', 'Milk'), ('spanish', 'Milk'),
   ('mocha', 'Milk'), ('caramel', 'Milk'), ('kopipeng', 'Milk'), ('choc', 'Milk'),
   ('matcha', 'Milk'), ('hojicha', 'Milk'), ('strawberry', 'Milk'), ('tehtarik', 'Milk'),
@@ -97,5 +142,5 @@ from (values
   ('painchoc', 'Wheat, milk'), ('banana', 'Wheat, egg, walnut'), ('kaya', 'Wheat, egg, milk'),
   ('currypuff', 'Wheat'), ('cookie', 'Wheat, egg, milk'), ('basque', 'Milk, egg'),
   ('oat', 'Oats'), ('eggs', 'Egg, soy')
-) as v(id, allergens)
-where m.id = v.id and m.allergens is null;
+) as a(id, allergens) on a.id = v.id
+where not exists (select 1 from public.menu_items);

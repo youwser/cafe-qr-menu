@@ -112,22 +112,15 @@ export function pgRpcClient(claims: Claims = SERVICE): RpcClient {
 
 const SEED = readFileSync(resolve(import.meta.dirname, '../../seed.sql'), 'utf8');
 
-/** Restore a clean state: no orders/events/counters, seed menu, defaults. */
+/** Restore a clean state: no orders/events/counters, seed menu, default settings. */
 export async function resetDb(): Promise<void> {
+  // seed.sql only fills EMPTY tables, so the menu and settings are emptied first.
   await pool.query(`
     truncate public.order_items, public.payment_events, public.orders,
+             public.menu_items, public.categories, public.option_prices, public.settings,
              private.order_counters, private.rate_limits restart identity cascade;
-    -- nothing picked for "Popular": the seed fills its defaults (it keeps owner picks)
-    update public.menu_items set featured = false, allergens = null;
-    update public.settings set halal_cert_no = null, payment_gateway = null;
   `);
   await pool.query(SEED);
-  await pool.query(`
-    update public.settings set online_paused = false, timezone = 'Asia/Kuala_Lumpur', order_prefix = 'A';
-    update public.categories set active = true;
-    update public.option_prices set active = true;
-    update public.menu_items set active = true, sold_out = (id = 'almond'), image_url = null;
-  `);
 }
 
 /** Error code (message) raised by a promise, or null if it resolved. */
