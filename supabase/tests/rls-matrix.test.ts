@@ -107,19 +107,30 @@ describe('privilege matrix', () => {
       'cancel_order',
       'create_cash_order',
       'get_today_stats',
+      'list_payment_issues',
+      'list_refunds_owed',
+      'list_unpaid_orders',
       'mark_cash_paid',
+      'mark_refund_done',
+      'resolve_payment_issue',
+      'save_menu_item',
+      'save_option_price',
+      'save_shop_settings',
       'set_item_featured',
       'set_item_sold_out',
       'set_online_paused',
       'undo_advance_order',
-      'undo_mark_cash_paid'
+      'undo_mark_cash_paid',
+      'undo_mark_refund_done'
     ];
     const SERVICE_RPCS = [
       'apply_payment_event',
       'attach_payment_ref',
       'claim_payment_status_check',
+      'claim_reconcile_checks',
       'create_online_order',
       'get_order_by_gateway_ref',
+      'note_refused_webhook',
       'note_rejected_order_attempt',
       'release_payment_claim'
     ];
@@ -154,13 +165,45 @@ describe('privilege matrix', () => {
       expect(r.fn.startsWith('public.'), r.fn).toBe(true);
       // owner RPCs call require_owner(); service/status RPCs are gated by grants above
       if (
-        /advance_order|cancel_order|create_cash_order|get_today_stats|mark_cash_paid|set_item_featured|set_item_sold_out|set_online_paused|undo_advance_order|undo_mark_cash_paid/.test(
+        /advance_order|cancel_order|create_cash_order|get_today_stats|mark_cash_paid|set_item_featured|set_item_sold_out|set_online_paused|undo_|refund|list_|resolve_|save_/.test(
           r.fn
         )
       ) {
         expect(r.src, `${r.fn} checks the owner`).toMatch(/private\.require_owner\(\)/);
       }
     }
+  });
+});
+
+describe('defaults and policies that stay safe on their own', () => {
+  it('a table, sequence or function added later is private until it is granted', async () => {
+    const c = await pool.connect();
+    try {
+      await c.query('begin');
+      await c.query(`create table public.zz_new (id bigint generated always as identity)`);
+      await c.query(
+        `create function public.zz_new_fn() returns int language sql as $$ select 1 $$`
+      );
+      const { rows } = await c.query(`
+        select r, has_table_privilege(r, 'public.zz_new', 'SELECT,INSERT,UPDATE,DELETE') as t,
+               has_sequence_privilege(r, 'public.zz_new_id_seq', 'USAGE,SELECT,UPDATE') as s,
+               has_function_privilege(r, 'public.zz_new_fn()', 'EXECUTE') as f
+          from unnest(array['anon', 'authenticated']) r order by r`);
+      expect(rows).toEqual([
+        { r: 'anon', t: false, s: false, f: false },
+        { r: 'authenticated', t: false, s: false, f: false }
+      ]);
+    } finally {
+      await c.query('rollback');
+      c.release();
+    }
+  });
+
+  it('the order_items policy itself demands a paid order (not only the orders policy)', async () => {
+    const [p] = await asAdmin<{ qual: string }>(
+      `select qual from pg_policies where tablename = 'order_items' and policyname = 'order_items_owner_read'`
+    );
+    expect(p!.qual).toMatch(/paid_at IS NOT NULL/);
   });
 });
 
@@ -207,7 +250,9 @@ const TABLES = [
   'public.payment_events',
   'private.order_counters',
   'private.rate_limits',
-  'private.heartbeat'
+  'private.heartbeat',
+  'private.payment_issues',
+  'private.order_clients'
 ];
 
 async function visible(claims: Claims): Promise<Record<string, number | 'denied'>> {
@@ -244,7 +289,9 @@ describe('row visibility per role (paid, unpaid, expired, cash orders; inactive 
       'public.payment_events': 'denied',
       'private.order_counters': 'denied',
       'private.rate_limits': 'denied',
-      'private.heartbeat': 'denied'
+      'private.heartbeat': 'denied',
+      'private.payment_issues': 'denied',
+      'private.order_clients': 'denied'
     };
     expect(await visible(ANON)).toEqual(customer);
     // signed-in non-owner: same as a customer, and zero orders (table readable, no rows)
@@ -291,6 +338,9 @@ describe('row visibility per role (paid, unpaid, expired, cash orders; inactive 
       p_lines: [LATTE_LINE],
       p_cash_received: false
     });
+    const [issue] = await asAdmin<{ id: string }>(`
+      insert into private.payment_issues (kind, provider, payment_key)
+      values ('unknown_order', 'mock', 'p1') returning id`);
     const calls: [string, Record<string, unknown>][] = [
       ['set_item_sold_out', { p_item_id: 'croissant', p_sold_out: true }],
       ['set_item_featured', { p_item_id: 'mocha', p_featured: true }],
@@ -301,8 +351,24 @@ describe('row visibility per role (paid, unpaid, expired, cash orders; inactive 
       ['create_cash_order', { p_lines: [LATTE_LINE] }],
       ['mark_cash_paid', { p_order_id: unpaidCash.order_id }],
       ['undo_mark_cash_paid', { p_order_id: unpaidCash.order_id }],
-      ['cancel_order', { p_order_id: paid!.id }]
+      ['cancel_order', { p_order_id: paid!.id }],
+      ['list_refunds_owed', {}],
+      ['mark_refund_done', { p_order_id: paid!.id }],
+      ['undo_mark_refund_done', { p_order_id: paid!.id }],
+      ['list_unpaid_orders', {}],
+      ['list_payment_issues', {}],
+      ['resolve_payment_issue', { p_id: issue!.id }],
+      ['save_menu_item', { p_item: { category_id: 'tea', name: 'Teh', price_sen: 500 } }],
+      ['save_option_price', { p_code: 'iced', p_price_sen: 1, p_allergens: null, p_active: true }],
+      ['save_shop_settings', { p: { location: 'Lot 5' } }]
     ];
+    // every owner RPC is in this list: a new one cannot skip the three roles
+    const all = await asAdmin<{ fn: string }>(`
+      select distinct p.proname as fn from pg_proc p
+       where p.pronamespace = 'public'::regnamespace
+         and has_function_privilege('authenticated', p.oid, 'execute')
+         and not has_function_privilege('anon', p.oid, 'execute') order by 1`);
+    expect(calls.map(([fn]) => fn).sort()).toEqual(all.map((r) => r.fn));
     for (const [fn, args] of calls) {
       expect((await errorOf(rpc(ANON, fn, args)))?.code, `anon ${fn}`).toBe('42501');
       expect(await errorOf(rpc(STRANGER, fn, args)), `non-owner ${fn}`).toMatchObject({

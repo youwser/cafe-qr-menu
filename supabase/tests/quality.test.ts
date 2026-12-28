@@ -22,7 +22,8 @@ import {
   errorOf,
   pgRpcClient,
   resetDb,
-  rpc
+  rpc,
+  closeOpenOrders
 } from './helpers/db.ts';
 
 const SECRET = 'test-secret-0123456789abcdef0123456789abcdef';
@@ -275,30 +276,36 @@ describe('Q16 SEC-01 order flooding', () => {
     ).resolves.toBeTruthy();
   });
 
-  it('(c) rejected attempts count toward the per-IP limit (30 per 10 min)', async () => {
+  it('(c) invalid requests have their own budget (60 per 10 min) and never use up real orders', async () => {
     const ip = '203.0.113.77';
-    for (let i = 0; i < 20; i++) {
-      const r = await post({ ...base, lines: [{ item_id: 'almond', qty: 1 }] }, ip); // sold out
-      expect(r.status).toBe(409);
-    }
-    for (let i = 0; i < 5; i++) expect((await post('{not json', ip, mock, true)).status).toBe(400);
-    for (let i = 0; i < 5; i++) {
+    for (let i = 0; i < 30; i++) expect((await post('{not json', ip, mock, true)).status).toBe(400);
+    for (let i = 0; i < 30; i++) {
       expect((await post({ ...base, pickup_name: '   ' }, ip)).status).toBe(400);
     }
-    // 30 attempts used: a valid order from the same IP is now refused ...
-    const r = await post(base, ip);
-    expect(r.status).toBe(429);
-    expect(r.data.error).toBe('rate_limited');
-    // ... and so are further bad requests (no free probing)
-    expect((await post({ ...base, pickup_name: '' }, ip)).status).toBe(429);
-    // other clients are not affected
-    expect((await post(base, '198.51.100.20')).status).toBe(200);
+    // over it: further bad requests only get 429 (no free probing) ...
+    const bad = await post({ ...base, pickup_name: '' }, ip);
+    expect([bad.status, bad.data.error]).toEqual([429, 'rate_limited']);
+    // ... while a neighbour behind the same address still orders
+    expect((await post(base, ip)).status).toBe(200);
     expect(await count()).toBe(1);
+  });
+
+  it('(c) sold out / paused / busy are true answers, not bad requests: never counted', async () => {
+    const ip = '203.0.113.79';
+    const soldOut = { ...base, lines: [{ item_id: 'almond', qty: 1 }] };
+    for (let i = 0; i < 65; i++) {
+      const r = await post(soldOut, ip);
+      expect([r.status, r.data.error]).toEqual([409, 'item_sold_out']);
+    }
+    expect(await asAdmin(`select 1 from private.rate_limits`)).toHaveLength(0);
   });
 
   it('(c) a successful order still counts once (not twice)', async () => {
     const ip = '203.0.113.78';
-    for (let i = 0; i < 30; i++) expect((await post(base, ip)).status, `order ${i + 1}`).toBe(200);
+    for (let i = 0; i < 30; i++) {
+      expect((await post(base, ip)).status, `order ${i + 1}`).toBe(200);
+      await closeOpenOrders();
+    }
     expect((await post(base, ip)).status).toBe(429);
   });
 

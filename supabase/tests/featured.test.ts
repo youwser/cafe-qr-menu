@@ -103,28 +103,50 @@ describe('set_item_featured(item, featured)', () => {
 describe('seed.sql re-run (QC4-6)', () => {
   const SEED = readFileSync(resolve(import.meta.dirname, '../seed.sql'), 'utf8');
 
+  /** Everything the seed writes, as text (updated_at included: not even a no-op update). */
+  const snapshot = () =>
+    asAdmin(`
+      select 'item' as t, to_jsonb(m) as r from public.menu_items m
+      union all select 'cat', to_jsonb(c) from public.categories c
+      union all select 'opt', to_jsonb(o) from public.option_prices o
+      union all select 'set', to_jsonb(s) from public.settings s
+      order by 1, 2`);
+
   it("never resets the owner's Popular picks", async () => {
     await rpc(OWNER, 'set_item_featured', { p_item_id: 'latte', p_featured: false });
     await rpc(OWNER, 'set_item_featured', { p_item_id: 'mocha', p_featured: true });
     await asAdmin(SEED);
     expect(await featuredIds()).toEqual(['americano', 'croissant', 'kopio', 'mocha', 'tehtarik']);
-    await asAdmin(SEED); // and again
-    expect(await featuredIds()).toEqual(['americano', 'croissant', 'kopio', 'mocha', 'tehtarik']);
   });
 
-  it('fills the five defaults while every flag is still the default (nothing picked yet)', async () => {
-    await asAdmin(`update public.menu_items set featured = false`);
+  it('changes nothing at all in a menu the owner has edited (insert only)', async () => {
+    await asAdmin(`
+      update public.menu_items set price_sen = 1350, name = 'House Latte', allergens = null,
+             description = 'Ours', i18n = '{}', featured = false where id = 'latte';
+      update public.menu_items set featured = false;
+      delete from public.menu_items where id = 'mocha';
+      update public.categories set name = 'Drinks' where id = 'coffee';
+      update public.option_prices set price_sen = 250, active = false where code = 'oat_milk';
+      delete from public.option_prices where code = 'vanilla';
+      update public.settings set business_name = 'Real Truck', timezone = 'Asia/Kuching';
+    `);
+    const before = await snapshot();
     await asAdmin(SEED);
-    expect(await featuredIds()).toEqual(['americano', 'croissant', 'kopio', 'latte', 'tehtarik']);
+    await asAdmin(SEED);
+    expect(await snapshot()).toEqual(before);
   });
+});
 
-  it('still updates the rest of the menu (prices) on a re-run', async () => {
-    await asAdmin(`update public.menu_items set price_sen = 1 where id = 'latte'`);
-    await rpc(OWNER, 'set_item_featured', { p_item_id: 'latte', p_featured: false });
-    await asAdmin(SEED);
-    const [r] = await asAdmin<{ price_sen: number; featured: boolean }>(
-      `select price_sen, featured from public.menu_items where id = 'latte'`
+describe('seed translations', () => {
+  it('every item has a Malay and a Chinese description and keeps its Chinese name', async () => {
+    const rows = await asAdmin<{ id: string; i18n: Record<string, Record<string, string>> }>(
+      `select id, i18n from public.menu_items`
     );
-    expect(r).toEqual({ price_sen: 1200, featured: false });
+    expect(rows).toHaveLength(41);
+    for (const { id, i18n } of rows) {
+      expect(i18n.ms?.description, id).toMatch(/^[A-Z].{5,119}\.$/);
+      expect(i18n.zh?.description, id).toMatch(/^.*[\u4e00-\u9fff].*。$/);
+      expect(i18n.zh?.name, id).toMatch(/[\u4e00-\u9fff]/);
+    }
   });
 });

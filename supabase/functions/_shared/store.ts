@@ -47,6 +47,8 @@ export type PaymentOutcome =
   | 'applied'
   | 'duplicate'
   | 'already_paid'
+  | 'paid_twice'
+  | 'paid_after_cancel'
   | 'unknown_order'
   | 'ignored'
   | 'amount_mismatch'
@@ -67,6 +69,19 @@ export type StatusCheckClaim =
   | { result: 'check'; gateway: ProviderName; gatewayRef: string }
   | { result: 'wait'; retryAfterS: number }
   | { result: 'paid' | 'unknown' | 'closed' | 'rate_limited' };
+
+/** Which unpaid orders reconcile-payments may ask the gateway about now. */
+export interface ReconcileClaim {
+  result: 'check' | 'none' | 'paid' | 'unpaid' | 'busy' | 'unknown' | 'unsupported';
+  orders: { orderId: string; gatewayRef: string }[];
+}
+
+export interface AppliedPayment {
+  outcome: PaymentOutcome;
+  orderId?: string;
+  /** The order this payment names is paid now (by this event or before). */
+  orderPaid: boolean;
+}
 
 export interface OrderStore {
   createOnlineOrder(input: {
@@ -92,10 +107,18 @@ export interface OrderStore {
   releasePaymentClaim(orderId: string, claim: string): Promise<boolean>;
   /** Count a rejected create-order attempt for this client. False = over the limit. */
   noteRejectedAttempt(rateKey: string | null): Promise<boolean>;
-  applyPaymentEvent(
+  applyPaymentEvent(provider: ProviderName, event: PaymentEvent): Promise<AppliedPayment>;
+  /**
+   * A webhook was refused. signed=false: bad signature, gatewayRef is an untrusted hint.
+   * signed=true: genuine but unreadable. True = it names one of our orders.
+   */
+  noteRefusedWebhook(
     provider: ProviderName,
-    event: PaymentEvent
-  ): Promise<{ outcome: PaymentOutcome; orderId?: string }>;
+    gatewayRef: string | null,
+    signed: boolean
+  ): Promise<boolean>;
+  /** Claim the sweep (orderId null) or one order. */
+  claimReconcile(gateway: ProviderName, orderId: string | null): Promise<ReconcileClaim>;
   getOrderByGatewayRef(gateway: ProviderName, gatewayRef: string): Promise<GatewayOrder | null>;
   /** Exactly one of token / returnRef. Counts toward the client's limit (rateKey). */
   claimStatusCheck(input: {
@@ -187,7 +210,7 @@ export function createRpcStore(client: RpcClient): OrderStore {
     },
 
     async applyPaymentEvent(provider, event) {
-      const r = await call<{ outcome: PaymentOutcome; order_id?: string }>(
+      const r = await call<{ outcome: PaymentOutcome; order_id?: string; order_paid?: boolean }>(
         client,
         'apply_payment_event',
         {
@@ -198,10 +221,36 @@ export function createRpcStore(client: RpcClient): OrderStore {
           p_amount_sen: event.amountSen,
           p_currency: event.currency,
           p_status: event.status,
-          p_raw: event.raw ?? {}
+          p_raw: event.raw ?? {},
+          p_payment_id: event.paymentId,
+          p_conflict: event.conflict ?? null
         }
       );
-      return r.order_id ? { outcome: r.outcome, orderId: r.order_id } : { outcome: r.outcome };
+      const orderPaid = r.order_paid === true;
+      return r.order_id
+        ? { outcome: r.outcome, orderId: r.order_id, orderPaid }
+        : { outcome: r.outcome, orderPaid };
+    },
+
+    async noteRefusedWebhook(provider, gatewayRef, signed) {
+      return (
+        (await call<boolean>(client, 'note_refused_webhook', {
+          p_provider: provider,
+          p_gateway_ref: gatewayRef,
+          p_signed: signed
+        })) === true
+      );
+    },
+
+    async claimReconcile(gateway, orderId) {
+      const r = await call<{
+        result: ReconcileClaim['result'];
+        orders: { order_id: string; gateway_ref: string }[];
+      }>(client, 'claim_reconcile_checks', { p_gateway: gateway, p_order_id: orderId });
+      return {
+        result: r.result,
+        orders: r.orders.map((o) => ({ orderId: o.order_id, gatewayRef: o.gateway_ref }))
+      };
     },
 
     async getOrderByGatewayRef(gateway, gatewayRef) {

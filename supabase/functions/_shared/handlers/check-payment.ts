@@ -17,14 +17,17 @@
  * real webhook ends in exactly one paid transition ('already_paid' for the loser).
  * A pending / failed / unknown answer writes nothing.
  *
- * Bounded by claim_payment_status_check: per hashed client IP (60 / 10 min, every call
- * counts), per order (not before 20 s, at most once per 15 s, at most 20 in all), and only
- * for unpaid online orders up to 24 h old. The answer never includes order details.
+ * Bounded by claim_payment_status_check, per ORDER, so phones that share one address do not
+ * use up each other's checks: 60 calls / 10 min; the gateway is asked not before 20 s, 10
+ * times at most every 15 s, then 20 times at most every 45 s; only for unpaid online orders
+ * up to 24 h old. Unknown tokens count against the hashed client IP (60 / 10 min). The
+ * answer never includes order details.
  */
 import { sha256Hex } from '../crypto.ts';
 import { BodyTooLargeError, clientIp, corsHeaders, json, readTextLimited } from '../http.ts';
 import type { PaymentProvider } from '../providers/types.ts';
 import type { OrderStore } from '../store.ts';
+import { applyPaymentEvents } from './apply-event.ts';
 
 export interface CheckPaymentDeps {
   store: OrderStore;
@@ -107,14 +110,8 @@ export async function handleCheckPayment(req: Request, deps: CheckPaymentDeps): 
       return json({ error: 'gateway_unavailable' }, 502, cors);
     }
 
-    const result = await deps.store.applyPaymentEvent(provider.name, event);
-    if (result.outcome === 'applied' || result.outcome === 'already_paid') {
-      return json({ state: 'paid' }, 200, cors);
-    }
-    if (result.outcome !== 'duplicate') {
-      log.warn(`payment event ${event.eventId}: ${result.outcome}`);
-    }
-    return json({ state: 'pending' }, 200, cors);
+    const result = await applyPaymentEvents(deps.store, provider.name, event, log);
+    return json({ state: result.orderPaid ? 'paid' : 'pending' }, 200, cors);
   } catch (e) {
     log.error('check-payment failed', e instanceof Error ? e.message : e);
     return json({ error: 'internal_error' }, 500, cors);

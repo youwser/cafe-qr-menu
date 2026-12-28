@@ -375,7 +375,6 @@ describe('HitPayProvider.parseEvent', () => {
       paymentRequestEvent({ amount: 12.505 }),
       { ...paymentRequestEvent(), id: '' },
       { ...paymentRequestEvent(), id: 42 },
-      { ...paymentRequestEvent(), currency: 'ringgit' },
       { ...paymentRequestEvent({ paymentId: null }), currency: undefined },
       { ...paymentRequestEvent({ paymentId: '' }) },
       []
@@ -386,6 +385,33 @@ describe('HitPayProvider.parseEvent', () => {
     }
     const h = await signedHitPayHeaders('not json');
     expect(() => p.parseEvent('not json', h)).toThrow();
+  });
+});
+
+describe('HitPayProvider.parseEvent: money that needs a person', () => {
+  it('payment and request amounts or currencies differ: a paid event with `conflict`', async () => {
+    const { p } = provider();
+    const amount = paymentRequestEvent();
+    amount.payments[0]!.amount = '5.00';
+    const a = await signed(amount);
+    expect(p.parseEvent(a.raw, a.headers)).toMatchObject({
+      type: 'payment.paid',
+      amountSen: 500,
+      conflict: 'amount'
+    });
+    const c = await signed({ ...paymentRequestEvent(), currency: 'ringgit' });
+    expect(p.parseEvent(c.raw, c.headers)).toMatchObject({ conflict: 'currency' });
+  });
+
+  it('claimedGatewayRef reads only a well-formed id and never throws', () => {
+    const { p } = provider();
+    expect(p.claimedGatewayRef(JSON.stringify({ id: FIXTURE_PR_ID }))).toBe(FIXTURE_PR_ID);
+    expect(
+      p.claimedGatewayRef(JSON.stringify({ id: 'charge', payment_request_id: FIXTURE_PR_ID }))
+    ).toBe(FIXTURE_PR_ID);
+    for (const junk of ['', 'x', '[]', 'null', '{}', '{"id":5}', '{"id":"a b"}', '{"id":""}']) {
+      expect(p.claimedGatewayRef(junk), junk).toBeNull();
+    }
   });
 });
 
@@ -463,15 +489,46 @@ describe('HitPayProvider.getPaymentStatus', () => {
     }
   });
 
-  it('completed but no succeeded payment, or payment/request amounts differ: refused', async () => {
+  it('completed but no succeeded payment: refused', async () => {
     const noSucceeded = statusProvider(() =>
       jsonRes(paymentRequestEvent({ paymentStatus: 'pending' }))
     );
     await expect(noSucceeded.p.getPaymentStatus(FIXTURE_PR_ID)).rejects.toThrow();
+  });
+
+  it('payment and request disagree: reported with `conflict`, not thrown away', async () => {
+    const amount = paymentRequestEvent();
+    amount.payments[0]!.amount = '1.00';
+    expect(
+      await statusProvider(() => jsonRes(amount)).p.getPaymentStatus(FIXTURE_PR_ID)
+    ).toMatchObject({ type: 'payment.paid', amountSen: 100, conflict: 'amount' });
+    const currency = { ...paymentRequestEvent(), currency: 'SGD' };
+    expect(
+      await statusProvider(() => jsonRes(currency)).p.getPaymentStatus(FIXTURE_PR_ID)
+    ).toMatchObject({ type: 'payment.paid', currency: 'MYR', conflict: 'currency' });
+  });
+
+  it('two kept payments on one request: the second comes along with its own id', async () => {
     const body = paymentRequestEvent();
-    body.payments[0]!.amount = '1.00';
-    const differ = statusProvider(() => jsonRes(body));
-    await expect(differ.p.getPaymentStatus(FIXTURE_PR_ID)).rejects.toThrow();
+    const p = body.payments[0]!;
+    body.payments = [
+      { ...p, id: 'refunded', refunded_amount: p.amount as string },
+      p,
+      { ...p, id: 'second' },
+      { ...p, id: 'failed-one', status: 'failed' }
+    ];
+    const e = await statusProvider(() => jsonRes(body)).p.getPaymentStatus(FIXTURE_PR_ID);
+    expect(e).toMatchObject({
+      type: 'payment.paid',
+      paymentId: p.id,
+      eventId: `status-check:${FIXTURE_PR_ID}`
+    });
+    expect(e!.others).toHaveLength(1);
+    expect(e!.others![0]).toMatchObject({
+      type: 'payment.paid',
+      paymentId: 'second',
+      eventId: `status-check:${FIXTURE_PR_ID}:second`
+    });
   });
 
   it('404 = unknown payment request (null); other HTTP errors, bad JSON, another id or timeout throw', async () => {

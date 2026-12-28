@@ -45,5 +45,8 @@ verify_jwt = false   # gateways can't send a Supabase JWT; signature verified in
 [functions.check-payment]
 verify_jwt = false   # public endpoint (status page); bounded per order + per IP in SQL
 
+[functions.reconcile-payments]
+verify_jwt = false   # the handler asks Auth who the token is and requires the owner role
+
 [functions.mock-gateway]
 verify_jwt = false   # DEV ONLY; returns 404 unless ALLOW_MOCK_PAYMENTS=true

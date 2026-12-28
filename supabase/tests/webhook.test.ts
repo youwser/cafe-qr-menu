@@ -13,7 +13,7 @@ import {
   signMockPayload
 } from '../functions/_shared/providers/mock.ts';
 import { createRpcStore } from '../functions/_shared/store.ts';
-import { ANON, OWNER, asAdmin, pgRpcClient, resetDb, rpc } from './helpers/db.ts';
+import { ANON, OWNER, asAdmin, pgRpcClient, resetDb, rpc, closeOpenOrders } from './helpers/db.ts';
 
 const SECRET = 'test-secret-0123456789abcdef0123456789abcdef';
 const SITE = 'https://order.example.test';
@@ -137,7 +137,10 @@ describe('create-order handler', () => {
   });
 
   it('rate-limits by hashed client IP (raw IP never stored)', async () => {
-    for (let i = 0; i < 30; i++) expect((await placeOrder()).res.status).toBe(200);
+    for (let i = 0; i < 30; i++) {
+      expect((await placeOrder()).res.status).toBe(200);
+      await closeOpenOrders();
+    }
     const { res, data } = await placeOrder();
     expect([res.status, data.error]).toEqual([429, 'rate_limited']);
     const buckets = await asAdmin<{ bucket: string }>(`select bucket from private.rate_limits`);

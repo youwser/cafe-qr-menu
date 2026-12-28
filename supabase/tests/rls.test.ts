@@ -89,12 +89,21 @@ describe('structural guarantees', () => {
       'get_order_status',
       'get_order_status_by_return_ref',
       'get_today_stats',
+      'list_payment_issues',
+      'list_refunds_owed',
+      'list_unpaid_orders',
       'mark_cash_paid',
+      'mark_refund_done',
+      'resolve_payment_issue',
+      'save_menu_item',
+      'save_option_price',
+      'save_shop_settings',
       'set_item_featured',
       'set_item_sold_out',
       'set_online_paused',
       'undo_advance_order',
-      'undo_mark_cash_paid'
+      'undo_mark_cash_paid',
+      'undo_mark_refund_done'
     ]);
   });
 

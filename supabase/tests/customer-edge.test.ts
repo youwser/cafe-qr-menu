@@ -17,6 +17,7 @@ import {
   asAdmin,
   asRole,
   errorOf,
+  closeOpenOrders,
   pgRpcClient,
   resetDb,
   rpc
@@ -488,9 +489,12 @@ describe('edge cases (server side)', () => {
     );
   });
 
-  it('E16 the 31st order in 10 minutes from one IP is refused (429); other IPs are not affected', async () => {
+  it('E16 the 31st order in 10 minutes from one IP is refused (429), also when all were paid; other IPs are not affected', async () => {
     const ip = (a: string) => ({ 'x-forwarded-for': a });
-    for (let i = 0; i < 30; i++) expect((await place(base, ip('198.51.100.1'))).status).toBe(200);
+    for (let i = 0; i < 30; i++) {
+      expect((await place(base, ip('198.51.100.1'))).status).toBe(200);
+      await closeOpenOrders();
+    }
     const r = await place(base, ip('198.51.100.1'));
     expect([r.status, r.data.error]).toEqual([429, 'rate_limited']);
     // a different customer is unaffected
@@ -506,7 +510,10 @@ describe('edge cases (server side)', () => {
       'x-real-ip': spoof
     });
     // a spammer rotating fake X-Forwarded-For / X-Real-IP values is still one client
-    for (let i = 0; i < 30; i++) expect((await place(base, cf(`10.0.0.${i}`))).status).toBe(200);
+    for (let i = 0; i < 30; i++) {
+      expect((await place(base, cf(`10.0.0.${i}`))).status).toBe(200);
+      await closeOpenOrders();
+    }
     expect((await place(base, cf('10.0.1.1'))).data.error).toBe('rate_limited');
 
     const buckets = await asAdmin<{ bucket: string; hits: number }>(

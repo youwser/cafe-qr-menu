@@ -132,11 +132,11 @@ const age = (orderId: string, secs: number) =>
     secs
   ]);
 
-/** Forget the last status check time (pretend 16 s have passed). */
-const rewindCheck = (orderId: string) =>
+/** Pretend `secs` have passed since the last status check. */
+const rewindCheck = (orderId: string, secs = 16) =>
   asAdmin(
-    `update public.orders set status_checked_at = now() - interval '16 seconds' where id = $1`,
-    [orderId]
+    `update public.orders set status_checked_at = now() - make_interval(secs => $2) where id = $1`,
+    [orderId, secs]
   );
 
 const orderRow = async (orderId: string) =>
@@ -514,7 +514,7 @@ describe('webhook-miss fallback (check-payment)', () => {
     expect(await orderRow(o.orderId)).toMatchObject({ status: 'awaiting_payment' });
   });
 
-  it('rate limits: not before 20 s, at most once per 15 s, at most 20 per order', async () => {
+  it('rate limits: not before 20 s, 10 checks 15 s apart, then 45 s apart, at most 30 per order', async () => {
     const gw = mockGateway();
     const o = await createOrder(gw.provider);
 
@@ -530,31 +530,61 @@ describe('webhook-miss fallback (check-payment)', () => {
     expect(Number(soon.data.retryAfterS)).toBeLessThanOrEqual(15);
     expect(gw.lookups).toHaveLength(1);
 
-    for (let i = 2; i <= 20; i++) {
+    for (let i = 2; i <= 30; i++) {
       await rewindCheck(o.orderId);
+      if (i > 10) {
+        // 16 s is no longer enough: the last 20 checks cover the rest of the 15 minutes
+        expect((await check(gw.provider, { token: o.token })).data).toMatchObject({
+          state: 'wait'
+        });
+        await rewindCheck(o.orderId, 46);
+      }
       expect((await check(gw.provider, { token: o.token }, `198.51.100.${i}`)).data).toEqual({
         state: 'pending'
       });
     }
-    expect(gw.lookups).toHaveLength(20);
-    await rewindCheck(o.orderId);
+    expect(gw.lookups).toHaveLength(30);
+    await rewindCheck(o.orderId, 46);
     expect((await check(gw.provider, { token: o.token })).data).toEqual({ state: 'closed' });
-    expect(gw.lookups).toHaveLength(20);
+    expect(gw.lookups).toHaveLength(30);
   });
 
-  it('rate limit per IP: the 61st request in 10 min from one address is refused (429)', async () => {
+  it('calls are limited per ORDER (60 per 10 min): neighbours on one address do not share it', async () => {
     const gw = mockGateway();
-    const o = await createOrder(gw.provider);
-    for (let i = 0; i < 60; i++) {
-      const r = await check(gw.provider, { token: o.token }, '192.0.2.99');
-      expect(r.status).toBe(200);
+    const ip = '192.0.2.99';
+    const orders = [];
+    for (let i = 0; i < 5; i++) orders.push(await createOrder(gw.provider));
+    // five phones behind one address, 40 looks each: 200 calls, all answered
+    for (let i = 0; i < 40; i++) {
+      for (const o of orders) {
+        expect((await check(gw.provider, { token: o.token }, ip)).status).toBe(200);
+      }
     }
-    const r = await check(gw.provider, { token: o.token }, '192.0.2.99');
-    expect(r).toEqual({ status: 429, data: { error: 'rate_limited' } });
-    // unknown tokens count too (no free probing)
-    expect((await check(gw.provider, { token: '0'.repeat(48) }, '192.0.2.99')).status).toBe(429);
-    // another address is unaffected
-    expect((await check(gw.provider, { token: o.token }, '192.0.2.100')).status).toBe(200);
+    // one of them overdoes it: only that order is refused, from any address
+    const greedy = orders[0]!;
+    for (let i = 0; i < 20; i++) await check(gw.provider, { token: greedy.token }, ip);
+    expect(await check(gw.provider, { token: greedy.token }, ip)).toEqual({
+      status: 429,
+      data: { error: 'rate_limited' }
+    });
+    expect((await check(gw.provider, { token: greedy.token }, '192.0.2.100')).status).toBe(429);
+    expect((await check(gw.provider, { token: orders[1]!.token }, ip)).status).toBe(200);
+  });
+
+  it('unknown tokens are limited per address (no free probing) without hurting real orders', async () => {
+    const gw = mockGateway();
+    const ip = '192.0.2.98';
+    const o = await createOrder(gw.provider);
+    const guess = () =>
+      check(gw.provider, { token: randomUUID().replace(/-/g, '').padEnd(48, '0') }, ip);
+    for (let i = 0; i < 60; i++) expect((await guess()).data).toEqual({ state: 'unknown' });
+    expect((await guess()).status).toBe(429);
+    expect((await check(gw.provider, { token: o.token }, ip)).status).toBe(200);
+    // guesses leave one counter, not one row each
+    const rows = await asAdmin(
+      `select 1 from private.rate_limits where bucket like 'status_miss:%'`
+    );
+    expect(rows).toHaveLength(1);
   });
 
   it('unknown / malformed targets get a generic answer, without asking the gateway', async () => {
