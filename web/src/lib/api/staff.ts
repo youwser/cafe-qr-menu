@@ -12,12 +12,17 @@ import { SUPABASE_ANON_KEY, SUPABASE_URL } from '#lib/config.ts';
 import { isOrderErrorCode } from '#lib/shared.ts';
 import type { OrderStatus } from '#lib/status.ts';
 import {
+  STAFF_ORDER_ERRORS,
   StaffError,
   type BoardItem,
   type BoardOrder,
   type CashOrderResult,
   type DayStats,
+  type PaymentIssue,
+  type ReconcileResult,
+  type RefundOwed,
   type StaffApi,
+  type UnpaidOrder,
   type StaffMenu,
   type StaffSession
 } from '#lib/staff/types.ts';
@@ -50,10 +55,20 @@ interface RawError {
 }
 
 /** Map a PostgREST/Auth error to a safe StaffError. Raw DB text is never surfaced. */
+/** A call that hangs on bad signal is given up (it may or may not have reached the server). */
+const RPC_TIMEOUT_MS = 15_000;
+
+function isOffline(): boolean {
+  return typeof navigator !== 'undefined' && navigator.onLine === false;
+}
+
 export function toStaffError(e: RawError | null | undefined, status?: number): StaffError {
   const msg = e?.message ?? '';
-  if (e?.hint === 'order_error' && isOrderErrorCode(msg)) {
-    return new StaffError(msg, e.details || undefined);
+  if (e?.hint === 'order_error') {
+    const known = STAFF_ORDER_ERRORS.find((c) => c === msg);
+    if (known || isOrderErrorCode(msg)) {
+      return new StaffError(known ?? (msg as StaffError['code']), e.details || undefined);
+    }
   }
   if (status === 401 || e?.code === 'PGRST301' || e?.code === 'PGRST303' || /jwt/i.test(msg)) {
     return new StaffError('auth');
@@ -61,15 +76,22 @@ export function toStaffError(e: RawError | null | undefined, status?: number): S
   if (e?.hint === 'owner_only' || e?.code === '42501' || status === 403) {
     return new StaffError('forbidden');
   }
-  if (/failed to fetch|network|load failed/i.test(msg)) return new StaffError('network');
+  if (/failed to fetch|network|load failed|abort|signal timed out/i.test(msg)) {
+    return new StaffError('network');
+  }
   return new StaffError('unknown');
 }
 
 async function rpc<T>(fn: string, args: Record<string, unknown>): Promise<T> {
+  // offline: fail at once, never queue something she thinks was saved
+  if (isOffline()) throw new StaffError('network');
   const sb = await getStaffClient();
   let res;
   try {
-    res = await sb.rpc(fn, args);
+    const call = sb.rpc(fn, args);
+    res = await (typeof AbortSignal.timeout === 'function'
+      ? call.abortSignal(AbortSignal.timeout(RPC_TIMEOUT_MS))
+      : call);
   } catch {
     throw new StaffError('network');
   }
@@ -79,6 +101,7 @@ async function rpc<T>(fn: string, args: Record<string, unknown>): Promise<T> {
 
 const ORDER_COLUMNS =
   'id,order_no,business_date,status,payment_method,total_sen,pickup_name,note,created_at,paid_at,status_updated_at,cash_pending,' +
+  'refund_status,refund_sen,' +
   'order_items(line_no,item_id,name,unit_price_sen,qty,options,note,line_total_sen)';
 
 type OrderRow = Omit<BoardOrder, 'items'> & { order_items: BoardItem[] | null };
@@ -119,6 +142,7 @@ export function createSupabaseStaffApi(): StaffApi {
     async signIn(email, password) {
       const sb = await getStaffClient();
       const { data, error } = await sb.auth.signInWithPassword({ email, password });
+      if (error?.name === 'AuthRetryableFetchError') throw new StaffError('network');
       if (error || !data.session) throw new StaffError('auth');
       return toStaffSession(data.session)!;
     },
@@ -151,24 +175,41 @@ export function createSupabaseStaffApi(): StaffApi {
           sb
             .from('menu_items')
             .select(
-              'id,category_id,name,description,price_sen,has_temp,iced_only,has_size,has_sugar,has_extras,icon,sold_out,sort,active,featured'
+              'id,category_id,name,description,allergens,price_sen,has_temp,iced_only,has_size,has_sugar,has_extras,icon,sold_out,sort,active,featured'
             )
             .order('sort'),
-          sb.from('option_prices').select('code,kind,price_sen,sort,active').order('sort'),
-          sb.from('settings').select('business_name,online_paused,timezone').limit(1)
+          sb.from('option_prices').select('code,kind,price_sen,sort,active,allergens').order('sort'),
+          sb
+            .from('settings')
+            .select(
+              'business_name,online_paused,timezone,online_hours,opening_hours,location,location_url,contact_phone'
+            )
+            .limit(1)
         ]);
         for (const r of [cats, items, opts, settings]) {
           if (r.error) throw toStaffError(r.error, r.status);
         }
         const s = (settings.data ?? [])[0] as
-          { business_name: string; online_paused: boolean; timezone: string } | undefined;
+          | (StaffMenu['shop'] & {
+              business_name: string;
+              online_paused: boolean;
+              timezone: string;
+            })
+          | undefined;
         return {
           categories: cats.data ?? [],
           items: items.data ?? [],
           options: opts.data ?? [],
           businessName: s?.business_name ?? '',
           onlinePaused: s?.online_paused ?? false,
-          timezone: s?.timezone ?? 'Asia/Kuala_Lumpur'
+          timezone: s?.timezone ?? 'Asia/Kuala_Lumpur',
+          shop: {
+            online_hours: s?.online_hours ?? null,
+            opening_hours: s?.opening_hours ?? null,
+            location: s?.location ?? null,
+            location_url: s?.location_url ?? null,
+            contact_phone: s?.contact_phone ?? null
+          }
         } as StaffMenu;
       } catch (e) {
         throw e instanceof StaffError ? e : new StaffError('network');
@@ -177,7 +218,9 @@ export function createSupabaseStaffApi(): StaffApi {
 
     fetchBoard(today) {
       return selectOrders(
-        `status.in.(received,preparing,ready),business_date.eq.${checkDate(today)}`
+        // open orders of any day, today's, and cash still not paid from earlier days
+        `status.in.(received,preparing,ready),business_date.eq.${checkDate(today)},` +
+          'and(cash_pending.eq.true,status.neq.cancelled)'
       );
     },
 
@@ -204,7 +247,8 @@ export function createSupabaseStaffApi(): StaffApi {
         p_lines: input.lines,
         p_pickup_name: input.pickupName,
         p_note: input.note,
-        p_cash_received: input.cashReceived
+        p_cash_received: input.cashReceived,
+        p_request_id: input.requestId ?? null
       });
     },
 
@@ -230,6 +274,86 @@ export function createSupabaseStaffApi(): StaffApi {
 
     getStats(date) {
       return rpc<DayStats>('get_today_stats', { p_date: date ? checkDate(date) : null });
+    },
+
+    async markRefundDone(orderId) {
+      await rpc<null>('mark_refund_done', { p_order_id: orderId });
+    },
+
+    async undoMarkRefundDone(orderId) {
+      await rpc<null>('undo_mark_refund_done', { p_order_id: orderId });
+    },
+
+    async listRefundsOwed() {
+      return (await rpc<RefundOwed[] | null>('list_refunds_owed', {})) ?? [];
+    },
+
+    async listUnpaidOrders() {
+      return (await rpc<UnpaidOrder[] | null>('list_unpaid_orders', {})) ?? [];
+    },
+
+    async listPaymentIssues() {
+      return (await rpc<PaymentIssue[] | null>('list_payment_issues', {})) ?? [];
+    },
+
+    async resolvePaymentIssue(id) {
+      await rpc<null>('resolve_payment_issue', { p_id: id });
+    },
+
+    saveMenuItem(item) {
+      return rpc<string>('save_menu_item', { p_item: item });
+    },
+
+    async saveOptionPrice(code, priceSen, allergens, active) {
+      await rpc<null>('save_option_price', {
+        p_code: code,
+        p_price_sen: priceSen,
+        p_allergens: allergens,
+        p_active: active
+      });
+    },
+
+    async saveShopSettings(patch) {
+      await rpc<null>('save_shop_settings', { p: patch });
+    },
+
+    async reconcilePayments(orderId) {
+      if (isOffline()) throw new StaffError('network');
+      const sb = await getStaffClient();
+      // invoke() sends the signed-in owner's token
+      const { data, error } = await sb.functions.invoke('reconcile-payments', {
+        body: orderId ? { order_id: orderId } : {}
+      });
+      if (error) {
+        const status = (error as { context?: { status?: number } }).context?.status;
+        if (error.name === 'FunctionsFetchError') throw new StaffError('network');
+        if (status === 401) throw new StaffError('auth');
+        if (status === 403) throw new StaffError('forbidden');
+        throw new StaffError('unknown');
+      }
+      return data as ReconcileResult;
+    },
+
+    async requestPasswordReset(email, redirectTo) {
+      const sb = await getStaffClient();
+      const { error } = await sb.auth.resetPasswordForEmail(email.trim(), { redirectTo });
+      if (error) {
+        throw new StaffError(
+          error.name === 'AuthRetryableFetchError' ? 'network' : 'unknown',
+          error.code
+        );
+      }
+    },
+
+    async updatePassword(password) {
+      const sb = await getStaffClient();
+      const { error } = await sb.auth.updateUser({ password });
+      if (error) {
+        throw new StaffError(
+          error.name === 'AuthRetryableFetchError' ? 'network' : 'unknown',
+          error.code
+        );
+      }
     },
 
     subscribe({ onChange, onStatus }) {

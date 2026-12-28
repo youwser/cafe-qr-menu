@@ -38,10 +38,33 @@ describe('"To make" batch summary (Q13)', () => {
       order('ready', [{ item_id: 'latte', name: 'Latte', qty: 5, options: { temp: 'iced' } }]),
       order('collected', [{ item_id: 'croissant', name: 'Butter Croissant', qty: 9 }])
     ]);
-    expect(s).toEqual([
-      { key: 'latte|iced|', label: 'Iced Latte', qty: 3 },
-      { key: 'kopipeng||', label: 'Kopi Peng', qty: 2 },
-      { key: 'latte|hot|large', label: 'Large Latte', qty: 1 }
+    expect(s.map((l) => [l.label, l.qty])).toEqual([
+      ['Iced Latte · Less sugar', 2],
+      ['Kopi Peng', 2],
+      ['Iced Latte · + Oat milk', 1],
+      ['Large Latte', 1]
+    ]);
+  });
+
+  it('never merges a dairy drink with an oat one; extras order does not matter', () => {
+    const line = (qty: number, extras: string[], sugar?: 100 | 50 | 0) => ({
+      item_id: 'matcha',
+      name: 'Matcha Latte',
+      qty,
+      options: { temp: 'iced' as const, extras, ...(sugar === undefined ? {} : { sugar }) }
+    });
+    const s = batchSummary([
+      order('received', [
+        line(2, [], 100),
+        line(1, ['oat_milk', 'vanilla']),
+        line(3, ['vanilla', 'oat_milk'], 100),
+        line(1, [], 0)
+      ])
+    ]);
+    expect(s.map((l) => [l.label, l.qty])).toEqual([
+      ['Iced Matcha Latte · + Oat milk · + Vanilla', 4],
+      ['Iced Matcha Latte', 2],
+      ['Iced Matcha Latte · No sugar', 1]
     ]);
   });
 
