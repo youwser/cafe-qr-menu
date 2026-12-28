@@ -270,6 +270,7 @@ test('S6 cash NOT received → Not paid badge + outstanding → Mark paid', asyn
   };
   const owed = await outstanding();
   await c.getByRole('button', { name: 'Mark paid · RM 8.00' }).click();
+  await page.getByRole('button', { name: 'Yes, I have RM 8.00' }).click();
   await expect(c.getByTestId('pay-badge')).toHaveText('Paid · Cash');
   expect(await outstanding()).toBe(owed - 800);
 });

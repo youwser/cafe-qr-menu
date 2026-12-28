@@ -2,6 +2,11 @@
   // Menu manager: prominent "Online ordering" switch (pause) + availability switch per item.
   import { t, tOr } from '#lib/i18n/index.svelte.ts';
   import { formatSen } from '#lib/shared.ts';
+  import HoursEditor from '#lib/staff/components/HoursEditor.svelte';
+  import ItemEditor from '#lib/staff/components/ItemEditor.svelte';
+  import OptionEditor from '#lib/staff/components/OptionEditor.svelte';
+  import ShopEditor from '#lib/staff/components/ShopEditor.svelte';
+  import type { StaffMenuItem, StaffOption } from '#lib/staff/types.ts';
   import ConfirmDialog from '#lib/staff/components/ConfirmDialog.svelte';
   import Icon from '#lib/staff/components/Icon.svelte';
   import StaffHeader from '#lib/staff/components/StaffHeader.svelte';
@@ -19,6 +24,20 @@
   const out = $derived((menu?.items ?? []).filter((i) => i.active && i.sold_out).length);
   const popular = $derived((menu?.items ?? []).filter((i) => i.active && i.featured).length);
 
+  const hidden = $derived((menu?.items ?? []).filter((i) => !i.active));
+  /** What is being edited: one thing at a time. */
+  let editing = $state<
+    | { kind: 'item'; item: StaffMenuItem | null }
+    | { kind: 'option'; option: StaffOption }
+    | { kind: 'hours' }
+    | { kind: 'shop' }
+    | null
+  >(null);
+  const close = () => (editing = null);
+  function edit(e: MouseEvent, what: NonNullable<typeof editing>) {
+    if (staff.acceptTap(e)) editing = what;
+  }
+
   // Pausing turns customers away, so it asks first; turning back on is one tap.
   let confirmPause = $state(false);
   function onOnline(open: boolean) {
@@ -28,7 +47,15 @@
 </script>
 
 <StaffHeader title={t('staff.menu')}>
-  {#if menu}<span class="counts">{t('menuMgr.counts', { out, n: total })}</span>{/if}
+  {#if menu}
+    <span class="counts">{t('menuMgr.counts', { out, n: total })}</span>
+    <button
+      type="button"
+      class="s-btn"
+      data-testid="add-item"
+      onclick={(e) => edit(e, { kind: 'item', item: null })}>{t('staff.menu.add')}</button
+    >
+  {/if}
 </StaffHeader>
 
 {#if !menu}
@@ -95,6 +122,13 @@
               </div>
               <button
                 type="button"
+                class="editbtn"
+                aria-label={t('staff.menu.edit', { name: item.name })}
+                data-testid="edit-{item.id}"
+                onclick={(e) => edit(e, { kind: 'item', item })}>{t('staff.menu.editShort')}</button
+              >
+              <button
+                type="button"
                 class="star"
                 class:is-on={item.featured}
                 aria-pressed={item.featured}
@@ -120,6 +154,63 @@
       {/if}
     {/each}
   </div>
+
+  {#if hidden.length}
+    <section class="setting" aria-labelledby="hidden-h">
+      <h2 class="s-eyebrow" id="hidden-h">{t('staff.menu.hidden')}</h2>
+      {#each hidden as item (item.id)}
+        <div class="mrow" data-testid="hidden-row">
+          <div class="mrow__t"><b>{item.name}</b><span>{formatSen(item.price_sen)}</span></div>
+          <button
+            type="button"
+            class="editbtn"
+            aria-label={t('staff.menu.edit', { name: item.name })}
+            onclick={(e) => edit(e, { kind: 'item', item })}>{t('staff.menu.editShort')}</button
+          >
+        </div>
+      {/each}
+    </section>
+  {/if}
+
+  <section class="setting" aria-labelledby="extras-h">
+    <h2 class="s-eyebrow" id="extras-h">{t('staff.menu.extras')}</h2>
+    {#each menu.options as option (option.code)}
+      <div class="mrow" data-testid="option-row">
+        <div class="mrow__t">
+          <b>{tOr(`opt.${option.code}`, option.code)}</b>
+          <span
+            >+{formatSen(option.price_sen)}{option.allergens ? ` · ${option.allergens}` : ''}</span
+          >
+        </div>
+        <button
+          type="button"
+          class="editbtn"
+          aria-label={t('staff.menu.edit', { name: tOr(`opt.${option.code}`, option.code) })}
+          data-testid="edit-option-{option.code}"
+          onclick={(e) => edit(e, { kind: 'option', option })}>{t('staff.menu.editShort')}</button
+        >
+      </div>
+    {/each}
+  </section>
+
+  <section class="setting setting--btns">
+    <button type="button" class="s-btn s-btn--ghost" onclick={(e) => edit(e, { kind: 'hours' })}
+      >{t('staff.menu.hours')}</button
+    >
+    <button type="button" class="s-btn s-btn--ghost" onclick={(e) => edit(e, { kind: 'shop' })}
+      >{t('staff.menu.shop')}</button
+    >
+  </section>
+{/if}
+
+{#if editing?.kind === 'item'}
+  <ItemEditor item={editing.item} onclose={close} />
+{:else if editing?.kind === 'option'}
+  <OptionEditor option={editing.option} onclose={close} />
+{:else if editing?.kind === 'hours'}
+  <HoursEditor onclose={close} />
+{:else if editing?.kind === 'shop'}
+  <ShopEditor onclose={close} />
 {/if}
 
 <ConfirmDialog
@@ -144,6 +235,28 @@
   .counts {
     font-size: 0.875rem;
     color: var(--ink2);
+  }
+  .editbtn {
+    flex: none;
+    min-width: 56px;
+    min-height: 48px;
+    padding: 0 12px;
+    border: 1px solid var(--control);
+    border-radius: var(--pill);
+    font-weight: 600;
+  }
+  .editbtn:active {
+    background: var(--oat);
+  }
+  .setting {
+    margin-top: 12px;
+    padding-bottom: 20px;
+    max-width: 640px;
+  }
+  .setting--btns {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
   }
   .loading {
     margin-top: 24px;
@@ -220,7 +333,7 @@
   }
   .mgrgrid {
     margin-top: 36px;
-    columns: 2 300px;
+    columns: 2 380px;
     column-gap: 56px;
   }
   .mgr {
@@ -233,7 +346,7 @@
   .mrow {
     display: flex;
     align-items: center;
-    gap: 16px;
+    gap: 10px;
     min-height: 64px;
     border-bottom: 1px solid var(--line);
   }

@@ -38,10 +38,94 @@ export interface StaffMenuItem extends PricingItem {
   featured: boolean;
 }
 
+export type StaffOption = PricingOption & { allergens?: string | null };
+
+/** ISO weekday "1".."7" -> times (24h, shop time zone) or null = closed. */
+export type OnlineHours = Record<string, { open: string; close: string } | null>;
+
+export interface ShopDetails {
+  online_hours: OnlineHours | null;
+  opening_hours: string | null;
+  location: string | null;
+  location_url: string | null;
+  contact_phone: string | null;
+}
+
+/** save_shop_settings: only the keys sent are changed. */
+export type ShopPatch = Partial<ShopDetails & { business_name: string }>;
+
+/** save_menu_item: no id = a new item (the server makes the id). */
+export interface MenuItemDraft {
+  id?: string;
+  category_id: string;
+  name: string;
+  description: string;
+  price_sen: number;
+  allergens: string | null;
+  active: boolean;
+  sort?: number;
+  has_temp: boolean;
+  iced_only: boolean;
+  has_size: boolean;
+  has_sugar: boolean;
+  has_extras: boolean;
+  icon?: string;
+}
+
+export interface RefundOwed {
+  order_id: string;
+  order_no: string;
+  business_date: string;
+  pickup_name: string | null;
+  payment_method: PaymentMethod;
+  refund_sen: number;
+}
+
+export interface UnpaidOrder {
+  order_id: string;
+  pickup_name: string | null;
+  total_sen: number;
+  payment_method: PaymentMethod;
+  status: 'awaiting_payment' | 'expired';
+  created_at: string;
+  items: { name: string; qty: number }[];
+  last_checked_at: string | null;
+}
+
+export type PaymentIssueKind =
+  | 'amount_mismatch'
+  | 'currency_mismatch'
+  | 'paid_twice'
+  | 'unknown_order'
+  | 'paid_after_cancel'
+  | 'webhook_refused';
+
+export interface PaymentIssue {
+  /** A number from the server; only ever handed back. */
+  id: number | string;
+  kind: PaymentIssueKind;
+  amount_sen: number | null;
+  expected_sen: number | null;
+  currency: string | null;
+  order_id: string | null;
+  order_no: string | null;
+  pickup_name: string | null;
+  gateway_ref: string | null;
+  created_at: string;
+}
+
+export interface ReconcileResult {
+  checked: number;
+  paid: number;
+  state?: 'paid' | 'unpaid' | 'mismatch' | 'busy';
+}
+
 export interface StaffMenu {
   categories: StaffCategory[];
   items: StaffMenuItem[];
-  options: PricingOption[];
+  options: StaffOption[];
+  /** Hours and contact details (settings), editable on the Menu screen. */
+  shop: ShopDetails;
   businessName: string;
   onlinePaused: boolean;
   timezone: string;
@@ -74,6 +158,9 @@ export interface BoardOrder {
   status_updated_at: string;
   /** Cash order entered before the cash was handed over. */
   cash_pending: boolean;
+  /** Set when a paid order is cancelled: money to give back. */
+  refund_status?: 'owed' | 'done' | null;
+  refund_sen?: number | null;
   items: BoardItem[];
 }
 
@@ -90,6 +177,10 @@ export interface DayStats {
   cash_pending_sen: number;
   cancelled_count: number;
   cancelled_sen: number;
+  /** Cash actually taken (unpaid cash excluded). */
+  cash_received_sen: number;
+  refunded_sen: number;
+  refund_owed_sen: number;
   by_hour: { hour: number; orders: number; sales_sen: number }[];
   top_items: { name: string; qty: number }[];
 }
@@ -100,6 +191,8 @@ export interface CashOrderInput {
   pickupName: string | null;
   note: string | null;
   cashReceived: boolean;
+  /** Same id on a retry: the server returns the first order instead of a second one. */
+  requestId?: string;
 }
 
 export interface CashOrderResult {
@@ -144,10 +237,39 @@ export interface StaffApi {
   setOnlinePaused(paused: boolean): Promise<void>;
   getStats(date: string | null): Promise<DayStats>;
 
+  markRefundDone(orderId: string): Promise<void>;
+  /** Server allows 60 s. */
+  undoMarkRefundDone(orderId: string): Promise<void>;
+  listRefundsOwed(): Promise<RefundOwed[]>;
+  listUnpaidOrders(): Promise<UnpaidOrder[]>;
+  listPaymentIssues(): Promise<PaymentIssue[]>;
+  resolvePaymentIssue(id: PaymentIssue['id']): Promise<void>;
+  saveMenuItem(item: MenuItemDraft): Promise<string>;
+  saveOptionPrice(
+    code: string,
+    priceSen: number,
+    allergens: string | null,
+    active: boolean
+  ): Promise<void>;
+  saveShopSettings(patch: ShopPatch): Promise<void>;
+  /** No id: check all recent unpaid online orders. With id: that one, now. */
+  reconcilePayments(orderId?: string): Promise<ReconcileResult>;
+  requestPasswordReset(email: string, redirectTo: string): Promise<void>;
+  updatePassword(password: string): Promise<void>;
+
   subscribe(h: SubscribeHandlers): () => void;
 }
 
-export type StaffErrorCode = OrderErrorCode | 'auth' | 'forbidden' | 'network' | 'unknown';
+/** order_error codes added for the staff app (not yet in _shared/validation.ts). */
+export const STAFF_ORDER_ERRORS = ['shop_closed', 'invalid_menu_item', 'invalid_settings'] as const;
+
+export type StaffErrorCode =
+  | OrderErrorCode
+  | (typeof STAFF_ORDER_ERRORS)[number]
+  | 'auth'
+  | 'forbidden'
+  | 'network'
+  | 'unknown';
 
 /** Safe-to-show error. Never carries raw database text. */
 export class StaffError extends Error {

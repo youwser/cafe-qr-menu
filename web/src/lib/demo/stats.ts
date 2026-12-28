@@ -8,6 +8,9 @@ import type { BoardOrder, DayStats } from '#lib/staff/types.ts';
 
 const sum = (xs: readonly BoardOrder[]) => xs.reduce((n, o) => n + o.total_sen, 0);
 
+const refunds = (xs: readonly BoardOrder[], status: 'owed' | 'done') =>
+  xs.filter((o) => o.refund_status === status).reduce((n, o) => n + (o.refund_sen ?? 0), 0);
+
 export function computeDayStats(orders: readonly BoardOrder[], date: string, tz: string): DayStats {
   const day = orders.filter((o) => o.business_date === date);
   const ok = day.filter((o) => o.status !== 'cancelled');
@@ -35,6 +38,9 @@ export function computeDayStats(orders: readonly BoardOrder[], date: string, tz:
     cash_pending_sen: sum(pending),
     cancelled_count: cancelled.length,
     cancelled_sen: sum(cancelled),
+    cash_received_sen: sum(ok.filter((o) => o.payment_method === 'cash' && !o.cash_pending)),
+    refunded_sen: refunds(day, 'done'),
+    refund_owed_sen: refunds(day, 'owed'),
     by_hour: [...byHour.entries()].sort((a, b) => a[0] - b[0]).map(([hour, v]) => ({ hour, ...v })),
     top_items: [...qty.entries()]
       .map(([name, q]) => ({ name, qty: q }))

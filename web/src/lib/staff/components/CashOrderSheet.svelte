@@ -1,5 +1,6 @@
 <script lang="ts" module>
   import type { CartLine as DraftLine } from '#lib/cart/cart.ts';
+  import type { CashRequest } from '../ticket.ts';
   // The ticket being built. Kept at module level, so closing the sheet (Back, Esc, a
   // swipe) or visiting another staff page never loses a half-built order: it stays
   // until the order is placed or the owner taps "Clear".
@@ -9,6 +10,8 @@
     note: '',
     cashReceived: true
   });
+  // the request id of the last attempt (see requestFor)
+  let request: CashRequest | null = null;
 </script>
 
 <script lang="ts">
@@ -25,7 +28,7 @@
   import { formatSen, LIMITS } from '#lib/shared.ts';
   import { optionSummary } from '../format.ts';
   import { errorMessage, staff } from '../store.svelte.ts';
-  import { hasChoices, quoteTicket, toWireLines } from '../ticket.ts';
+  import { hasChoices, quoteTicket, requestFor, toWireLines } from '../ticket.ts';
   import { StaffError, type StaffMenuItem } from '../types.ts';
   import { ghostExit } from '#lib/motion.ts';
   import { swipeToClose } from '#lib/swipe.ts';
@@ -80,6 +83,7 @@
     draft.name = '';
     draft.note = '';
     draft.cashReceived = true;
+    request = null;
     error = '';
   }
 
@@ -116,11 +120,16 @@
     busy = true;
     error = '';
     try {
-      await staff.createCashOrder({
+      const ticket = {
         lines: toWireLines(draft.lines),
         pickupName: draft.name.trim() || null,
-        note: draft.note.trim() || null,
-        cashReceived: draft.cashReceived
+        note: draft.note.trim() || null
+      };
+      request = requestFor(request, ticket);
+      await staff.createCashOrder({
+        ...ticket,
+        cashReceived: draft.cashReceived,
+        requestId: request.id
       });
       clearDraft();
       onclose();

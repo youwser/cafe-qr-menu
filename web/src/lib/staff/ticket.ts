@@ -88,3 +88,20 @@ export function quoteTicket(lines: readonly CartLine[], catalog: PricingCatalog)
     }
   }
 }
+
+export interface CashRequest {
+  id: string;
+  ticket: string;
+}
+
+/**
+ * The id sent with a cash order. The same ticket tried again (a lost reply) keeps it, so
+ * only one order is made; a changed ticket takes a new one (the server refuses a reused id).
+ */
+export function requestFor(
+  last: CashRequest | null,
+  input: { lines: unknown; pickupName: string | null; note: string | null }
+): CashRequest {
+  const ticket = JSON.stringify([input.lines, input.pickupName, input.note]);
+  return last?.ticket === ticket ? last : { id: crypto.randomUUID(), ticket };
+}

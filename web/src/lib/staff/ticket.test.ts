@@ -1,7 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { buildCatalog } from '#lib/shared.ts';
 import { DEMO_CATEGORIES, DEMO_ITEMS, DEMO_OPTIONS } from '#lib/demo/menu-data.ts';
-import { defaultSelection, hasChoices, optionsFor, quoteTicket, toWireLines } from './ticket.ts';
+import {
+  defaultSelection,
+  hasChoices,
+  optionsFor,
+  quoteTicket,
+  toWireLines,
+  requestFor
+} from './ticket.ts';
 
 const catalog = buildCatalog(DEMO_ITEMS, DEMO_OPTIONS, DEMO_CATEGORIES);
 const item = (id: string) => DEMO_ITEMS.find((i) => i.id === id)!;
@@ -66,5 +73,27 @@ describe('cash ticket', () => {
     expect(q.totalSen).toBe(1100);
     expect(q.error?.code).toBe('item_sold_out');
     expect(quoteTicket([], catalog)).toEqual({ totalSen: 0, lineTotals: [], error: null });
+  });
+});
+
+describe('cash order request id', () => {
+  const lines = [{ item_id: 'latte', qty: 1, options: {}, note: null }];
+  const ticket = { lines, pickupName: 'Ana', note: null };
+
+  it('is kept for a retry of the same ticket (cash received may differ)', () => {
+    const a = requestFor(null, ticket);
+    expect(a.id).toMatch(/^[0-9a-f-]{36}$/);
+    expect(requestFor(a, structuredClone(ticket))).toBe(a);
+  });
+
+  it('is new whenever the lines, name or note change', () => {
+    const a = requestFor(null, ticket);
+    for (const changed of [
+      { ...ticket, lines: [{ ...lines[0]!, qty: 2 }] },
+      { ...ticket, pickupName: 'Bo' },
+      { ...ticket, note: 'no ice' }
+    ]) {
+      expect(requestFor(a, changed).id).not.toBe(a.id);
+    }
   });
 });

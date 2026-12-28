@@ -615,7 +615,14 @@ test('lunch rush on the owner iPad', async ({ browser }) => {
       const card = await aunt.show(ripe, useOpen);
       // an unpaid cash order is paid at the window: she takes the money, then hands over
       const mark = card.getByRole('button', { name: /Mark paid/ });
-      if (await mark.count()) await aunt.tap(mark, 'markpaid', 'mark paid');
+      if (await mark.count()) {
+        await aunt.tap(mark, 'markpaid', 'mark paid');
+        await aunt.tap(
+          card.page().getByRole('button', { name: /Yes, I have RM/ }),
+          'markpaid',
+          'confirm cash'
+        );
+      }
       if (await aunt.tapAdvance(card, 'advance', 'collect'))
         aunt.collectedAt.set(ripe.id, Date.now());
       did = true;
