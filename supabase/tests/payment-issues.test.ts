@@ -379,6 +379,13 @@ describe('refused webhooks (wrong secret)', () => {
     expect(await issues()).toEqual([]);
   });
 
+  it('forged for the first time after the real webhook paid the order: nothing', async () => {
+    const o = await place(gw);
+    expect((await deliver(gw, paidBody(o))).outcome).toBe('applied');
+    await deliver(gw, paidBody(o), WRONG);
+    expect(await issues()).toEqual([]);
+  });
+
   it('a signed message we cannot read is refused (400) and shown: only the gateway can sign', async () => {
     const o = await place(gw);
     const r = await deliver(gw, paidBody(o, { amount: '8.005' }));

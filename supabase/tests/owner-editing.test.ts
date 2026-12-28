@@ -3,7 +3,17 @@ import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { ANON, asAdmin, asRole, errorOf, OWNER, resetDb, rpc, STRANGER } from './helpers/db.ts';
+import {
+  ANON,
+  asAdmin,
+  asRole,
+  errorOf,
+  OWNER,
+  pool,
+  resetDb,
+  rpc,
+  STRANGER
+} from './helpers/db.ts';
 
 beforeEach(resetDb);
 
@@ -275,6 +285,30 @@ describe('create_cash_order with a request id', () => {
     const r = await Promise.all(Array.from({ length: 20 }, () => cash({ p_request_id: id })));
     expect(new Set(r.map((x) => x.order_id)).size).toBe(1);
     expect((await cash({ p_request_id: randomUUID() })).order_no).toBe('A002');
+  });
+
+  it('two copies that truly overlap: the second waits and gets the same order', async () => {
+    const first = await cash(); // the counter row exists
+    const id = randomUUID();
+    const c = await pool.connect();
+    let both;
+    try {
+      // hold the order counter, so the first copy is stopped halfway
+      await c.query('begin');
+      await c.query('select * from private.order_counters for update');
+      both = Promise.all([cash({ p_request_id: id }), cash({ p_request_id: id })]);
+      await new Promise((r) => setTimeout(r, 300));
+    } finally {
+      await c.query('commit');
+      c.release();
+    }
+    const [a, b] = await both;
+    expect(a).toEqual(b);
+    expect([first.order_no, a!.order_no, (await cash()).order_no]).toEqual([
+      'A001',
+      'A002',
+      'A003'
+    ]);
   });
 
   it('an id used for another ticket, or for an online order, is refused', async () => {
