@@ -22,6 +22,21 @@ export default defineConfig({
           testTimeout: 20_000,
           hookTimeout: 60_000
         }
+      },
+      {
+        // does the web app's requests match the migrations? (needs Postgres, like db)
+        test: {
+          name: 'contract',
+          include: ['web/tests/contract/**/*.test.ts'],
+          environment: 'node',
+          globalSetup: ['web/tests/contract/global-setup.ts'],
+          env: {
+            VITE_SUPABASE_URL: 'http://contract.invalid',
+            VITE_SUPABASE_ANON_KEY: 'contract-anon-key'
+          },
+          testTimeout: 30_000,
+          hookTimeout: 120_000
+        }
       }
     ]
   }

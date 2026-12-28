@@ -30,6 +30,8 @@ change in `supabase/functions/_shared/providers/hitpay.ts`.
    after ~20 s; it asks HitPay for the payment request's status and, if it is
    `completed` with the right amount in MYR, marks the order paid exactly like the
    webhook would (the late webhook is then ignored as "already paid").
+6. If the customer has closed the page, the owner's iPad does the same through
+   `reconcile-payments`, every 2 minutes while the order board is open.
 
 The customer's name, email or phone are never sent to HitPay. HitPay's webhook may
 include payer details; we throw them away and keep only ids, status, amount and currency.
@@ -48,7 +50,8 @@ include payer details; we throw them away and keep only ids, status, amount and 
 
 > ⚠️ **Two different "salts".** HitPay shows a salt next to the API key — that is
 > **not** the one. Use the salt shown on the **webhook endpoint's own page**. With the
-> wrong salt every payment is rejected (`invalid_signature`) and orders stay unpaid.
+> wrong salt every webhook is rejected (`invalid_signature`), and because the fallback
+> checks still work, it can look fine while you test. See "How to spot a wrong salt".
 
 Never put these values in git, in `web/`, in chat messages or screenshots.
 
@@ -81,8 +84,9 @@ registration is the only way HitPay knows where to send payments.
 2. Add (names exactly as written): `PAYMENT_PROVIDER` = `hitpay`, `HITPAY_ENV` =
    `sandbox`, `HITPAY_API_KEY`, `HITPAY_WEBHOOK_SALT`, `HITPAY_SANDBOX_METHODS` = `card`.
 3. Make sure `ALLOW_MOCK_PAYMENTS` is **not** set to `true`.
-4. Redeploy `create-order`, `payment-webhook` and `check-payment` (secrets are read when
-   they start). `check-payment` uses the same `HITPAY_API_KEY`; no new secret.
+4. `supabase functions deploy create-order payment-webhook check-payment reconcile-payments`
+   (secrets are read when they start). The two checking functions use the same
+   `HITPAY_API_KEY`.
    Do not deploy `mock-gateway` to the real project.
 
 If a setting is wrong, the functions answer `misconfigured` and the log says which name
@@ -96,6 +100,7 @@ HitPay's sandbox **cannot simulate Touch 'n Go or FPX**, so the sandbox test pay
 - [ ] Place an order on the site, tap Pay → you land on a `securecheckout.sandbox.hit-pay.com` page showing the right amount in **MYR**.
 - [ ] Pay with test card `4242 4242 4242 4242`, any future expiry, any CVC.
 - [ ] You are sent back to `/r/…` and then the order page; within ~5 s it shows **Received** with an order number (A001…).
+- [ ] **Closed-page test (the one that proves the webhook):** close the staff board on the iPad. Order, pay, and close the browser tab at once, before the order page loads. Wait a minute. The webhook endpoint's page must show a successful delivery. Then open the staff board: the order must be there.
 - [ ] Webhook-miss test: temporarily disable the webhook endpoint in the HitPay dashboard, pay again, stay on the order page: after ~20–35 s it still turns **Received** (via `check-payment`). Re-enable the endpoint.
 - [ ] The order appears on the staff board.
 - [ ] Sandbox dashboard → **Developers → Request Logs** shows the payment request; the webhook endpoint shows a successful delivery.
@@ -115,18 +120,38 @@ real test as the small live transaction below.
    `payment_request.completed`), copy **its** salt.
 3. Supabase secrets: `HITPAY_ENV` = `live`, new `HITPAY_API_KEY`, new
    `HITPAY_WEBHOOK_SALT`; **delete** `HITPAY_SANDBOX_METHODS` (it is refused in live);
-   `APP_ENV` = `production`. Redeploy the three functions.
-4. Do one real **RM 1–2** order with Touch 'n Go and one with FPX, check each turns
-   **Received**, then refund them (below).
+   `APP_ENV` = `production`. Deploy the four functions again.
+4. Do one real **RM 1–2** order with Touch 'n Go and one with FPX, **each with the
+   closed-page test** of section 4: staff board closed, tab closed right after paying,
+   webhook delivery successful in HitPay, order then on the board. Staying on the order
+   page proves nothing, because `check-payment` marks it paid even when the webhook is
+   broken. Then refund them (below).
 
 `APP_ENV=production` with `HITPAY_ENV=sandbox` is refused on purpose, so a forgotten
 sandbox setting cannot take fake payments on the real site.
 
+## How to spot a wrong salt (or a dead webhook)
+
+| Sign | Where |
+| --- | --- |
+| Deliveries failing with **401** | HitPay > Developers > Webhook Endpoints > the endpoint |
+| "A payment message was refused" | the staff app's **Payments** screen |
+| `payment-webhook refused: invalid_signature` | Supabase > Edge Functions > payment-webhook > Logs |
+| Orders reach the board only after 20 s to 2 min, never at once | the staff board |
+
+Fix: open the webhook endpoint in HitPay, copy its salt again,
+`supabase secrets set HITPAY_WEBHOOK_SALT=<salt>`, then
+`supabase functions deploy payment-webhook`, and repeat the closed-page test. Payments
+made meanwhile: staff app > Payments > "Not paid yet" > **Check payment**.
+
+The uptime workflow cannot detect this: an unsigned request is rejected either way.
+
 ## 6. Refunds
 
-Refunds are done **in the HitPay dashboard**, not in the app (the app has no refund
-button). Cancel the order in the staff app (the customer's page then says a refund
-will follow), then in HitPay open the payment and refund it. Touch 'n Go and FPX both support refunds per HitPay's
+The money is sent back **in the HitPay dashboard**; the app cannot do it. Cancel the order
+in the staff app (the customer's page then says a refund will follow, and the Payments
+screen lists it under "Money to give back"), refund the payment in HitPay, then tap
+**Refunded** in the app. Touch 'n Go and FPX both support refunds per HitPay's
 payment-methods table.
 
 ## Known limits
