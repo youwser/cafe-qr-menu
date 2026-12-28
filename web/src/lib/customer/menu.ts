@@ -19,6 +19,7 @@ import {
   type Temp
 } from '#lib/shared.ts';
 import type { CartLine } from '#lib/cart/cart.ts';
+import { matchesTerm, searchTerms } from './search.ts';
 
 export type LineOptions = CartLine['options'];
 
@@ -124,6 +125,8 @@ export function matchesQuery(
   item: {
     name: string;
     description: string;
+    has_temp?: boolean;
+    iced_only?: boolean;
     i18n?: Record<string, { name?: string; description?: string }> | null;
   },
   query: string,
@@ -132,11 +135,11 @@ export function matchesQuery(
   const q = normalize(query);
   if (!q) return true;
   // the translations too: 拿铁 finds Latte whatever the screen language
-  const other = Object.values(item.i18n ?? {})
-    .map((v) => `${v?.name ?? ''} ${v?.description ?? ''}`)
-    .join(' ');
-  const hay = normalize(`${item.name} ${other} ${item.description} ${categoryName}`);
-  return q.split(' ').every((word) => hay.includes(word));
+  const other = Object.values(item.i18n ?? {});
+  const names = normalize([item.name, ...other.map((v) => v?.name ?? '')].join(' '));
+  const rest = other.map((v) => v?.description ?? '').join(' ');
+  const all = `${names} ${normalize(`${rest} ${item.description} ${categoryName}`)}`;
+  return searchTerms(q).every((term) => matchesTerm(term, item, names, all));
 }
 
 /** Display unit price for a cart line, or null if the line can no longer be priced. */

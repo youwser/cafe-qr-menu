@@ -5,7 +5,7 @@ import {
   ORDERS_KEY,
   parseRecentOrders,
   patchRecent,
-  pillOrder,
+  pillOrders,
   readJson,
   upsertRecent,
   writeJson,
@@ -14,7 +14,8 @@ import {
 
 class RecentOrders {
   list = $state<RecentOrder[]>([]);
-  pill = $derived(pillOrder(this.list));
+  pills = $derived(pillOrders(this.list));
+  pill = $derived(this.pills[0] ?? null);
   readonly #store = browserStorage();
 
   constructor() {

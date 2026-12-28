@@ -154,7 +154,7 @@
 >
   {#if open}
     <div class="sheet__scroll">
-      {#if hero}<div class="sheet__hero" style:height="{heroHeight}px">
+      {#if hero}<div class="sheet__hero" style:--hero-h="{heroHeight}px">
           <span class="grab" aria-hidden="true" data-testid="sheet-grab"></span>
           {@render hero()}
         </div>{/if}
@@ -201,7 +201,13 @@
     overflow-y: auto;
     overscroll-behavior: contain;
   }
+  @media (max-height: 420px) {
+    .sheet .sheet__hero {
+      height: 60px;
+    }
+  }
   .sheet__hero {
+    height: var(--hero-h);
     position: relative;
     flex: none;
     display: grid;

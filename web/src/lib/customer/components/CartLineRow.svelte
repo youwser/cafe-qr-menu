@@ -87,9 +87,20 @@
       />
     {/if}
   </div>
+  {#if !issue && line.qty >= LIMITS.maxQty}
+    <p class="maxed" role="status" data-testid="line-qty-max">
+      {t('opt.qtyMax', { n: LIMITS.maxQty })}
+    </p>
+  {/if}
 </li>
 
 <style>
+  .maxed {
+    padding-top: 4px;
+    font-size: 0.8125rem;
+    color: var(--ink2);
+    text-align: right;
+  }
   .line {
     padding: 16px 0 10px;
     border-bottom: 1px solid var(--line);

@@ -124,8 +124,8 @@ export const en = {
 
   // status page: what to do now (one plain sentence)
   'now.awaiting_payment': 'Finish paying in your payment app, then come back here.',
-  'now.received': 'Wait here — we’ll show Ready.',
-  'now.preparing': 'Wait here — we’ll show Ready.',
+  'now.received': 'Keep this page open — we’ll show Ready.',
+  'now.preparing': 'Keep this page open — we’ll show Ready.',
   'now.ready': 'Go to the truck and show {no}.',
   'now.collected': 'All done — enjoy, {name}.',
   'now.expired': 'Order again when you’re ready.',
@@ -166,6 +166,7 @@ export const en = {
   'opt.notes': 'Notes',
   'opt.notesPlaceholder': 'e.g. Less ice',
   'opt.qty': 'Quantity',
+  'opt.qtyMax': '{n} is the most per line. For more, ask at the truck.',
   'opt.addLabel': 'Add to order',
   'opt.updateLabel': 'Update',
   'opt.addShort': 'Add',
@@ -187,8 +188,10 @@ export const en = {
   'cart.tng': "Touch 'n Go eWallet",
   'cart.fpx': 'FPX online banking',
   'cart.total': 'Total',
+  'cart.switchTo': 'Use {method}',
   'cart.pay': 'Pay {price} · {method}',
-  'cart.next': 'After paying you’ll get an order number. We’ll show Ready when it’s done.',
+  'cart.next':
+    'After paying you’ll get an order number. Keep the order page open to see when it’s Ready.',
   'cart.payPaused': 'Not taking online orders right now',
   'cart.paySlim': 'Pay {price}',
   'cart.pausedWhy':
@@ -268,9 +271,10 @@ export const en = {
   'order.label': 'Order',
   'order.details': 'Details',
   'order.gotIt': 'Got it, {name}.',
-  'order.gotItSub': 'We’ll start on it in a moment. This page updates on its own.',
+  'order.gotItSub':
+    'We’ll start on it in a moment. We can’t notify you if this page is closed or your phone is locked.',
   'order.making': 'We’re making it, {name}.',
-  'order.makingSub': 'Keep this page open. It updates on its own.',
+  'order.makingSub': 'We can’t notify you if this page is closed or your phone is locked.',
   'order.collectedTitle': 'Enjoy, {name}.',
   'order.awaitingTitle': 'Waiting for your payment',
   'order.notPaid': 'Not paid',

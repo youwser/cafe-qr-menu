@@ -166,10 +166,13 @@ export function patchRecent(
 
 const PILL_STATUSES: readonly OrderStatus[] = ['received', 'preparing', 'ready'];
 
-/** The order to show in the menu pill: the newest paid order that is not finished. */
-export function pillOrder(list: readonly RecentOrder[]): RecentOrder | null {
-  return list.find((r) => r.orderNo && PILL_STATUSES.includes(r.status)) ?? null;
+/** Orders to show on the menu: every paid one that is not finished, newest first. */
+export function pillOrders(list: readonly RecentOrder[]): RecentOrder[] {
+  return list.filter((r) => r.orderNo && PILL_STATUSES.includes(r.status));
 }
+
+export const pillOrder = (list: readonly RecentOrder[]): RecentOrder | null =>
+  pillOrders(list)[0] ?? null;
 
 /** Stable fingerprint of a checkout (lines + name + note + method). */
 export function checkoutSignature(body: {

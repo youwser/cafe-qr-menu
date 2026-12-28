@@ -59,7 +59,7 @@ test('Q6-1b the pinned bar is only total and Pay; method and agree line scroll w
     await expect(page.locator('main').getByTestId(id)).toHaveCount(1);
   }
   await expect(page.getByTestId('pay-next')).toHaveText(
-    'After paying you’ll get an order number. We’ll show Ready when it’s done.'
+    'After paying you’ll get an order number. Keep the order page open to see when it’s Ready.'
   );
   await page.getByTestId('pay-fpx').check({ force: true });
   await expect(bar.getByTestId('pay')).toHaveText('Pay RM 25.00 · FPX');

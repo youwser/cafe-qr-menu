@@ -117,8 +117,8 @@ export const ms: Partial<Messages> = {
   'steps.done': '(selesai)',
 
   'now.awaiting_payment': 'Selesaikan bayaran dalam aplikasi pembayaran, kemudian kembali ke sini.',
-  'now.received': 'Tunggu di sini — kami akan paparkan Siap.',
-  'now.preparing': 'Tunggu di sini — kami akan paparkan Siap.',
+  'now.received': 'Biarkan halaman ini terbuka — kami akan paparkan Siap.',
+  'now.preparing': 'Biarkan halaman ini terbuka — kami akan paparkan Siap.',
   'now.ready': 'Pergi ke trak dan tunjukkan {no}.',
   'now.collected': 'Selesai — selamat menikmati, {name}.',
   'now.expired': 'Pesan semula bila anda sedia.',
@@ -148,7 +148,7 @@ export const ms: Partial<Messages> = {
   'opt.sugar0': 'Tanpa gula',
   'opt.extras': 'Tambahan',
   'opt.extrasNone': 'Tiada',
-  'opt.extra_shot': 'Extra shot',
+  'opt.extra_shot': 'Syot tambahan',
   'opt.oat_milk': 'Susu oat',
   'opt.vanilla': 'Vanila',
   'opt.hazelnut': 'Hazelnut',
@@ -156,6 +156,7 @@ export const ms: Partial<Messages> = {
   'opt.notes': 'Catatan',
   'opt.notesPlaceholder': 'cth. Kurang ais',
   'opt.qty': 'Kuantiti',
+  'opt.qtyMax': 'Paling banyak {n} sebaris. Nak lebih, tanya di trak.',
   'opt.addLabel': 'Tambah',
   'opt.updateLabel': 'Kemas kini',
   'opt.addShort': 'Tambah',
@@ -176,9 +177,10 @@ export const ms: Partial<Messages> = {
   'cart.tng': "Touch 'n Go eWallet",
   'cart.fpx': 'Perbankan online FPX',
   'cart.total': 'Jumlah',
+  'cart.switchTo': 'Guna {method}',
   'cart.pay': 'Bayar {price} · {method}',
   'cart.next':
-    'Selepas bayar, anda akan dapat nombor pesanan. Kami akan paparkan Siap bila sudah siap.',
+    'Selepas bayar, anda akan dapat nombor pesanan. Biarkan halaman pesanan terbuka untuk tahu bila Siap.',
   'cart.payPaused': 'Pesanan online ditutup buat masa ini',
   'cart.paySlim': 'Bayar {price}',
   'cart.pausedWhy':
@@ -257,9 +259,11 @@ export const ms: Partial<Messages> = {
   'order.label': 'Pesanan',
   'order.details': 'Butiran',
   'order.gotIt': 'Sudah terima, {name}.',
-  'order.gotItSub': 'Kami akan mula sebentar lagi. Halaman ini dikemas kini sendiri.',
+  'order.gotItSub':
+    'Kami akan mula sebentar lagi. Kami tidak dapat memberitahu anda jika halaman ini ditutup atau telefon dikunci.',
   'order.making': 'Kami sedang sediakannya, {name}.',
-  'order.makingSub': 'Biarkan halaman ini terbuka. Ia dikemas kini sendiri.',
+  'order.makingSub':
+    'Kami tidak dapat memberitahu anda jika halaman ini ditutup atau telefon dikunci.',
   'order.collectedTitle': 'Selamat menikmati, {name}.',
   'order.awaitingTitle': 'Menunggu bayaran anda',
   'order.notPaid': 'Belum dibayar',
