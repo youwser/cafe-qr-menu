@@ -236,7 +236,9 @@ owner (see `docs/handover.md`). Commands use the
 1. Create a free Supabase project in the Singapore region.
 2. `supabase login`, `supabase link --project-ref <ref>`, then `supabase db push`
    (applies the migrations; pg_cron jobs are scheduled when the extension is there).
-3. Run `supabase/seed.sql` once in the SQL editor (it only fills empty tables).
+3. Run `supabase/seed.sql` in the SQL editor. It only fills **empty** tables, so running it
+   again changes nothing. A database that already had the placeholder menu gets its new
+   Malay and Chinese descriptions from the migrations instead.
 4. Auth: keep sign-ups disabled; create the owner account (see above). Use the email of
    the owner's own Supabase account: the built-in mail sender only delivers to members of
    the organisation ([docs](https://supabase.com/docs/guides/auth/auth-smtp)), and
@@ -275,7 +277,9 @@ owner (see `docs/handover.md`). Commands use the
 
 ### 4. Turn on the robot check (Turnstile) before launch
 
-Without it, a few addresses can fill the shop's limit of unpaid orders and block everyone.
+**Required.** The shop accepts at most 100 unpaid online orders at once, and each network
+address at most 6, so about 17 addresses working together can still fill it and block
+everyone for 15 minutes. The robot check is the real defence.
 
 1. Cloudflare dashboard > Turnstile: add a widget for the site's domain.
 2. Set `VITE_TURNSTILE_SITE_KEY` in Pages and redeploy the web app **first**.
