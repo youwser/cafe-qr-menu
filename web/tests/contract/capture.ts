@@ -29,7 +29,8 @@ const NO_REQUEST_EXPECTED = new Set([
   'signIn',
   'signOut',
   'onAuthChange',
-  'subscribe'
+  'subscribe',
+  'updatePassword' // needs a signed-in session; sends only an auth request
 ]);
 
 type Sample = (name: string, type: ts.Type, full: boolean, depth: number) => unknown;

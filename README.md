@@ -237,7 +237,12 @@ owner (see `docs/handover.md`). Commands use the
 2. `supabase login`, `supabase link --project-ref <ref>`, then `supabase db push`
    (applies the migrations; pg_cron jobs are scheduled when the extension is there).
 3. Run `supabase/seed.sql` once in the SQL editor (it only fills empty tables).
-4. Auth: keep sign-ups disabled; create the owner account (see above).
+4. Auth: keep sign-ups disabled; create the owner account (see above). Use the email of
+   the owner's own Supabase account: the built-in mail sender only delivers to members of
+   the organisation ([docs](https://supabase.com/docs/guides/auth/auth-smtp)), and
+   "Forgot password?" needs it.
+5. Authentication > URL Configuration: set **Site URL** to the web address and add
+   `<web address>/staff/login?reset=1` to **Redirect URLs** (the password reset link).
 
 ### 2. Edge Functions and payments
 

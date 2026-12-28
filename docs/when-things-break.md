@@ -64,7 +64,9 @@ Keep at the truck: a notebook, a pen, a printed DuitNow QR, a printed price list
 
 ## I forgot my password
 
-There is no "forgot password" button. Call your developer.
+On the sign-in screen, type your email and tap **Forgot password?**. Open the link in the
+email on the same device and choose a new one. No email after a few minutes: call your
+developer. (The free email service sends only 2 an hour, so do not keep tapping.)
 
 ## After a holiday of a week or more
 

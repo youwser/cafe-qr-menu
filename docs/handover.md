@@ -44,6 +44,10 @@ as a member/collaborator where the free plan allows it, rather than sharing a pa
 
 ## Reset the owner's password
 
-Supabase > Authentication > Users: delete the owner user, add it again with a new
-password, then run the SQL in `README.md` ("Create the owner account"). Orders and menu
+Normally: **Forgot password?** on the sign-in screen. The built-in Supabase mail sender
+only delivers to members of the Supabase organisation, so the owner's sign-in email must
+be the email of her Supabase account (or set up custom SMTP).
+
+If no email comes: Supabase > Authentication > Users: delete the owner user, add it again
+with a new password, then run the SQL in `README.md` ("Create the owner account"). Orders and menu
 are not affected. Sign in again on the iPad.
