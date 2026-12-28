@@ -51,6 +51,7 @@ test('H1 Mark paid asks first, away from the finger, and Undo stays on the card 
 }) => {
   await page.clock.install();
   await signIn(page);
+  await page.clock.runFor(700); // tap guard after "Not now"
   const mark = card(page, 'A011').getByRole('button', { name: /Mark paid/ });
   const at = await centre(page, mark);
   await page.mouse.click(at.x, at.y);
@@ -124,7 +125,8 @@ test('H3 sound off is said plainly and one tap fixes it', async ({ page }) => {
   await signIn(page);
   const warn = page.getByTestId('sound-off');
   await expect(warn).toContainText('Sound is off');
-  await warn.getByRole('button', { name: 'Turn sound on' }).click();
+  await expect(warn).toBeInViewport();
+  await page.getByTestId('start-shift').click();
   await expect(page.getByTestId('shift-on')).toBeVisible();
   await expect(warn).toHaveCount(0);
 });
@@ -135,8 +137,14 @@ test('M5 new orders below the fold are announced', async ({ page }) => {
   for (let i = 0; i < 4; i++) await page.getByRole('button', { name: controls.add }).click();
   const cue = page.getByTestId('new-below');
   await expect(cue).toContainText('New orders below');
+  const hidden = Number(/(\d+)$/.exec((await cue.textContent())!.trim())![1]);
   await cue.click();
-  await expect(page.locator('.ocard.is-fresh').last()).toBeInViewport();
+  // the first one out of sight comes into view, so fewer are left below
+  await expect
+    .poll(async () =>
+      (await cue.count()) ? Number(/(\d+)$/.exec((await cue.textContent())!.trim())![1]) : 0
+    )
+    .toBeLessThan(hidden);
 });
 
 test('M6 offline actions say they did not save, and nothing moves', async ({ page }) => {
@@ -168,7 +176,7 @@ test('M2 cancel a collected order, then tick it Refunded with undo', async ({ pa
   await page.getByTestId('tab-done').click();
   await card(page, 'A001').getByTestId('card-more').click();
   await page.getByRole('button', { name: 'Cancel / refund' }).click();
-  await page.getByRole('button', { name: 'Yes, cancel order' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Cancel order' }).click();
   await page.getByTestId('pay-alert').click();
   const row = page.getByTestId('refund-row').filter({ hasText: '#A001' });
   await row.getByRole('button', { name: 'Refunded' }).click();

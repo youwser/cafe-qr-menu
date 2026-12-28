@@ -342,14 +342,17 @@
       ><span class="s-dot"></span>{t('shift.on')}</span
     >
   {:else}
+    <!-- no shift = no sound: said on the button that fixes it, taking no extra row -->
     <button
       type="button"
-      class="shiftpill"
-      aria-label={t('shift.offAction')}
+      class="shiftpill shiftpill--off"
       data-testid="start-shift"
       onclick={(e) => {
         if (staff.acceptTap(e)) void staff.startShift();
-      }}><span class="s-dot s-dot--hollow"></span>{t('shift.off')}</button
+      }}
+      ><Icon name="alert" size={18} stroke={2.2} /><span data-testid="sound-off"
+        >{t('staff.sound.pill')}</span
+      ></button
     >
   {/if}
   <button
@@ -615,6 +618,13 @@
     color: var(--ink2);
     white-space: nowrap;
   }
+  .shiftpill--off {
+    border: 2px solid var(--accent);
+    background: var(--caramel);
+    color: var(--accent);
+    font-size: 1rem;
+    font-weight: 700;
+  }
   button.shiftpill:active {
     background: var(--oat);
   }
@@ -629,7 +639,7 @@
     position: relative;
     width: fit-content;
     max-width: 100%;
-    margin-top: 28px;
+    margin-top: 10px;
   }
   .stabs {
     position: relative;
@@ -834,7 +844,7 @@
     padding: 0 26px;
   }
   .ogrid {
-    margin-top: 24px;
+    margin-top: 18px;
     display: grid;
     /* 3 columns on a landscape iPad (1024), 2 in portrait */
     grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));

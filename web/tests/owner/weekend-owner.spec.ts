@@ -81,9 +81,14 @@ test('W9 board cards glide to their new places; W10 Undo slides the card back', 
   await page.waitForTimeout(700); // tap guard after the shift prompt
   await clear(page);
 
-  // A010 moves on: it slides out to the right, A011 and A012 glide into its place
+  // A010 moves on: its place is held (review H1) until she touches something else; then
+  // it slides out to the right, A011 and A012 glide into its place
   await card(page, 'A010').getByTestId('advance').click();
   await expect(card(page, 'A010')).toHaveCount(0);
+  await page.waitForTimeout(700);
+  await clear(page);
+  await page.getByRole('heading', { name: 'Orders', level: 1 }).click();
+  await expect(page.locator('[data-held]')).toHaveCount(0);
   let a = await anims(page);
   const out = a.find((x) => x.slot === 'A010');
   expect(out, 'A010 leaves').toBeTruthy();
@@ -140,6 +145,9 @@ test("W10 the card's own Undo slides it back towards the previous tab", async ({
   await clear(page);
   await card(page, 'A012').getByRole('button', { name: /Undo/ }).click();
   await expect(card(page, 'A012')).toHaveCount(0);
+  await page.waitForTimeout(700);
+  await page.getByRole('heading', { name: 'Orders', level: 1 }).click(); // let the place go
+  await expect(page.locator('[data-held]')).toHaveCount(0);
   const out = (await anims(page)).filter((x) => x.slot === 'A012');
   expect(out.length).toBeGreaterThan(0);
   const xs = out.flatMap((x) =>

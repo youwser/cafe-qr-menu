@@ -29,10 +29,8 @@
     children?: Snippet;
   } = $props();
 
-  // said on every staff page; before Start shift only once the prompt is out of the way
-  const soundOff = $derived(
-    staff.shiftStarted ? !staff.soundOk : board && staff.shiftPromptDismissed
-  );
+  // during a shift, on every staff page (before it, the board's "Sound is off" button says it)
+  const soundOff = $derived(staff.shiftStarted && !staff.soundOk);
   const warn = $derived(
     board && staff.shiftStarted
       ? staff.wake === 'unsupported'
@@ -84,11 +82,7 @@
     </div>
   {/if}
   {#if soundOff}
-    <div
-      class="s-banner sbanner sbanner--sound"
-      role="status"
-      data-testid={staff.shiftStarted ? 'shift-warning' : 'sound-off'}
-    >
+    <div class="s-banner sbanner sbanner--sound" role="status" data-testid="shift-warning">
       <span class="sbanner__ic"><Icon name="alert" size={20} /></span>
       <span class="sbanner__t"><b>{t('staff.sound.off')}</b></span>
       <button

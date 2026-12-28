@@ -379,6 +379,7 @@ export const en = {
   'staff.offline.bar': 'No internet. New orders will NOT show.',
   'staff.offline.saving': 'Saving…',
   'staff.sound.off': 'Sound is off. You will not hear new orders.',
+  'staff.sound.pill': 'Sound is off · Start shift',
   'staff.sound.on': 'Turn sound on',
   'staff.below': '↓ New orders below: {n}',
   'staff.held.moved': '#{no} moved to {status}',
