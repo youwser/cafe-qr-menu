@@ -1,0 +1,45 @@
+# Nightly encrypted backup of the shop's data, kept 7 days as a workflow artifact.
+# Runs only when the repository variable PROJECT_LIVE is true (or by hand).
+# Needs two secrets:
+#   BACKUP_DB_URL      Supabase > Connect > "Session pooler" connection string
+#   BACKUP_PASSPHRASE  20+ random characters, ALSO stored outside GitHub (no passphrase,
+#                      no restore)
+#
+# Privacy: backups contain pickup names. The app removes names after 90 days; a copy can
+# survive in a backup for 7 days more. Do not raise retention-days, and delete any copy
+# you download. Restore: see README, "Restore a backup".
+name: Database backup
+
+on:
+  schedule:
+    - cron: '37 18 * * *' # 02:37 Malaysia time
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  backup:
+    if: vars.PROJECT_LIVE == 'true' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install the PostgreSQL 17 client (not older than the database)
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq postgresql-common
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -y -qq postgresql-client-17
+          echo /usr/lib/postgresql/17/bin >> "$GITHUB_PATH"
+      - name: Dump and encrypt
+        env:
+          BACKUP_DB_URL: ${{ secrets.BACKUP_DB_URL }}
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: bash .github/scripts/backup.sh backup
+      - uses: actions/upload-artifact@v4
+        with:
+          name: shop-backup
+          path: backup/*.gpg
+          retention-days: 7
+          if-no-files-found: error
