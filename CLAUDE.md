@@ -14,6 +14,7 @@ seems to need breaking one, stop and ask the project manager.
   error messages or test fixtures that look real.
 - `web/` may only use `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` and the optional
   `VITE_TURNSTILE_SITE_KEY` (all public by design).
+- GitHub secrets `BACKUP_DB_URL` / `BACKUP_PASSPHRASE` are for backup.yml only.
 - CI fails if a real `.env` file is tracked or `web/src` mentions the service role.
 
 ## 2. Money is integer sen
@@ -33,10 +34,24 @@ seems to need breaking one, stop and ask the project manager.
 
 ## 4. Payments
 - An order becomes paid ONLY via `apply_payment_event` (requires amount == `total_sen` and MYR),
-  reached from `payment-webhook` → `provider.verifyWebhook()` (signature check), or from the
-  `check-payment` status check → `provider.getPaymentStatus()` (server-side gateway query,
-  event id `status-check:<gateway ref>`, rate-limited via `claim_payment_status_check`).
-- `payment_events` has `unique(provider, event_id)`: duplicates are no-ops. Keep it that way.
+  reached from `payment-webhook` → `provider.verifyWebhook()` (signature check), or from a
+  server-side gateway query (`provider.getPaymentStatus()`): the customer's `check-payment`
+  (`claim_payment_status_check`) or the owner's `reconcile-payments` (`claim_reconcile_checks`:
+  sweep of 10, each order at most every 2 min). Event id `status-check:<gateway ref>`, with
+  `:<payment id>` added for a further payment on the same request. All three use
+  `handlers/apply-event.ts`.
+- `payment_events` has `unique(provider, event_id)`: duplicates are no-ops. Whether two events
+  are the same MONEY is decided by the gateway's payment id (`PaymentEvent.paymentId`,
+  `orders.gateway_payment_id`), never by the event id. New providers must fill it in.
+- Money that does not become an order goes to `private.payment_issues` (one row per payment, no
+  payer data), shown by `list_payment_issues()`. A payment whose own numbers disagree is reported
+  with `conflict`: recorded, never accepted. The webhook answers 500 on any database failure.
+- Refused webhooks: `note_refused_webhook` stamps at most one timestamp on an existing order and
+  alarms only when the gateway confirms the money. Never insert a row per refused request.
+- Never start a second payment for a basket without asking the server about the first
+  (`web/src/lib/customer/paid.ts`, `basket.svelte.ts`). Every page that learns an order is paid
+  takes its items out of the basket once. Pay checks every order from the last 12 h with the
+  same items; no answer means no payment; a paid match needs "Order the same again".
 - New providers implement `PaymentProvider` (`_shared/providers/types.ts`): `createPayment`,
   `verifyWebhook`, `parseEvent`. `HitPayProvider` is implemented (fixture-tested, not yet
   run against a real account; see docs/hitpay-setup.md). `ChipProvider` is a stub that throws;
@@ -68,6 +83,12 @@ seems to need breaking one, stop and ask the project manager.
   (rejected create-order attempts count toward the per-IP rate limit), `release_payment_claim`
   (frees a payment-creation claim after a failed gateway call), `claim_payment_status_check`
   (rate-limits gateway status checks).
+- More owner RPCs: `list_unpaid_orders`, `list_payment_issues`, `resolve_payment_issue(id)`,
+  `mark_refund_done(id)`, `undo_mark_refund_done(id)` (≤60 s), `list_refunds_owed`,
+  `save_menu_item(jsonb)`, `save_option_price(code, price_sen, allergens, active)`,
+  `save_shop_settings(jsonb)`. `create_cash_order` takes a request id: a retry returns the same
+  order. More service-role RPCs: `note_refused_webhook`, `claim_reconcile_checks`.
+- Edge Functions acting for the owner check the caller with `_shared/owner.ts` `checkOwner()`.
 - `private` schema is not exposed by the API. Put helpers there.
 - Errors for clients: `private.order_error(code, detail)` (hint `order_error`). Codes are
   listed in `_shared/validation.ts` `ORDER_ERROR_CODES`. Never leak raw DB errors.
@@ -75,7 +96,9 @@ seems to need breaking one, stop and ask the project manager.
 ## 6. Order status lifecycle
 `awaiting_payment` → (verified webhook) → `received` → `preparing` → `ready` → `collected`.
 `awaiting_payment` → (15 min, `private.expire_unpaid_orders` via pg_cron) → `expired`.
-`received|preparing|ready` → (owner) → `cancelled` (refund done manually outside the app).
+`received|preparing|ready` → (owner) → `cancelled`; also `collected` → `cancelled` today or the
+day after. Money received → `refund_status = 'owed'`, `refund_sen = total_sen`; the refund itself
+is done manually outside the app, then `mark_refund_done` → `done`.
 Cash orders start at `received`. A cash order entered before the money is handed over has
 `cash_pending = true` (badge "Unpaid") until `mark_cash_paid`; for cash orders `paid_at`
 means "accepted and numbered". `undo_advance_order` steps back one status per call, each ≤60 s after the last change;
@@ -89,8 +112,13 @@ accepted (real money). `advance_order` requires the expected current status (sta
 ## 7. Input limits and privacy
 - qty 1–20 per line, ≤30 lines, pickup name 1–30 chars, notes ≤80 chars (code points),
   text normalised by `cleanText` / `private.clean_text` (keep in sync).
-- create-order is rate-limited per hashed client IP (30 per 10 min); raw IPs are never stored.
-- Reject sold-out/inactive items, and online orders while `settings.online_paused`.
+- Per hashed client IP and 10 min: 30 new orders, 120 repeats (30 per checkout), 60 invalid
+  requests, each its own budget; at most 6 unpaid online orders at a time
+  (`private.order_clients`, deleted within a day). Payment checks are limited per order. Raw IPs
+  are never stored.
+- Reject sold-out/inactive items, and online orders while `settings.online_paused` or outside
+  `settings.online_hours` (`shop_closed`).
+- Pickup name and notes are removed from every order after `personal_data_retention_days`.
 - Store NO personal data beyond pickup name. No phone, email or address fields
   (the prototype's phone field was intentionally dropped). Gateways that require an
   email get the business-owned `BUSINESS_EMAIL` (see section 4).
@@ -102,7 +130,7 @@ accepted (real money). `advance_order` requires the expected current status (sta
   `svelte.config.js`. Import app code with `#lib/...` (package.json subpath imports,
   include the file extension) and shared code from `#lib/shared.ts`.
 - Svelte 5 runes. All user-facing text goes through `t()` from `#lib/i18n/index.svelte.ts`;
-  add keys to `en.ts` (zh/ms dictionaries come later as `Partial<Messages>`).
+  add keys to `en.ts` (`zh.ts` and `ms.ts` exist; staff stays English).
 - Use the CSS variables in `web/src/app.css` (prototype design tokens). Touch targets ≥44px.
 - Keep customer pages light: plain `fetch` (`#lib/api/public.ts`). `supabase-js` is only
   lazy-loaded on staff pages (`#lib/api/staff.ts`).
@@ -112,18 +140,34 @@ accepted (real money). `advance_order` requires the expected current status (sta
   it; `npm run build` fails if demo code leaks. Never import `#lib/demo/*` elsewhere.
 - Customer status page polls every 5 s (`STATUS_POLL_MS`), stopping at terminal statuses.
   Staff board uses Realtime (`subscribeToOrders`, Supabase Realtime on `orders`): refetch on events.
+- Staff money taps: after a board action the card's place is held (no other button moves under
+  the finger). "Mark paid" always asks first and can be undone on the card for 60 s.
+- Staff actions never pretend to succeed offline: block them, say "Not saved", roll back.
+- A cash order sends `requestId`: the same id for a retry of the same ticket, a new one whenever
+  lines, name or note change (`requestFor` in `lib/staff/ticket.ts`).
+- All backend requests live in `web/src/lib/api/public.ts` or `staff.ts`: the contract test
+  (`npm run test:contract`) checks them against the migrations.
+- Keep SvelteKit's `runtime/client/payload.js` out of app chunks (`kit-boot` group in
+  vite.config.ts), or every error page reloads for ever.
+- `npm run build` runs `scripts/release-check.mjs`; it only checks when
+  `RELEASE_CHECK=production` (Cloudflare Pages Production environment).
 
 ## 9. Folder layout
 ```
 supabase/migrations/        append-only. Never edit an applied migration; add a new one
-supabase/seed.sql           placeholder menu (idempotent upserts)
+supabase/seed.sql           placeholder menu (fills empty tables, never overwrites)
 supabase/functions/_shared/ runtime-agnostic TS shared by Edge Functions + web
 supabase/functions/<fn>/    thin Deno entrypoints (Deno.serve + supabase-js wiring)
 supabase/tests/             vitest DB tests (shim = test-only fake Supabase)
+web/tests/contract/         web app calls checked against the real schema
+.github/scripts/            workflow scripts, restore.sh
+docs/when-things-break.md   for the owner, plain words
+docs/handover.md            accounts, taking over
 web/src/lib, web/src/routes SvelteKit app
 ```
 
 ## 10. Before you finish a change
 Run `npm run lint && npm run typecheck && npm run check:deno && npm test && npm run build`
-(DB tests need Postgres, see README). Add tests for new RPCs (as anon, non-owner and owner).
+(DB and contract tests need Postgres, see README). A new Edge Function also goes in the
+deploy commands in README.md and docs/hitpay-setup.md. Add tests for new RPCs (as anon, non-owner and owner).
 Commit messages end with the co-author line used in this repo. Never push without approval.
