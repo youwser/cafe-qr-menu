@@ -344,6 +344,12 @@ export const zh: Partial<Messages> = {
   'offline.saved': '订单已保存',
   'offline.savedSub': '{items} · 未扣款',
 
+  'old.title': '这里还有 {time} 留下的 {items}',
+  'old.why': '这些是你上次选的，还要吗？',
+  'old.fresh': '重新开始',
+  'old.keep': '保留',
+  'old.kept': '已保留之前的项目。',
+  'old.cleared': '购物篮已清空。',
   'paid.title': '订单 {no} 你已经付过款了',
   'paid.removed': '这些项目已从购物篮移除，请不要重复付款。',
   'paid.view': '查看订单',

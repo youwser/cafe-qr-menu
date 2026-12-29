@@ -1,17 +1,18 @@
 <script lang="ts" module>
   import type { CartLine as DraftLine } from '#lib/cart/cart.ts';
-  import type { CashRequest } from '../ticket.ts';
+  import { loadTicket, type CashRequest } from '../ticket.ts';
   // The ticket being built. Kept at module level, so closing the sheet (Back, Esc, a
   // swipe) or visiting another staff page never loses a half-built order: it stays
-  // until the order is placed or the owner taps "Clear".
+  // until the order is placed or the owner taps "Clear". A refresh keeps it too (ticket.ts).
+  const saved = loadTicket();
   const draft = $state<{ lines: DraftLine[]; name: string; note: string; cashReceived: boolean }>({
-    lines: [],
-    name: '',
-    note: '',
-    cashReceived: true
+    lines: saved?.lines ?? [],
+    name: saved?.name ?? '',
+    note: saved?.note ?? '',
+    cashReceived: saved?.cashReceived ?? true
   });
   // the request id of the last attempt (see requestFor)
-  let request: CashRequest | null = null;
+  let request: CashRequest | null = saved?.request ?? null;
 </script>
 
 <script lang="ts">
@@ -28,7 +29,7 @@
   import { formatSen, LIMITS } from '#lib/shared.ts';
   import { optionSummary } from '../format.ts';
   import { errorMessage, staff } from '../store.svelte.ts';
-  import { hasChoices, quoteTicket, requestFor, toWireLines } from '../ticket.ts';
+  import { hasChoices, quoteTicket, requestFor, saveTicket, toWireLines } from '../ticket.ts';
   import { StaffError, type StaffMenuItem } from '../types.ts';
   import { ghostExit } from '#lib/motion.ts';
   import { swipeToClose } from '#lib/swipe.ts';
@@ -78,6 +79,9 @@
     }
   });
 
+  const save = () => saveTicket({ ...$state.snapshot(draft), request });
+  $effect(save);
+
   function clearDraft() {
     draft.lines = [];
     draft.name = '';
@@ -126,12 +130,14 @@
         note: draft.note.trim() || null
       };
       request = requestFor(request, ticket);
+      save(); // before sending: see ticket.ts
       await staff.createCashOrder({
         ...ticket,
         cashReceived: draft.cashReceived,
         requestId: request.id
       });
       clearDraft();
+      save();
       onclose();
     } catch (e) {
       const err = e instanceof StaffError ? e : new StaffError('unknown');

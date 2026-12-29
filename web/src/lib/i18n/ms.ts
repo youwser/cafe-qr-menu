@@ -362,6 +362,12 @@ export const ms: Partial<Messages> = {
   'offline.saved': 'Pesanan disimpan',
   'offline.savedSub': '{items} · tiada caj dikenakan',
 
+  'old.title': '{items} dari jam {time} masih di sini',
+  'old.why': 'Ini dari lawatan anda sebelum ini. Masih mahu?',
+  'old.fresh': 'Mula semula',
+  'old.keep': 'Kekalkan',
+  'old.kept': 'Item tadi dikekalkan.',
+  'old.cleared': 'Bakul anda kosong.',
   'paid.title': 'Anda sudah bayar pesanan {no}',
   'paid.removed': 'Kami sudah keluarkan item itu daripada bakul anda. Jangan bayar sekali lagi.',
   'paid.view': 'Lihat pesanan',

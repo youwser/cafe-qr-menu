@@ -7,7 +7,13 @@ import {
   optionsFor,
   quoteTicket,
   toWireLines,
-  requestFor
+  requestFor,
+  clearSavedTicket,
+  loadTicket,
+  saveTicket,
+  TICKET_KEY,
+  TICKET_TTL_MS,
+  type SavedTicket
 } from './ticket.ts';
 
 const catalog = buildCatalog(DEMO_ITEMS, DEMO_OPTIONS, DEMO_CATEGORIES);
@@ -95,5 +101,40 @@ describe('cash order request id', () => {
     ]) {
       expect(requestFor(a, changed).id).not.toBe(a.id);
     }
+  });
+});
+
+describe('the ticket after a refresh', () => {
+  const store = () => {
+    const m = new Map<string, string>();
+    return {
+      getItem: (k: string) => m.get(k) ?? null,
+      setItem: (k: string, v: string) => void m.set(k, v),
+      removeItem: (k: string) => void m.delete(k)
+    };
+  };
+  const ticket: SavedTicket = {
+    lines: [{ item_id: 'latte', qty: 2, options: { temp: 'iced' }, note: null }],
+    name: 'Mei',
+    note: '',
+    cashReceived: false,
+    request: { id: 'r1', ticket: 't' }
+  };
+  it('comes back whole, request id included, for half an hour', () => {
+    const s = store();
+    saveTicket(ticket, 1000, s);
+    expect(loadTicket(1000 + TICKET_TTL_MS - 1, s)).toEqual(ticket);
+    expect(loadTicket(1000 + TICKET_TTL_MS, s)).toBeNull();
+  });
+  it('is gone once cleared, and survives nonsense', () => {
+    const s = store();
+    saveTicket(ticket, 0, s);
+    saveTicket({ ...ticket, lines: [], name: '' }, 1, s);
+    expect(loadTicket(2, s)).toBeNull();
+    s.setItem(TICKET_KEY, '{oops');
+    expect(loadTicket(2, s)).toBeNull();
+    saveTicket(ticket, 0, s);
+    clearSavedTicket(s);
+    expect(loadTicket(1, s)).toBeNull();
   });
 });

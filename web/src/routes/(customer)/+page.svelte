@@ -9,6 +9,7 @@
   import { BRAND_FALLBACK } from '#lib/config.ts';
   import { refreshOrders, watchUnpaid } from '#lib/customer/basket.svelte.ts';
   import ClosedBanner from '#lib/customer/components/ClosedBanner.svelte';
+  import OldBasket from '#lib/customer/components/OldBasket.svelte';
   import PaidNotice from '#lib/customer/components/PaidNotice.svelte';
   import { cart } from '#lib/customer/cart.svelte.ts';
   import { addedMessage } from '#lib/customer/labels.ts';
@@ -259,7 +260,7 @@
     window.addEventListener('offline', onOffline);
     const stopResume = onResume(() => {
       void menuStore.load();
-      cart.reload();
+      cart.sync();
       void refreshOrders();
     });
     const stopLive = menuStore.liveWhileVisible();
@@ -310,6 +311,7 @@
       <div class="pad"><ClosedBanner /></div>
     {/if}
     <div class="paidslot"><PaidNotice /></div>
+    {#if cart.old !== null}<div class="pad"><OldBasket /></div>{/if}
 
     <MenuFreshness />
 

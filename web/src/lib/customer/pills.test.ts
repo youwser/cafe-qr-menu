@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { pillOrders, type RecentOrder } from './persist.ts';
 
 const rec = (token: string, status: RecentOrder['status'], orderNo: string | null) =>
-  ({ token, status, orderNo }) as RecentOrder;
+  ({ token, status, orderNo, createdAt: Date.now() }) as RecentOrder;
 
 describe('unfinished orders in the menu', () => {
   it('lists every order being made or ready, newest first', () => {

@@ -9,6 +9,8 @@
  *  - Writes are optimistic where it helps the owner (advance, sold-out) and are
  *    reverted by a refetch if the server says no.
  */
+import { clearSavedTicket } from './ticket.ts';
+import { twinsOf } from './twins.ts';
 import { t } from '#lib/i18n/index.svelte.ts';
 import { buildCatalog, formatSen, type PricingCatalog } from '#lib/shared.ts';
 import type { OrderStatus } from '#lib/status.ts';
@@ -172,6 +174,8 @@ class StaffStore {
 
   menu = $state<StaffMenu | null>(null);
   orders = $state<BoardOrder[]>([]);
+  /** Orders that may be the same person ordering twice (twins.ts). */
+  twins = $derived(twinsOf(this.orders));
   loaded = $state(false);
   loadError = $state(false);
   connection = $state<ConnectionState>('connecting');
@@ -982,6 +986,7 @@ class StaffStore {
 
   /** Test/demo helper: forget everything (used on sign-out). */
   reset(): void {
+    clearSavedTicket();
     this.stopLive();
     this.orders = [];
     this.menu = null;

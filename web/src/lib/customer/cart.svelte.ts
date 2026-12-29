@@ -13,6 +13,8 @@ export class CartStore {
   pickupName = $state('');
   note = $state('');
   method = $state<OnlinePaymentMethod>('tng');
+  /** When an earlier visit left these items (persist.ts): ask before they are paid for. */
+  #old = $state<number | null>(null);
   readonly #store: KV | null;
   /** Last content written/read, so a reload does not rewrite (and re-date) the draft. */
   #saved = '';
@@ -28,6 +30,7 @@ export class CartStore {
     }
     $effect.root(() => {
       $effect(() => {
+        if (!this.lines.length && this.#old !== null) this.#old = null;
         const content = this.#content();
         if (content === this.#saved) return;
         this.#saved = content;
@@ -41,7 +44,8 @@ export class CartStore {
       lines: $state.snapshot(this.lines),
       pickupName: this.pickupName,
       note: this.note,
-      method: this.method
+      method: this.method,
+      old: this.old
     });
   }
 
@@ -51,6 +55,7 @@ export class CartStore {
     this.pickupName = d.pickupName;
     this.note = d.note;
     this.method = d.method;
+    this.#old = d.old;
     this.#saved = this.#content();
   }
 
@@ -67,6 +72,24 @@ export class CartStore {
       ...JSON.parse(this.#saved),
       savedAt: Date.now()
     });
+  }
+
+  get old(): number | null {
+    return this.lines.length ? this.#old : null;
+  }
+
+  /** "Keep them": these items are wanted now. */
+  keepOld(): void {
+    this.#old = null;
+    this.flush();
+  }
+
+  /** "Start fresh": empty basket, same name and payment method. */
+  startFresh(): void {
+    this.lines = [];
+    this.note = '';
+    this.#old = null;
+    this.flush();
   }
 
   get count(): number {

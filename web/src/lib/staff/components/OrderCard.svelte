@@ -45,6 +45,7 @@
   const age = $derived(
     making ? waitLabel(order.paid_at, staff.now) : ageLabel(order.paid_at, staff.now)
   );
+  const twin = $derived(open ? staff.twins.get(order.id) : undefined);
   let menuOpen = $state(false);
   let moreBtn = $state<HTMLButtonElement | null>(null);
   const icedOnly = (itemId: string | null) =>
@@ -205,6 +206,11 @@
     >
   </div>
 
+  {#if twin}
+    <p class="otwin" data-testid="card-twin">
+      <Icon name="alert" size={18} stroke={2.2} />{t('board.twin', { no: twin })}
+    </p>
+  {/if}
   {#if staff.tab === 'open' && open}
     <!-- in the All open list the stage is not given by the tab: say it on the card -->
     <p class="stage" data-testid="card-stage" data-stage={order.status}>{t(stageKey)}</p>
@@ -513,6 +519,18 @@
     font-size: 1.125rem;
     font-weight: 500;
     color: var(--ink);
+  }
+  .otwin {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 10px;
+    padding: 10px 12px;
+    border: 2px solid var(--accent);
+    border-radius: 14px;
+    font-size: 1rem;
+    font-weight: 600;
+    line-height: 1.35;
   }
   .onote {
     margin-top: 8px;

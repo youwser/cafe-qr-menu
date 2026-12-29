@@ -16,6 +16,7 @@
   } from '#lib/customer/basket.svelte.ts';
   import { basketKey, paidRepeat, sameBasketOrders } from '#lib/customer/paid.ts';
   import ClosedBanner from '#lib/customer/components/ClosedBanner.svelte';
+  import OldBasket from '#lib/customer/components/OldBasket.svelte';
   import PaidNotice from '#lib/customer/components/PaidNotice.svelte';
   import { cart } from '#lib/customer/cart.svelte.ts';
   import { describeCheckoutError, type CheckoutProblem } from '#lib/customer/errors.ts';
@@ -73,6 +74,7 @@
   let problemBox = $state<HTMLElement>();
   let priceBox = $state<HTMLElement>();
   let repeatBox = $state<HTMLElement>();
+  let oldBox = $state<HTMLElement>();
   let payBar = $state<HTMLElement>();
   /** The pay bar is too tall to pin (zoomed text): it scrolls with the page instead. */
   let barStatic = $state(false);
@@ -313,6 +315,10 @@
       return;
     }
     if (!canPay || !name) return;
+    if (cart.old !== null) {
+      await bringUp(oldBox); // items from an earlier visit: they choose first
+      return;
+    }
     if (repeat) {
       await showRepeat();
       return;
@@ -487,9 +493,14 @@
   /** Pay on a basket that is already paid for: bring the warning into view. */
   async function showRepeat() {
     await tick();
+    await bringUp(repeatBox);
+  }
+
+  async function bringUp(box: HTMLElement | undefined) {
+    await tick();
     const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    repeatBox?.scrollIntoView({ block: 'center', behavior: reduce ? 'auto' : 'smooth' });
-    repeatBox?.focus({ preventScroll: true });
+    box?.scrollIntoView({ block: 'center', behavior: reduce ? 'auto' : 'smooth' });
+    box?.focus({ preventScroll: true });
   }
 
   /** Back on the cart (from the payment app, or opened again): ask about open orders. */
@@ -503,7 +514,7 @@
    * Only for Back/Forward: an empty cart opened on purpose stays (with the pill too).
    */
   function leaveIfOrderPlaced() {
-    cart.reload();
+    cart.sync();
     recentOrders.reload();
     if (cart.lines.length === 0 && recentOrders.pill) {
       void goto(resolve('/(customer)'), { replaceState: true });
@@ -544,7 +555,7 @@
     window.addEventListener('pageshow', reset);
     const stop = onResume(() => {
       void menuStore.load();
-      cart.reload();
+      cart.sync();
       void checkPaidOnReturn();
     });
     const stopWatch = watchUnpaid();
@@ -631,6 +642,9 @@
       </section>
     {/if}
   {:else}
+    {#if cart.old !== null}
+      <div class="block" bind:this={oldBox} tabindex="-1"><OldBasket /></div>
+    {/if}
     {#if repeat}
       <div class="block">
         <div class="repeat" bind:this={repeatBox} tabindex="-1" data-testid="repeat-order">

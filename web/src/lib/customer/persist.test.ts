@@ -77,6 +77,33 @@ describe('cart draft', () => {
   });
 });
 
+describe('a basket from an earlier visit', () => {
+  const draft = (ago: number, more = {}) => ({
+    v: 1,
+    savedAt: NOW - ago,
+    lines: [{ item_id: 'latte', qty: 1, options: {}, note: null }],
+    ...more
+  });
+  const MIN = 60_000;
+  it('is used silently within the hour, asked about after it, and stays asked', () => {
+    expect(parseDraft(draft(59 * MIN), NOW).old).toBeNull();
+    expect(parseDraft(draft(61 * MIN), NOW).old).toBe(NOW - 61 * MIN);
+    // something was saved since (a refresh, a typed name): the question is still open
+    expect(parseDraft(draft(MIN, { old: 123 }), NOW).old).toBe(123);
+    expect(parseDraft(draft(61 * MIN, { lines: [] }), NOW).old).toBeNull();
+  });
+  it('is dropped on another day, but not at midnight', () => {
+    const noon = new Date(2027, 0, 15, 12).getTime();
+    const lines = [{ item_id: 'latte', qty: 1, options: {}, note: null }];
+    const at = (savedAt: number, now: number) => parseDraft({ v: 1, savedAt, lines }, now).lines;
+    expect(at(noon - 11 * 3600_000, noon)).toHaveLength(1);
+    expect(at(noon - 14 * 3600_000, noon)).toEqual([]);
+    const late = new Date(2027, 0, 15, 23, 50).getTime();
+    expect(at(late, late + 20 * MIN)).toHaveLength(1);
+    expect(at(late, late + 8 * 3600_000)).toEqual([]);
+  });
+});
+
 describe('recent orders', () => {
   it('validates tokens, expires after a day, newest first, max 5', () => {
     const list = parseRecentOrders(
@@ -98,9 +125,11 @@ describe('recent orders', () => {
   });
 
   it('pill shows the newest paid order that is not finished', () => {
-    expect(pillOrder([rec({})])).toBeNull();
+    expect(pillOrder([rec({})], NOW)).toBeNull();
     const ready = rec({ token: tok('b'), orderNo: 'A013', status: 'ready' });
-    expect(pillOrder([rec({ status: 'collected', orderNo: 'A014' }), ready])).toBe(ready);
+    expect(pillOrder([rec({ status: 'collected', orderNo: 'A014' }), ready], NOW)).toBe(ready);
+    // yesterday's order is not "your order" today
+    expect(pillOrder([{ ...ready, createdAt: NOW - 20 * 3600_000 }], NOW)).toBeNull();
   });
 
   it('reuses an unpaid order for the identical checkout while it can still be paid', () => {

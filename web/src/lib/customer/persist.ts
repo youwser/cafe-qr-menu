@@ -43,6 +43,18 @@ export const CART_KEY = 'kopi-cart-v1';
 /** A forgotten cart from yesterday is more confusing than helpful. */
 export const CART_TTL_MS = 12 * 60 * 60_000;
 
+/** Away longer than this: the basket is from an earlier visit, so ask before using it. */
+export const VISIT_GAP_MS = 60 * 60_000;
+const LATE_NIGHT_MS = 3 * 60 * 60_000;
+
+/** Same calendar day on this phone (or just before midnight): still today's business. */
+export function isToday(then: number, now: number): boolean {
+  return (
+    new Date(then).toDateString() === new Date(now).toDateString() ||
+    (now >= then && now - then < LATE_NIGHT_MS)
+  );
+}
+
 export interface CartDraft {
   v: 1;
   lines: CartLine[];
@@ -50,17 +62,19 @@ export interface CartDraft {
   note: string;
   method: OnlinePaymentMethod;
   savedAt: number;
+  /** When an earlier visit left these items; null once the customer kept or built them. */
+  old: number | null;
 }
 
 export function emptyDraft(now: number): CartDraft {
-  return { v: 1, lines: [], pickupName: '', note: '', method: 'tng', savedAt: now };
+  return { v: 1, lines: [], pickupName: '', note: '', method: 'tng', savedAt: now, old: null };
 }
 
 const isObj = (v: unknown): v is Record<string, unknown> =>
   typeof v === 'object' && v !== null && !Array.isArray(v);
 
 /** Keep only well-formed lines (the menu reconciliation handles the rest). */
-function parseLine(v: unknown): CartLine | null {
+export function parseLine(v: unknown): CartLine | null {
   if (!isObj(v) || typeof v.item_id !== 'string' || !v.item_id) return null;
   const qty = v.qty;
   if (typeof qty !== 'number' || !Number.isInteger(qty) || qty < 1 || qty > LIMITS.maxQty) {
@@ -84,18 +98,23 @@ export function parseDraft(raw: unknown, now: number): CartDraft {
   const method = raw.method === 'fpx' ? 'fpx' : 'tng';
   // A forgotten cart goes, but who you are and how you pay stay: a regular should not
   // retype their name every morning.
-  if (now - raw.savedAt > CART_TTL_MS) return { ...emptyDraft(now), pickupName, method };
+  if (now - raw.savedAt > CART_TTL_MS || !isToday(raw.savedAt, now))
+    return { ...emptyDraft(now), pickupName, method };
   const lines = (Array.isArray(raw.lines) ? raw.lines : [])
     .map(parseLine)
     .filter((l): l is CartLine => l !== null)
     .slice(0, LIMITS.maxLines);
+  // asked once per visit: the question stays until answered, also after a refresh
+  const asked = typeof raw.old === 'number' ? raw.old : null;
+  const left = now - raw.savedAt > VISIT_GAP_MS ? raw.savedAt : null;
   return {
     v: 1,
     lines,
     pickupName,
     note: typeof raw.note === 'string' ? raw.note.slice(0, 160) : '',
     method,
-    savedAt: raw.savedAt
+    savedAt: raw.savedAt,
+    old: lines.length ? (asked ?? left) : null
   };
 }
 
@@ -166,13 +185,15 @@ export function patchRecent(
 
 const PILL_STATUSES: readonly OrderStatus[] = ['received', 'preparing', 'ready'];
 
-/** Orders to show on the menu: every paid one that is not finished, newest first. */
-export function pillOrders(list: readonly RecentOrder[]): RecentOrder[] {
-  return list.filter((r) => r.orderNo && PILL_STATUSES.includes(r.status));
+/** Orders to show on the menu: today's paid ones that are not finished, newest first. */
+export function pillOrders(list: readonly RecentOrder[], now = Date.now()): RecentOrder[] {
+  return list.filter(
+    (r) => r.orderNo && PILL_STATUSES.includes(r.status) && isToday(r.createdAt, now)
+  );
 }
 
-export const pillOrder = (list: readonly RecentOrder[]): RecentOrder | null =>
-  pillOrders(list)[0] ?? null;
+export const pillOrder = (list: readonly RecentOrder[], now?: number): RecentOrder | null =>
+  pillOrders(list, now)[0] ?? null;
 
 /** Stable fingerprint of a checkout (lines + name + note + method). */
 export function checkoutSignature(body: {

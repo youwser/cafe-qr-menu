@@ -19,3 +19,7 @@ export const dayName = (weekday: number): string =>
 /** When an order was made, in the shop's time: what the owner sees on her list. */
 export const orderTime = (ms: number, timeZone: string): string =>
   format(ms, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }, timeZone);
+
+/** "9:10 am" on this phone's clock. */
+export const timeOfDay = (at: number): string =>
+  new Intl.DateTimeFormat(TAGS[locale()], { hour: 'numeric', minute: '2-digit' }).format(at);
