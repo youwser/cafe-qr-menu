@@ -137,7 +137,12 @@ test('M5 new orders below the fold are announced', async ({ page }) => {
   for (let i = 0; i < 4; i++) await page.getByRole('button', { name: controls.add }).click();
   const cue = page.getByTestId('new-below');
   await expect(cue).toContainText('New orders below');
-  const hidden = Number(/(\d+)$/.exec((await cue.textContent())!.trim())![1]);
+  // all four have arrived and the count has settled
+  const count = async () => Number(/(\d+)$/.exec((await cue.textContent())!.trim())![1]);
+  await expect
+    .poll(async () => (await count()) === (await page.waitForTimeout(400), await count()))
+    .toBe(true);
+  const hidden = await count();
   await cue.click();
   // the first one out of sight comes into view, so fewer are left below
   await expect

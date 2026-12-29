@@ -9,7 +9,6 @@
   import { BRAND_FALLBACK } from '#lib/config.ts';
   import { refreshOrders, watchUnpaid } from '#lib/customer/basket.svelte.ts';
   import ClosedBanner from '#lib/customer/components/ClosedBanner.svelte';
-  import OldBasket from '#lib/customer/components/OldBasket.svelte';
   import PaidNotice from '#lib/customer/components/PaidNotice.svelte';
   import { cart } from '#lib/customer/cart.svelte.ts';
   import { addedMessage } from '#lib/customer/labels.ts';
@@ -311,7 +310,12 @@
       <div class="pad"><ClosedBanner /></div>
     {/if}
     <div class="paidslot"><PaidNotice /></div>
-    {#if cart.old !== null}<div class="pad"><OldBasket /></div>{/if}
+    {#if cart.old !== null}
+      <!-- rare, so not part of the first load; if it cannot load, the cart page still asks -->
+      {#await import('#lib/customer/components/OldBasket.svelte') then m}
+        <div class="pad"><m.default /></div>
+      {:catch}<!-- offline -->{/await}
+    {/if}
 
     <MenuFreshness />
 
