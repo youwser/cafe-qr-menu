@@ -302,6 +302,15 @@
     resuming = false;
   }
 
+  let handing = $state<BoardOrder | null>(null);
+  let handHeight = 0;
+  function confirmHandOver(e?: MouseEvent) {
+    if (!handing || !staff.acceptTap(e)) return;
+    const o = handing;
+    handing = null;
+    void staff.advance(o, handHeight);
+  }
+
   function askPaid(o: BoardOrder, tapY: number) {
     payPlace = tapY > window.innerHeight / 2 ? 'top' : 'bottom';
     paying = o;
@@ -490,6 +499,10 @@
                 cancelling = o;
               }}
               onmarkpaid={askPaid}
+              onhandover={(o, height) => {
+                handing = o;
+                handHeight = height;
+              }}
             />
           {/if}
         </div>
@@ -505,7 +518,12 @@
 <CashOrderSheet open={cashOpen} onclose={() => (cashOpen = false)} />
 
 <ShiftPrompt
-  open={!staff.shiftStarted && !staff.shiftPromptDismissed && !cashOpen && !cancelling && !paying}
+  open={!staff.shiftStarted &&
+    !staff.shiftPromptDismissed &&
+    !cashOpen &&
+    !cancelling &&
+    !paying &&
+    !handing}
   ondismiss={() => staff.dismissShiftPrompt()}
 />
 
@@ -547,6 +565,22 @@
       <p class="confirm__sub">{t('staff.cancel.record')}</p>
     {/if}
   {/if}
+</ConfirmDialog>
+
+<ConfirmDialog
+  open={!!handing}
+  title={t('staff.unpaid.title', { no: handing?.order_no ?? '' })}
+  confirmLabel={t('staff.unpaid.yes')}
+  cancelLabel={t('staff.unpaid.no')}
+  onconfirm={confirmHandOver}
+  oncancel={(e) => {
+    staff.acceptTap(e);
+    handing = null;
+  }}
+>
+  <p data-testid="unpaid-text">
+    {t('staff.unpaid.body', { price: formatSen(handing?.total_sen ?? 0) })}
+  </p>
 </ConfirmDialog>
 
 <ConfirmDialog

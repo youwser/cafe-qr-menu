@@ -44,6 +44,14 @@
   function submit() {
     error = '';
     if (!name.trim()) return void (error = t('staff.menu.nameBad'));
+    const same = name.trim().toLowerCase();
+    if (
+      flags.active &&
+      staff.menu?.items.some(
+        (i) => i.active && i.id !== start?.id && i.name.trim().toLowerCase() === same
+      )
+    )
+      return void (error = t('staff.menu.nameTaken'));
     const sen = parsePriceInput(price);
     if (sen === null || sen <= 0) return void (error = t('staff.menu.priceBad'));
     if (unusualPrice(start?.price_sen ?? null, sen)) confirming = sen;

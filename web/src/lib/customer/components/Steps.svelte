@@ -49,7 +49,7 @@
     width: 18px;
     height: 1px;
     margin-right: 1px;
-    background: var(--control);
+    background: var(--off);
   }
   .n {
     flex: none;

@@ -14,7 +14,7 @@ vi.mock('@supabase/supabase-js', () => ({
       return Object.assign(p, { abortSignal: () => p });
     },
     functions: { invoke },
-    auth: { resetPasswordForEmail: reset }
+    auth: { resetPasswordForEmail: reset, onAuthStateChange: () => {} }
   })
 }));
 const { createSupabaseStaffApi } = await import('./staff.ts');

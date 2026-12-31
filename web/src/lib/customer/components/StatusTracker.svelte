@@ -74,7 +74,7 @@
     bottom: 0;
     left: -32px;
     right: 0;
-    background: repeating-linear-gradient(90deg, var(--ink) 0 16px, var(--control) 16px 32px);
+    background: repeating-linear-gradient(90deg, var(--ink) 0 16px, var(--off) 16px 32px);
     animation: flow 1.4s linear infinite;
   }
   @keyframes flow {

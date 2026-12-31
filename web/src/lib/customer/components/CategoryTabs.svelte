@@ -19,6 +19,10 @@
     onpick: (id: string) => void;
   } = $props();
 
+  // computers only: a phone never downloads the buttons
+  const arrows = matchMedia('(hover: hover) and (pointer: fine)').matches
+    ? import('./ScrollArrows.svelte').catch(() => null)
+    : null;
   let nav = $state<HTMLElement>();
   let moreStart = $state(false);
   let moreEnd = $state(false);
@@ -109,6 +113,7 @@
         >
       {/each}
     </nav>
+    {#await arrows then m}{#if m}<m.default strip={nav} />{/if}{/await}
   </div>
 {/if}
 

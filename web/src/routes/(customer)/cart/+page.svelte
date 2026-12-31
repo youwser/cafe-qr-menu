@@ -5,7 +5,7 @@
   import { onMount, tick, untrack } from 'svelte';
   import { afterNavigate, goto } from '$app/navigation';
   import { resolve } from '$app/paths';
-  import { BRAND_FALLBACK, TURNSTILE_SITE_KEY } from '#lib/config.ts';
+  import { BRAND_FALLBACK, shopName, TURNSTILE_SITE_KEY } from '#lib/config.ts';
   import { loadCustomerApi } from '#lib/customer/api.ts';
   import {
     checkOrder,
@@ -26,7 +26,7 @@
   import { addedMessage } from '#lib/customer/labels.ts';
   import { buzz, live } from '#lib/customer/live.svelte.ts';
   import {
-    cartTotal,
+    payableTotal,
     defaultOptions,
     needsOptions,
     QUICK_PICKS,
@@ -35,7 +35,7 @@
   } from '#lib/customer/menu.ts';
   import { CART_POLL_MS, menuStore } from '#lib/customer/menu.svelte.ts';
   import { itemName } from '#lib/customer/names.ts';
-  import { attemptId, clearAttempt } from '#lib/customer/checkout-id.ts';
+  import { attemptId, clearAttempt, oneAtATime } from '#lib/customer/checkout-id.ts';
   import { browserStorage, checkoutSignature, reusableOrder } from '#lib/customer/persist.ts';
   import { recentOrders } from '#lib/customer/recent.svelte.ts';
   import { canLeaveFor } from '#lib/customer/reach.ts';
@@ -91,7 +91,7 @@
   const catalog = $derived(menuStore.catalog);
   const issues = $derived(catalog ? reconcileCart(cart.lines, catalog) : []);
   const issueAt = $derived(new Map(issues.map((i) => [i.index, i.code])));
-  const total = $derived(catalog ? cartTotal(cart.lines, catalog) : 0);
+  const total = $derived(catalog ? payableTotal(cart.lines, catalog) : 0);
   const paused = $derived(menuStore.paused);
   // outside the online hours: like paused, nothing to fill in and no Pay
   const closed = $derived(menuStore.closed);
@@ -327,6 +327,10 @@
     submitting = true;
     problem = null;
     problemItem = null;
+    await oneAtATime(() => checkout(name));
+  }
+
+  async function checkout(name: string) {
     const seenTotal = total;
     // another tab may have paid or changed this basket since the page was drawn
     recentOrders.reload();
@@ -431,7 +435,6 @@
         await showOffline(false);
         return;
       }
-      clearAttempt(browserStorage());
       menuStore.priceChange = null;
       recentOrders.add({
         token: r.token,
@@ -445,6 +448,7 @@
         orderNo: null,
         status: 'awaiting_payment'
       });
+      clearAttempt(browserStorage()); // only once the order itself is remembered
       redirect(r.redirectUrl);
       // Stay "submitting" while the browser leaves; pageshow resets it on return.
       setTimeout(() => (submitting = false), 10_000);
@@ -571,7 +575,9 @@
   });
 </script>
 
-<svelte:head><title>{t('cart.title')}</title></svelte:head>
+<svelte:head
+  ><title>{t('cart.title')} · {shopName(menu?.settings?.business_name)}</title></svelte:head
+>
 
 <main class="cust" class:has-pay={cart.lines.length > 0} class:bar-static={barStatic}>
   <TopBar
@@ -1075,6 +1081,9 @@
   .fld input[aria-invalid='true'] {
     border-color: var(--accent);
     box-shadow: inset 0 0 0 1px var(--accent);
+  }
+  .fld input[aria-invalid='true']:focus-visible {
+    outline-color: var(--accent);
   }
   .err {
     margin-top: 6px;

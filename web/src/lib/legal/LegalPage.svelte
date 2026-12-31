@@ -4,6 +4,7 @@
   import { onMount } from 'svelte';
   import { afterNavigate } from '$app/navigation';
   import { resolve } from '$app/paths';
+  import { shopName } from '#lib/config.ts';
   import { OWNER_DETAILS, POLICIES_DRAFT } from '#lib/customer/business.ts';
   import { menuStore } from '#lib/customer/menu.svelte.ts';
   import Icon from '#lib/customer/components/Icon.svelte';
@@ -61,7 +62,7 @@
   onMount(() => void menuStore.ensureFresh());
 </script>
 
-<svelte:head><title>{title}</title></svelte:head>
+<svelte:head><title>{title} · {shopName(settings?.business_name)}</title></svelte:head>
 
 {#snippet text(segs: Seg[])}
   {#each segs as s, i (i)}{#if s.bold}<strong>{s.text}</strong>{:else}{s.text}{/if}{/each}

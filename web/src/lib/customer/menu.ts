@@ -19,7 +19,7 @@ import {
   type Temp
 } from '#lib/shared.ts';
 import type { CartLine } from '#lib/cart/cart.ts';
-import { matchesTerm, searchTerms } from './search.ts';
+import { matchesTerm, nameRank, searchTerms } from './search.ts';
 
 export type LineOptions = CartLine['options'];
 
@@ -127,6 +127,7 @@ export function matchesQuery(
     description: string;
     has_temp?: boolean;
     iced_only?: boolean;
+    has_sugar?: boolean;
     i18n?: Record<string, { name?: string; description?: string }> | null;
   },
   query: string,
@@ -140,6 +141,15 @@ export function matchesQuery(
   const rest = other.map((v) => v?.description ?? '').join(' ');
   const all = `${names} ${normalize(`${rest} ${item.description} ${categoryName}`)}`;
   return searchTerms(q).every((term) => matchesTerm(term, item, names, all));
+}
+
+/** Where a match belongs in the results (0 = its name is what they typed). */
+export function searchRank(
+  item: { name: string; i18n?: Record<string, { name?: string }> | null },
+  query: string
+): number {
+  const names = [item.name, ...Object.values(item.i18n ?? {}).map((v) => v?.name ?? '')];
+  return nameRank(normalize(query), names.map(normalize).filter(Boolean));
 }
 
 /** Display unit price for a cart line, or null if the line can no longer be priced. */
@@ -187,4 +197,13 @@ export function reconcileCart(lines: readonly CartLine[], catalog: PricingCatalo
 /** Cart total in sen for display, skipping lines that cannot be priced. */
 export function cartTotal(lines: readonly CartLine[], catalog: PricingCatalog): number {
   return lines.reduce((sum, l) => sum + (unitPrice(catalog, l) ?? 0) * l.qty, 0);
+}
+
+/** What they would really pay: without the lines that cannot be ordered (sold out, removed). */
+export function payableTotal(lines: readonly CartLine[], catalog: PricingCatalog): number {
+  const bad = new Set(reconcileCart(lines, catalog).map((i) => i.index));
+  return cartTotal(
+    lines.filter((_, i) => !bad.has(i)),
+    catalog
+  );
 }

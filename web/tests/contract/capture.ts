@@ -30,6 +30,7 @@ const NO_REQUEST_EXPECTED = new Set([
   'signOut',
   'onAuthChange',
   'subscribe',
+  'onRecovery', // only listens for the password email's link
   'updatePassword' // needs a signed-in session; sends only an auth request
 ]);
 

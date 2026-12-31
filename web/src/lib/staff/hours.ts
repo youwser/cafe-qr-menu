@@ -21,6 +21,11 @@ export function closedByHours(
   return hm < day.open || hm >= day.close;
 }
 
+/** A schedule with no open day: nobody can ever order online. */
+export function neverOpen(hours: OnlineHours | null | undefined): boolean {
+  return !!hours && WEEKDAYS.every((k) => !hours[k]);
+}
+
 const HM = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 /** The first weekday whose times are wrong, else null. */

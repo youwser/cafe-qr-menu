@@ -48,8 +48,9 @@
   --sage-bg: #dfe5d6; /* "Ready" screen */
   --line: #e6dccb; /* hairlines */
   --line-soft: #efe6d6;
-  --control: #cfc2ae; /* outline buttons, inactive dots */
-  --control-2: #dccfbb; /* field borders */
+  --control: #958264; /* outlines of buttons and fields: 3:1 on --bg and --surface (WCAG 1.4.11) */
+  --off: #cfc2ae; /* fills: switched-off buttons, inactive dots */
+  --control-2: #958264; /* field borders */
   --ink: #3a2e26; /* roasted brown: text and primary buttons */
   --ink2: #6b5d52; /* secondary text: the lightest text colour allowed on --bg */
   --label: #7a5f3d; /* small spaced-caps labels, text links */

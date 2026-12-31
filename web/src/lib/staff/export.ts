@@ -3,6 +3,7 @@
  * Money columns are integer sen formatted with formatSen (no float math); text
  * columns are protected against spreadsheet formula injection by toCsv().
  */
+import '#lib/i18n/en-staff.ts';
 import { t } from '#lib/i18n/index.svelte.ts';
 import { formatSen } from '#lib/shared.ts';
 import { toCsv, type CsvValue } from '#lib/util/csv.ts';

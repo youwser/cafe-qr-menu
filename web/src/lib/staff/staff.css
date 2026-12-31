@@ -13,8 +13,9 @@
   --sage-bg: #dfe5d6;
   --line: #e6dccb;
   --line-soft: #efe6d6;
-  --control: #cfc2ae;
-  --control-2: #dccfbb;
+  --control: #958264; /* outlines of buttons and fields: 3:1 on --bg and --surface (WCAG 1.4.11) */
+  --off: #cfc2ae; /* fills: switched-off buttons, inactive dots */
+  --control-2: #958264; /* field borders */
   --ink: #3a2e26;
   --ink2: #6b5d52;
   --label: #7a5f3d;
@@ -110,7 +111,7 @@
   box-shadow: 0 6px 14px rgba(58, 46, 38, 0.2);
 }
 .staff-root .s-btn:disabled {
-  background: var(--control-2);
+  background: #dccfbb;
   color: var(--ink3);
   box-shadow: none;
   cursor: not-allowed;

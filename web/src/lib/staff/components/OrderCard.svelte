@@ -18,13 +18,16 @@
   let {
     order,
     oncancel,
-    onmarkpaid
+    onmarkpaid,
+    onhandover
   }: {
     order: BoardOrder;
     /** `height`: this card, to keep its place if it leaves the list. */
     oncancel: (o: BoardOrder, height: number) => void;
     /** Opens the confirm step, away from where she tapped. */
     onmarkpaid: (o: BoardOrder, tapY: number) => void;
+    /** Handing over an order nobody has paid for: asks first. */
+    onhandover: (o: BoardOrder, height: number) => void;
   } = $props();
 
   const open = $derived(['received', 'preparing', 'ready'].includes(order.status));
@@ -89,6 +92,7 @@
   function onAdvance(e: MouseEvent) {
     if (!staff.acceptTap(e)) return;
     const h = heightFor(e);
+    if (order.status === 'ready' && order.cash_pending) return onhandover(order, h);
     void keepFocus(() => staff.advance(order, h));
   }
   function onMarkPaid(e: MouseEvent) {

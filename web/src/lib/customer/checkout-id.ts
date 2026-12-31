@@ -47,6 +47,34 @@ export function attemptId(store: KV | null, signature: string, now: number): str
   return next.id;
 }
 
+/** How long a second tab waits for the first (which may be frozen in the background). */
+const TURN_MS = 12_000;
+
+/**
+ * One checkout at a time on this phone. Pay tapped in two tabs in the same instant: the
+ * second waits, then finds the first tab's order and uses it instead of making another.
+ * No Web Locks (old browsers) or no turn in time: go ahead; the server still limits it.
+ */
+export async function oneAtATime(run: () => Promise<void>, waitMs = TURN_MS): Promise<void> {
+  const locks = typeof navigator === 'undefined' ? undefined : navigator.locks;
+  if (!locks) return run();
+  const giveUp = new AbortController();
+  const timer = setTimeout(() => giveUp.abort(), waitMs);
+  let started = false;
+  try {
+    await locks.request('kopi-checkout', { signal: giveUp.signal }, () => {
+      started = true;
+      clearTimeout(timer);
+      return run();
+    });
+  } catch (e) {
+    if (started) throw e;
+    await run();
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /** The order was created (reply received): the next checkout starts a new attempt. */
 export function clearAttempt(store: KV | null): void {
   writeJson(store, ATTEMPT_KEY, null);

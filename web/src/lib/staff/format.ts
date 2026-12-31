@@ -3,6 +3,7 @@
  * Times are shown in the business time zone (settings.timezone, Asia/Kuala_Lumpur),
  * not the iPad's, so they match the server's business day and the CSV export.
  */
+import '#lib/i18n/en-staff.ts';
 import { t, tOr } from '#lib/i18n/index.svelte.ts';
 import type { NormalizedOptions } from '#lib/shared.ts';
 import type { PaymentMethod } from '#lib/status.ts';

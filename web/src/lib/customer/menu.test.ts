@@ -3,6 +3,7 @@ import { DEMO_CATEGORIES, DEMO_ITEMS, DEMO_OPTIONS } from '#lib/demo/menu-data.t
 import { buildCatalog } from '#lib/shared.ts';
 import {
   cartTotal,
+  payableTotal,
   defaultOptions,
   matchesQuery,
   needsOptions,
@@ -67,6 +68,19 @@ describe('customer menu helpers', () => {
     expect(cartTotal([line, { item_id: 'kaya', qty: 1, options: {}, note: null }], cat())).toBe(
       3400 + 600
     );
+  });
+
+  it('the total to pay leaves out what cannot be ordered', () => {
+    const kaya = { item_id: 'kaya', qty: 1, options: {}, note: null };
+    const latte = { item_id: 'latte', qty: 1, options: {}, note: null };
+    const c = cat();
+    const all = cartTotal([latte, kaya], c);
+    expect(payableTotal([latte, kaya], c)).toBe(all);
+    const items = new Map(c.items);
+    items.set('kaya', { ...items.get('kaya')!, sold_out: true });
+    const soldOut = { ...c, items };
+    expect(payableTotal([latte, kaya], soldOut)).toBe(all - 600);
+    expect(payableTotal([latte, { ...kaya, item_id: 'gone' }], c)).toBe(all - 600);
   });
 
   it('reconciles a saved cart against the latest menu', () => {

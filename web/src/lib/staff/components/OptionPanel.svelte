@@ -13,9 +13,11 @@
     type PricingOption
   } from '#lib/shared.ts';
   import type { CartLine } from '#lib/cart/cart.ts';
+  import { charLimitUnits, clampInput } from '#lib/customer/textlimit.ts';
   import { defaultSelection, optionsFor, type OptionSelection } from '../ticket.ts';
   import type { StaffMenuItem } from '../types.ts';
   import Icon from './Icon.svelte';
+  import NoteCount from './NoteCount.svelte';
 
   let {
     item,
@@ -32,6 +34,13 @@
   } = $props();
 
   let sel = $state<OptionSelection>(defaultSelection());
+  const noteHint = $derived(
+    item.iced_only || (item.has_temp && sel.temp === 'iced')
+      ? t('opt.notesPlaceholder')
+      : item.has_temp
+        ? t('opt.notesPlaceholderHot')
+        : undefined
+  );
   let note = $state('');
   let qty = $state(1);
 
@@ -143,16 +152,19 @@
   </div>
 
   <div class="optp__foot">
-    <label class="optp__note"
-      ><span class="sr-only">{t('opt.notes')}</span><input
+    <div class="optp__note">
+      <input
+        aria-label={t('opt.notes')}
         class="s-input"
         type="text"
-        maxlength={LIMITS.maxNote}
+        maxlength={charLimitUnits(LIMITS.maxNote)}
+        oninput={(e) => (note = clampInput(e.currentTarget, LIMITS.maxNote))}
         autocomplete="off"
-        placeholder={t('opt.notesPlaceholder')}
+        placeholder={noteHint}
         bind:value={note}
-      /></label
-    >
+      />
+      <NoteCount value={note} />
+    </div>
     <div class="qty" role="group" aria-label={t('opt.qty')}>
       <button
         type="button"

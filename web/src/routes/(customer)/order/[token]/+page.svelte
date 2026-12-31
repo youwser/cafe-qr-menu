@@ -8,7 +8,7 @@
   import { resolve } from '$app/paths';
   import { page } from '$app/state';
   import { TOKEN_PATTERN } from '#lib/api/public.ts';
-  import { BRAND_FALLBACK, STATUS_POLL_MS } from '#lib/config.ts';
+  import { BRAND_FALLBACK, shopName, STATUS_POLL_MS } from '#lib/config.ts';
   import { loadCustomerApi } from '#lib/customer/api.ts';
   import { settleBasket } from '#lib/customer/basket.svelte.ts';
   import { orderTime } from '#lib/customer/when.ts';
@@ -190,7 +190,9 @@
   });
 </script>
 
-<svelte:head><title>{title}</title></svelte:head>
+<svelte:head
+  ><title>{title} · {shopName(menuStore.menu?.settings?.business_name)}</title></svelte:head
+>
 
 <main
   class="cust st"

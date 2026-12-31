@@ -123,7 +123,17 @@
   </div>
 
   <div class="login__side">
-    {#if resetting && staff.session?.isOwner}
+    {#if resetting && staff.session?.isOwner && !staff.recovering}
+      <!-- signed in, but not from the email: an unlocked iPad must not be enough to take
+           over the account -->
+      <div class="login__form" data-testid="reset-needs-email">
+        <h1 class="login__h">{t('staff.login.newTitle')}</h1>
+        <p class="login__sub">{t('staff.login.needEmail')}</p>
+        <a class="s-btn s-btn--block login__go" href={resolve('/staff')}
+          >{t('staff.login.toBoard')}</a
+        >
+      </div>
+    {:else if resetting && staff.session?.isOwner}
       <form class="login__form" onsubmit={savePassword} data-testid="new-password">
         <h1 class="login__h">{t('staff.login.newTitle')}</h1>
         <label class="login__lbl" for="staff-new-pw">{t('staff.login.newPassword')}</label>

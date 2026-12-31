@@ -4,10 +4,16 @@
  * when used. Because `current` is reactive ($state), templates re-render on change.
  * Staff screens stay English whatever the customer chose (useEnglish).
  */
-import { en, type MessageKey, type Messages } from './en.ts';
+import { en as customerText, type MessageKey, type Messages } from './en.ts';
 import { detectLocale, htmlLang, storeLocale, type Locale } from './locale.ts';
 import { pluralKey, translate, type Vars } from './translate.ts';
 import { browserStorage } from '#lib/customer/persist.ts';
+
+/** Customer text; the staff screens add theirs (en-staff.ts) before they render. */
+const en: Messages = { ...customerText } as Messages;
+export function addStaffText(text: Partial<Messages>): void {
+  Object.assign(en, text);
+}
 
 const loaders: Record<Exclude<Locale, 'en'>, () => Promise<Partial<Messages>>> = {
   ms: () => import('./ms.ts').then((m) => m.ms),

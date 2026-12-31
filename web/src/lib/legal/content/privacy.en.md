@@ -28,6 +28,7 @@ Your order status link contains a secret code. Anyone with the link can see that
 ## Who receives data
 - Supabase (database, Singapore)
 - Cloudflare (website hosting and, if enabled, the bot check)
+- GitHub (encrypted safety copies)
 - {{#GATEWAY_NAME}}{{GATEWAY_NAME}}{{/GATEWAY_NAME}}{{^GATEWAY_NAME}}Our payment provider{{/GATEWAY_NAME}} and your bank or e-wallet (payment)
 - Authorities, when the law requires
 

@@ -4,7 +4,7 @@
  * Needs pg_dump, psql and gpg (present on GitHub's runners).
  */
 import { execFile } from 'node:child_process';
-import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -239,5 +239,77 @@ describe('deploy instructions', () => {
         doc
       ).toEqual([]);
     }
+  });
+});
+
+describe('hourly missed-payment check', () => {
+  let server: Server;
+  let url = '';
+  let replies: [number, string][] = [];
+  let keys: (string | undefined)[] = [];
+  const KEY = 'test-only-key-not-a-secret-0123456789';
+
+  beforeAll(async () => {
+    server = createServer((req, res) => {
+      keys.push(req.headers['x-reconcile-key'] as string | undefined);
+      const [status, body] = replies.shift() ?? [200, '{"checked":0,"paid":0,"failed":0}'];
+      res.writeHead(status).end(body);
+    });
+    await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
+    url = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
+  });
+  afterAll(() => {
+    server.close();
+  });
+
+  const run = (answers: [number, string][], env: Record<string, string> = {}) => {
+    replies = answers;
+    keys = [];
+    return sh('check-payments.sh', {
+      SUPABASE_URL: url,
+      RECONCILE_KEY: KEY,
+      NO_PROXY: '127.0.0.1',
+      ...env
+    });
+  };
+
+  it('is quiet when nothing was missed, and keeps asking while there are more', async () => {
+    const r = await run([
+      [200, '{"checked":10,"paid":0,"failed":0}'],
+      [200, '{"checked":2,"paid":0,"failed":0}']
+    ]);
+    expect(r).toMatchObject({ code: 0 });
+    expect(keys).toEqual([KEY, KEY, KEY]);
+    expect(r.out).not.toContain(KEY);
+  });
+
+  it('fails (GitHub emails) when it rescued an order', async () => {
+    const r = await run([[200, '{"checked":3,"paid":1,"failed":0}']]);
+    expect(r.code).toBe(1);
+    expect(r.out).toContain('1 paid order(s) had not reached the board');
+  });
+
+  it('fails when HitPay or the function does not answer, or it is not set up', async () => {
+    expect((await run([[200, '{"checked":0,"paid":0,"failed":4}']])).code).toBe(1);
+    expect((await run([[401, '{"error":"no_session"}']])).code).toBe(1);
+    expect((await run([], { RECONCILE_KEY: '' })).out).toContain('not set up');
+  });
+});
+
+describe('backups only from a private repository', () => {
+  const withGh = async (answer: string) => {
+    const bin = mkdtempSync(join(tmpdir(), 'fake-gh-'));
+    writeFileSync(join(bin, 'gh'), `#!/bin/sh\n${answer}\n`, { mode: 0o755 });
+    const r = await sh('require-private.sh', {
+      PATH: `${bin}:${process.env.PATH}`,
+      GITHUB_REPOSITORY: 'x/y'
+    });
+    rmSync(bin, { recursive: true, force: true });
+    return r.code;
+  };
+  it('stops when public, or when it cannot tell', async () => {
+    expect(await withGh('echo true')).toBe(0);
+    expect(await withGh('echo false')).not.toBe(0);
+    expect(await withGh('exit 1')).not.toBe(0);
   });
 });

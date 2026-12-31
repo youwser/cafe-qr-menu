@@ -162,20 +162,30 @@ export interface ReconcileReply {
 export async function reconcile(
   gw: FakeHitPay,
   body: unknown = {},
-  opts: { token?: string | null; store?: OrderStore; getUser?: GetUser } = {}
+  opts: {
+    token?: string | null;
+    store?: OrderStore;
+    getUser?: GetUser;
+    /** The hourly check: sent as x-reconcile-key; `expected` is the function's secret. */
+    key?: { sent: string; expected?: string };
+  } = {}
 ) {
   const token = opts.token === undefined ? 'owner-token' : opts.token;
   const res = await handleReconcilePayments(
     new Request('https://fn.test/reconcile-payments', {
       method: 'POST',
-      headers: token === null ? {} : { authorization: `Bearer ${token}` },
+      headers: opts.key
+        ? { 'x-reconcile-key': opts.key.sent }
+        : token === null
+          ? {}
+          : { authorization: `Bearer ${token}` },
       body: typeof body === 'string' ? body : JSON.stringify(body)
     }),
     {
       store: opts.store ?? store,
       provider: gw.provider,
       getUser: opts.getUser ?? getUser,
-      config,
+      config: { ...config, reconcileKey: opts.key?.expected },
       log
     }
   );

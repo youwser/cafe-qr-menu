@@ -245,6 +245,10 @@ owner (see `docs/handover.md`). Commands use the
    "Forgot password?" needs it.
 5. Authentication > URL Configuration: set **Site URL** to the web address and add
    `<web address>/staff/login?reset=1` to **Redirect URLs** (the password reset link).
+6. Authentication > Providers > Email: turn on **Require current password when updating**
+   (the wording may differ). The app only changes the password from the emailed link; this
+   makes Supabase refuse any other way, for example from an unlocked iPad. Test
+   "Forgot password?" once afterwards.
 
 ### 2. Edge Functions and payments
 
@@ -252,7 +256,9 @@ owner (see `docs/handover.md`). Commands use the
    `supabase secrets set --env-file <that file>`:
    `APP_ENV=production`, `SITE_URL` and `ALLOWED_ORIGINS` (the web address from step 3),
    `RATE_LIMIT_SALT` (`openssl rand -hex 16`), `PAYMENT_PROVIDER=hitpay`, `HITPAY_ENV`,
-   `HITPAY_API_KEY`, `HITPAY_WEBHOOK_SALT`. All are explained in
+   `HITPAY_API_KEY`, `HITPAY_WEBHOOK_SALT`, `RECONCILE_KEY` (`openssl rand -hex 32`, also a
+   GitHub secret, step 5). `create-order` answers "misconfigured" until `TURNSTILE_SECRET`
+   is set too (step 4). All are explained in
    `supabase/functions/.env.example`. **Never set `ALLOW_MOCK_PAYMENTS=true` here.**
 2. `supabase functions deploy create-order payment-webhook check-payment reconcile-payments`
    (not `mock-gateway`; it is inert anyway without the flag).
@@ -303,9 +309,14 @@ Repository > Settings > Secrets and variables > Actions:
 | `SITE_URL` | variable | the site address |
 | `SUPABASE_URL` | variable | `https://<ref>.supabase.co` |
 | `SUPABASE_ANON_KEY` | secret | the public anon key |
+| `RECONCILE_KEY` | secret | `openssl rand -hex 32`; the **same value** as the Supabase secret `RECONCILE_KEY` |
 | `BACKUP_DB_URL` | secret | Supabase > Connect > **Session pooler** connection string (with the database password) |
 | `BACKUP_PASSPHRASE` | secret | `openssl rand -base64 32`; **also keep it in a password manager** |
 | `PROJECT_LIVE` | variable | `true`, from launch day |
+
+**The repository must be private** (Settings > General > Danger Zone). Anyone signed in to
+GitHub can download files saved by a public repository's workflows, so the backup refuses to
+run while it is public.
 
 Then run **Uptime check** and **Database backup** once by hand (Actions tab > the
 workflow > Run workflow) and do one trial restore (below). Who gets the failure emails:
@@ -317,8 +328,8 @@ What this does **not** do:
 - The uptime check runs hourly from 06:17 to 20:17 Malaysia time, and GitHub may start
   scheduled runs late: an outage can go unnoticed for over an hour. Change the hours
   in `.github/workflows/uptime.yml` to the trading hours.
-- It cannot see whether payments arrive. A wrong webhook salt looks healthy; the
-  owner's **Payments** screen and HitPay's webhook log are what show it.
+- It asks HitPay about unpaid orders of the last 24 hours and emails if it had to rescue
+  one. A wrong webhook salt still looks healthy until someone pays.
 - Private repository: 2,000 free minutes a month, rounded up per job. Uptime uses about
   465, backups about 60, keep-alive about 11; the rest is for CI (see `ci.yml`). If the
   minutes run out, **all workflows stop until next month**, including these three.

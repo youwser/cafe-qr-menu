@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ConfigError, loadConfig } from './config.ts';
+import { ConfigError, loadConfig, requireRobotCheck } from './config.ts';
 import { ChipProvider } from './providers/chip.ts';
 import { HitPayProvider } from './providers/hitpay.ts';
 import { createProvider } from './providers/index.ts';
@@ -208,7 +208,26 @@ describe('HitPay config (PAYMENT_PROVIDER=hitpay)', () => {
   });
 });
 
+describe('RECONCILE_KEY', () => {
+  it('is optional, and refuses placeholders and short keys', () => {
+    expect(loadConfig(env()).reconcileKey).toBeUndefined();
+    expect(loadConfig(env({ RECONCILE_KEY: 'a'.repeat(64) })).reconcileKey).toBe('a'.repeat(64));
+    for (const bad of ['short', 'replace-with-openssl-rand-hex-32-xxxxxxxx']) {
+      expect(() => loadConfig(env({ RECONCILE_KEY: bad })), bad).toThrow(/RECONCILE_KEY/);
+    }
+  });
+});
+
 describe('TURNSTILE_SECRET (RT-02)', () => {
+  it('create-order refuses to run in production without it', () => {
+    const none = { turnstileSecret: undefined };
+    expect(() => requireRobotCheck({ appEnv: 'production', ...none })).toThrow(/TURNSTILE_SECRET/);
+    expect(() => requireRobotCheck({ appEnv: 'staging', ...none })).not.toThrow();
+    expect(() =>
+      requireRobotCheck({ appEnv: 'production', turnstileSecret: '0x4-real' })
+    ).not.toThrow();
+  });
+
   it('is optional: unset means the check is off', () => {
     expect(loadConfig(env()).turnstileSecret).toBeUndefined();
     expect(loadConfig(env({ TURNSTILE_SECRET: '  ' })).turnstileSecret).toBeUndefined();

@@ -28,13 +28,24 @@ import {
 } from '#lib/staff/types.ts';
 
 let clientPromise: Promise<SupabaseClient> | null = null;
+/** This tab was opened from a password email: the only time a new password may be chosen. */
+let recovering = false;
+const recoverySubs = new Set<() => void>();
 
 export function getStaffClient(): Promise<SupabaseClient> {
-  clientPromise ??= import('@supabase/supabase-js').then(({ createClient }) =>
-    createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+  clientPromise ??= import('@supabase/supabase-js').then(({ createClient }) => {
+    const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
       auth: { persistSession: true, autoRefreshToken: true, storageKey: 'staff-auth' }
-    })
-  );
+    });
+    // listen before anything else: the event comes once, while the link is being read
+    sb.auth.onAuthStateChange((event) => {
+      if (event === 'PASSWORD_RECOVERY') recovering = true;
+      else if (event === 'SIGNED_OUT' || event === 'USER_UPDATED') recovering = false;
+      else return;
+      for (const cb of recoverySubs) cb();
+    });
+    return sb;
+  });
   return clientPromise;
 }
 
@@ -346,6 +357,13 @@ export function createSupabaseStaffApi(): StaffApi {
           error.code
         );
       }
+    },
+
+    onRecovery(cb) {
+      const tell = () => cb(recovering);
+      recoverySubs.add(tell);
+      tell();
+      return () => recoverySubs.delete(tell);
     },
 
     async updatePassword(password) {

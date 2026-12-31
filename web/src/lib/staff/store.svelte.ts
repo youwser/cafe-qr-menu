@@ -11,6 +11,7 @@
  */
 import { clearSavedTicket } from './ticket.ts';
 import { twinsOf } from './twins.ts';
+import '#lib/i18n/en-staff.ts';
 import { t } from '#lib/i18n/index.svelte.ts';
 import { buildCatalog, formatSen, type PricingCatalog } from '#lib/shared.ts';
 import type { OrderStatus } from '#lib/status.ts';
@@ -171,6 +172,10 @@ class StaffStore {
   session = $state<StaffSession | null>(null);
   /** Set when a session ended unexpectedly (expired / signed out elsewhere). */
   sessionEnded = $state(false);
+  /** This tab was opened from a password email. */
+  recovering = $state(false);
+  /** Why the open form's last Save failed (FormDialog shows it). */
+  saveError = $state('');
 
   menu = $state<StaffMenu | null>(null);
   orders = $state<BoardOrder[]>([]);
@@ -298,6 +303,7 @@ class StaffStore {
       this.session = s;
       if (!s && had) this.#ended();
     });
+    api.onRecovery((r) => (this.recovering = r));
     this.ready = true;
   }
 
@@ -944,14 +950,22 @@ class StaffStore {
 
   /** Menu and shop edits: true when saved. The form stays open (and filled) if not. */
   async save(act: (api: StaffApi) => Promise<unknown>): Promise<boolean> {
-    if (!this.api || this.#blocked()) return false;
+    this.saveError = '';
+    if (!this.api) return false;
+    // said inside the form: a toast would sit behind it, out of sight
+    if (this.#browserOffline()) {
+      this.saveError = t('staff.offline.notSaved');
+      return false;
+    }
     try {
       await act(this.api);
       await this.refreshMenu();
       this.showToast(t('staff.saved'));
       return true;
     } catch (e) {
-      this.#handle(e);
+      const err = e instanceof StaffError ? e : new StaffError('unknown');
+      if (err.code === 'auth') this.#ended();
+      else this.saveError = errorMessage(err, this.menu);
       return false;
     }
   }
@@ -1032,7 +1046,11 @@ export function errorMessage(err: StaffError, menu: StaffMenu | null): string {
     case 'invalid_menu_item':
       return t('staff.err.menuItem');
     case 'invalid_settings':
-      return t('staff.err.settings');
+      return err.detail === 'contact_phone'
+        ? t('staff.err.phone')
+        : err.detail === 'location_url'
+          ? t('staff.err.mapLink')
+          : t('staff.err.settings');
     case 'forbidden':
       return t('err.forbidden');
     default:

@@ -40,7 +40,7 @@ for (const p of PAGES) {
     await page.getByTestId('lang-ms').click();
     await expect(h1(page)).toHaveText(p.ms);
     await expect(page.getByTestId('policy')).toHaveAttribute('lang', 'ms');
-    await expect(page).toHaveTitle(p.ms);
+    await expect(page).toHaveTitle(`${p.ms} · Kopi Kinari`);
     await page.reload();
     await expect(h1(page)).toHaveText(p.ms);
     await page.getByTestId('lang-en').click();

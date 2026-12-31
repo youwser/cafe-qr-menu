@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { en } from './en.ts';
+import { en as customerText } from './en.ts';
+import { enStaff } from './en-staff.ts';
 import { pluralKey, translate } from './translate.ts';
+
+const en = { ...customerText, ...enStaff };
 
 describe('translate', () => {
   it('interpolates placeholders', () => {

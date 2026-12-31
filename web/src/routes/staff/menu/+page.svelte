@@ -11,6 +11,7 @@
   import Icon from '#lib/staff/components/Icon.svelte';
   import StaffHeader from '#lib/staff/components/StaffHeader.svelte';
   import Switch from '#lib/staff/components/Switch.svelte';
+  import { closedByHours, neverOpen } from '#lib/staff/hours.ts';
   import { staff } from '#lib/staff/store.svelte.ts';
 
   const menu = $derived(staff.menu);
@@ -24,6 +25,16 @@
   const out = $derived((menu?.items ?? []).filter((i) => i.active && i.sold_out).length);
   const popular = $derived((menu?.items ?? []).filter((i) => i.active && i.featured).length);
 
+  /** The switch says On, but the opening hours keep customers out. */
+  const shut = $derived(
+    !menu || menu.onlinePaused
+      ? null
+      : neverOpen(menu.shop.online_hours)
+        ? 'never'
+        : closedByHours(menu.shop.online_hours, staff.now, staff.tz)
+          ? 'now'
+          : null
+  );
   const hidden = $derived((menu?.items ?? []).filter((i) => !i.active));
   /** What is being edited: one thing at a time. */
   let editing = $state<
@@ -80,6 +91,12 @@
         <h2 id="pause-h">{t('menuMgr.online')}</h2>
         {#if menu.onlinePaused}
           <p class="pause__state"><span class="s-dot s-dot--fade"></span>{t('menuMgr.paused')}</p>
+        {:else if shut}
+          <p class="pause__state" data-testid="shut-by-hours">
+            <span class="s-dot s-dot--fade"></span>{shut === 'never'
+              ? t('menuMgr.neverOpen')
+              : t('menuMgr.closedNow')}
+          </p>
         {:else}
           <p>{t('menuMgr.onlineOpenSub')}</p>
         {/if}

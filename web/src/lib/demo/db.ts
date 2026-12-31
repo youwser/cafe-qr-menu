@@ -360,6 +360,15 @@ export function createDemoDb(opts: DemoDbOptions = {}): DemoDb {
     return mem;
   }
 
+  /** The state is in storage already (a first visit still has to put it there). */
+  function stored(): boolean {
+    try {
+      return !storage || storage.getItem(DEMO_DB_KEY) !== null;
+    } catch {
+      return true;
+    }
+  }
+
   function save(s: DemoState) {
     mem = s;
     try {
@@ -374,8 +383,10 @@ export function createDemoDb(opts: DemoDbOptions = {}): DemoDb {
     now,
     tx(fn) {
       const s = load();
+      const before = JSON.stringify(s);
       const r = fn(s);
-      save(s);
+      // a plain read must not write: it could undo what another tab saved a moment ago
+      if (JSON.stringify(s) !== before || !stored()) save(s);
       return r;
     },
     read(fn) {

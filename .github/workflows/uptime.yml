@@ -1,7 +1,8 @@
 # Is the shop up? Fails (GitHub emails whoever last changed the schedule) when the site,
 # the menu API or a payment function does not answer properly.
 # Runs only when the repository variable PROJECT_LIVE is true (or by hand).
-# Needs variables SITE_URL, SUPABASE_URL and secret SUPABASE_ANON_KEY.
+# Also asks HitPay about unpaid orders, in case a payment message got lost.
+# Needs variables SITE_URL, SUPABASE_URL and secrets SUPABASE_ANON_KEY, RECONCILE_KEY.
 #
 # Hourly, 06:17 to 20:17 Malaysia time = 15 runs a day, about 465 minutes a month of a
 # private repository's 2,000. Change the hours below to match the truck's trading hours.
@@ -32,3 +33,10 @@ jobs:
           SUPABASE_URL: ${{ vars.SUPABASE_URL }}
           SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
         run: bash .github/scripts/check-site.sh
+      # also when the check above failed: money matters most when something is broken
+      - name: Look for payments that never reached the board
+        if: always()
+        env:
+          SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+          RECONCILE_KEY: ${{ secrets.RECONCILE_KEY }}
+        run: bash .github/scripts/check-payments.sh

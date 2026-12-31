@@ -89,6 +89,14 @@
 
   const unit = $derived(line ? unitPrice(catalog, line) : null);
   const noteLen = $derived(charLength(note));
+  /** An example that fits what is chosen: no "less ice" on a hot drink or a pastry. */
+  const noteHint = $derived(
+    temp === 'hot'
+      ? t('opt.notesPlaceholderHot')
+      : temp === 'iced' || item?.iced_only
+        ? t('opt.notesPlaceholder')
+        : undefined
+  );
   /** "Contains": the item and whatever extras are ticked. */
   const contains = $derived(
     withExtras(
@@ -280,7 +288,7 @@
         bind:value={note}
         maxlength={charLimitUnits(LIMITS.maxNote)}
         oninput={(e) => (note = clampInput(e.currentTarget, LIMITS.maxNote))}
-        placeholder={t('opt.notesPlaceholder')}
+        placeholder={noteHint}
         autocomplete="off"
         enterkeyhint="done"
         data-testid="item-note"

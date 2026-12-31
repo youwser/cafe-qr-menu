@@ -63,6 +63,43 @@ describe('who may call it', () => {
   });
 });
 
+describe('the hourly check (x-reconcile-key)', () => {
+  const KEY = 'k'.repeat(40);
+
+  it('rescues a paid order while the staff board is closed', async () => {
+    const o = await place(gw);
+    gw.requests.set(o.ref, paidBody(o));
+    const key = { sent: KEY, expected: KEY };
+    expect(await reconcile(gw, {}, { key })).toEqual({
+      status: 200,
+      checked: 1,
+      paid: 1,
+      failed: 0
+    });
+    expect(await statusOf(o.id)).toBe('received');
+    expect(await reconcile(gw, {}, { key })).toMatchObject({ checked: 0, paid: 0, failed: 0 });
+  });
+
+  it('a wrong key, or no key set on the server: 401 and nothing is asked', async () => {
+    await place(gw);
+    for (const key of [
+      { sent: 'x'.repeat(40), expected: KEY },
+      { sent: '', expected: KEY },
+      { sent: KEY },
+      { sent: '' }
+    ]) {
+      expect(await reconcile(gw, {}, { key })).toEqual({ status: 401, error: 'no_session' });
+    }
+    expect(gw.lookups).toEqual([]);
+  });
+
+  it('can only sweep, never ask about one order', async () => {
+    const o = await place(gw);
+    const r = await reconcile(gw, { order_id: o.id }, { key: { sent: KEY, expected: KEY } });
+    expect(r).toEqual({ status: 400, error: 'invalid_request' });
+  });
+});
+
 describe('sweep', () => {
   it('finds a paid order whose webhook never came, also after it expired', async () => {
     const paid = await place(gw);

@@ -91,7 +91,7 @@ from (values
   ('oat', 'addon', 'Oat milk', 'Swap in for any milk drink.', '{"zh": {"name": "燕麦奶"}}'::jsonb, 200, false, false, false, false, false, 'bottle', false, 20, false),
   ('vanilla', 'addon', 'Vanilla syrup', 'One pump, for any drink.', '{"zh": {"name": "香草糖浆"}}'::jsonb, 150, false, false, false, false, false, 'bottle', false, 30, false),
   ('hazel', 'addon', 'Hazelnut syrup', 'One pump, for any drink.', '{"zh": {"name": "榛果糖浆"}}'::jsonb, 150, false, false, false, false, false, 'bottle', false, 40, false),
-  ('eggs', 'addon', 'Soft-boiled eggs (2)', 'With soy sauce and white pepper.', '{"zh": {"name": "半生熟蛋（2颗）"}}'::jsonb, 300, false, false, false, false, false, 'egg', false, 50, false)
+  ('eggs', 'pastry', 'Soft-boiled eggs (2)', 'With soy sauce and white pepper.', '{"zh": {"name": "半生熟蛋（2颗）"}}'::jsonb, 300, false, false, false, false, false, 'egg', false, 90, false)
 ) as v(id, category_id, name, description, i18n, price_sen, has_temp, iced_only, has_size, has_sugar, has_extras, icon, sold_out, sort, featured)
 join (values
   ('espresso', 'Dua syot pekat, kaya rasa.', '双份浓缩，小杯浓郁。'),
@@ -147,6 +147,6 @@ left join (values
   ('croissant', 'Wheat, milk'), ('almond', 'Almond, wheat, milk, egg'),
   ('painchoc', 'Wheat, milk'), ('banana', 'Wheat, egg, walnut'), ('kaya', 'Wheat, egg, milk'),
   ('currypuff', 'Wheat'), ('cookie', 'Wheat, egg, milk'), ('basque', 'Milk, egg'),
-  ('oat', 'Oats'), ('eggs', 'Egg, soy')
+  ('oat', 'Oats (gluten)'), ('hazel', 'Nuts (hazelnut)'), ('eggs', 'Egg, soy')
 ) as a(id, allergens) on a.id = v.id
 where not exists (select 1 from public.menu_items);

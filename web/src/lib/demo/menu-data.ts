@@ -90,7 +90,7 @@ const ITEMS: Omit<DemoItem, 'featured'>[] = [
   { id: 'oat', category_id: 'addon', name: "Oat milk", description: "Swap in for any milk drink.", price_sen: 200, has_temp: false, iced_only: false, has_size: false, has_sugar: false, has_extras: false, icon: 'bottle', sold_out: false, sort: 20, active: true },
   { id: 'vanilla', category_id: 'addon', name: "Vanilla syrup", description: "One pump, for any drink.", price_sen: 150, has_temp: false, iced_only: false, has_size: false, has_sugar: false, has_extras: false, icon: 'bottle', sold_out: false, sort: 30, active: true },
   { id: 'hazel', category_id: 'addon', name: "Hazelnut syrup", description: "One pump, for any drink.", price_sen: 150, has_temp: false, iced_only: false, has_size: false, has_sugar: false, has_extras: false, icon: 'bottle', sold_out: false, sort: 40, active: true },
-  { id: 'eggs', category_id: 'addon', name: "Soft-boiled eggs (2)", description: "With soy sauce and white pepper.", price_sen: 300, has_temp: false, iced_only: false, has_size: false, has_sugar: false, has_extras: false, icon: 'egg', sold_out: false, sort: 50, active: true },
+  { id: 'eggs', category_id: 'pastry', name: "Soft-boiled eggs (2)", description: "With soy sauce and white pepper.", price_sen: 300, has_temp: false, iced_only: false, has_size: false, has_sugar: false, has_extras: false, icon: 'egg', sold_out: false, sort: 90, active: true },
 ];
 
 /** The "Recommended" row: same five picks as the `featured` update at the end of seed.sql. */
@@ -124,7 +124,8 @@ const DEMO_ALLERGENS: Record<string, string> = {
   currypuff: 'Wheat',
   cookie: 'Wheat, egg, milk',
   basque: 'Milk, egg',
-  oat: 'Oats',
+  oat: 'Oats (gluten)',
+  hazel: 'Nuts (hazelnut)',
   eggs: 'Egg, soy'
 };
 

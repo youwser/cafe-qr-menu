@@ -28,6 +28,7 @@ Pautan status pesanan mengandungi kod rahsia. Sesiapa yang ada pautan itu boleh 
 ## Siapa terima data
 - Supabase (pangkalan data, Singapura)
 - Cloudflare (hosting laman web dan, jika diaktifkan, semakan bot)
+- GitHub (salinan keselamatan tersulit)
 - {{#GATEWAY_NAME}}{{GATEWAY_NAME}}{{/GATEWAY_NAME}}{{^GATEWAY_NAME}}Penyedia bayaran kami{{/GATEWAY_NAME}} dan bank atau e-dompet anda (bayaran)
 - Pihak berkuasa, jika dikehendaki undang-undang
 

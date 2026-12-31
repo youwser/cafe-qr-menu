@@ -6,14 +6,20 @@
   // which retries by itself when the connection comes back.
   import { onMount, tick } from 'svelte';
   import { preloadCode } from '$app/navigation';
-  import { BRAND_FALLBACK } from '#lib/config.ts';
+  import { BRAND_FALLBACK, shopName } from '#lib/config.ts';
   import { refreshOrders, watchUnpaid } from '#lib/customer/basket.svelte.ts';
   import ClosedBanner from '#lib/customer/components/ClosedBanner.svelte';
   import PaidNotice from '#lib/customer/components/PaidNotice.svelte';
   import { cart } from '#lib/customer/cart.svelte.ts';
   import { addedMessage } from '#lib/customer/labels.ts';
   import { buzz, live } from '#lib/customer/live.svelte.ts';
-  import { cartTotal, defaultOptions, matchesQuery, needsOptions } from '#lib/customer/menu.ts';
+  import {
+    defaultOptions,
+    matchesQuery,
+    needsOptions,
+    payableTotal,
+    searchRank
+  } from '#lib/customer/menu.ts';
   import { menuStore } from '#lib/customer/menu.svelte.ts';
   import { itemName, nameIn, type NameI18n } from '#lib/customer/names.ts';
   import { recentOrders } from '#lib/customer/recent.svelte.ts';
@@ -74,7 +80,7 @@
     return own !== c.name ? own : tOr(`cat.${c.id}`, c.name);
   };
 
-  const sections = $derived(
+  const matching = $derived(
     (menu?.categories ?? [])
       .map((c) => ({
         id: c.id,
@@ -85,6 +91,17 @@
       }))
       .filter((s) => s.items.length > 0)
   );
+  // searching: the drink they named comes first, and so does its category
+  const sections = $derived.by(() => {
+    if (!q.trim()) return matching;
+    return matching
+      .map((s) => {
+        const ranked = s.items.map((item) => ({ item, rank: searchRank(item, q) }));
+        ranked.sort((a, b) => a.rank - b.rank);
+        return { ...s, items: ranked.map((r) => r.item), best: ranked[0]!.rank };
+      })
+      .sort((a, b) => a.best - b.best);
+  });
 
   const searching = $derived(q.trim().length > 0);
   const featured = $derived(
@@ -105,7 +122,7 @@
     POPULAR.map((id) => menuStore.byId.get(id)).filter((i): i is MenuItem => !!i && !i.sold_out)
   );
 
-  const total = $derived(menuStore.catalog ? cartTotal(cart.lines, menuStore.catalog) : 0);
+  const total = $derived(menuStore.catalog ? payableTotal(cart.lines, menuStore.catalog) : 0);
   /** The cached menu is on screen: browse only until the fresh one lands (QC4-2). */
   const hold = $derived(menuStore.stale);
   const pill = $derived(recentOrders.pill);
@@ -275,7 +292,7 @@
   });
 </script>
 
-<svelte:head><title>{brand}</title></svelte:head>
+<svelte:head><title>{shopName(brand)}</title></svelte:head>
 
 <main class="cust">
   <BrandHeader

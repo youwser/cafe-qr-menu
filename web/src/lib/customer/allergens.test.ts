@@ -28,7 +28,7 @@ describe('allergens in the customer’s language', () => {
   });
   it('knows every allergen on the demo menu', () => {
     for (const i of DEMO_ITEMS)
-      for (const w of (i.allergens ?? '').split(',').map((s) => s.trim().toLowerCase()))
+      for (const w of (i.allergens ?? '').split(/[,()]/).map((s) => s.trim().toLowerCase()))
         if (w) expect(en, w).toHaveProperty([`allergen.${w}`]);
   });
 });

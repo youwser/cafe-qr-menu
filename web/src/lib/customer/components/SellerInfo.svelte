@@ -22,7 +22,10 @@
     {#each rows as [label, value] (label)}
       <div>
         <dt>{label}</dt>
-        <dd>{value || t('legal.tbp')}</dd>
+        <dd>
+          {#if value && value === phone}<a href={`tel:${phone.replace(/[^\d+]/g, '')}`}>{phone}</a
+            >{:else}{value || t('legal.tbp')}{/if}
+        </dd>
       </div>
     {/each}
   </dl>
@@ -44,6 +47,12 @@
   }
   dt::after {
     content: ':';
+  }
+  /* a 44 px tap target without making the line taller */
+  dd a {
+    display: inline-block;
+    margin: -14px 0;
+    padding: 14px 0;
   }
   dd {
     min-width: 0;

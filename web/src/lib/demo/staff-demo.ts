@@ -607,11 +607,16 @@ export function createDemoStaffApi(opts: DemoOptions = {}): StaffApi & { control
       write((s) => {
         if (
           (business_name !== undefined && !cleanText(business_name)) ||
-          (patch.online_hours && hoursProblem(patch.online_hours)) ||
-          (patch.location_url && !/^https:\/\/\S+$/.test(patch.location_url)) ||
-          (patch.contact_phone && !/^\+?[0-9][0-9 ()-]{5,22}$/.test(patch.contact_phone))
+          (patch.online_hours && hoursProblem(patch.online_hours))
         ) {
           throw new StaffError('invalid_settings');
+        }
+        // like the server: the field that is wrong is named
+        if (patch.location_url && !/^https:\/\/\S+$/.test(patch.location_url)) {
+          throw new StaffError('invalid_settings', 'location_url');
+        }
+        if (patch.contact_phone && !/^\+?[0-9][0-9 ()-]{5,22}$/.test(patch.contact_phone)) {
+          throw new StaffError('invalid_settings', 'contact_phone');
         }
         if (business_name !== undefined) s.settings.businessName = cleanText(business_name)!;
         s.shop = { ...(s.shop ?? NO_SHOP), ...patch };
@@ -651,6 +656,10 @@ export function createDemoStaffApi(opts: DemoOptions = {}): StaffApi & { control
       }),
 
     requestPasswordReset: () => wait(undefined),
+    onRecovery: (cb) => {
+      cb(false); // the demo sends no emails
+      return () => {};
+    },
     updatePassword: () => write(() => undefined),
 
     getStats: (date) =>

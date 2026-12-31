@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { matchesQuery } from './menu.ts';
+import { matchesQuery, searchRank } from './menu.ts';
 import { searchTerms } from './search.ts';
 import { DEMO_DESCRIPTIONS, DEMO_ITEMS, DEMO_NAMES_ZH } from '#lib/demo/menu-data.ts';
 
@@ -65,6 +65,33 @@ describe('menu search: the words customers type', () => {
     expect(found('croiss')).toContain('croissant');
     expect(found('cold brew')).toEqual(expect.arrayContaining(['coldbrew', 'coconutcb']));
     expect(found('zzz')).toEqual([]);
+  });
+
+  /** Matches in the order the menu page shows them inside one list. */
+  const ranked = (q: string) => {
+    const rank = (id: string) => {
+      const item = DEMO_ITEMS.find((i) => i.id === id)!;
+      return searchRank({ ...item, i18n: { zh: { name: DEMO_NAMES_ZH[id] } } }, q);
+    };
+    return found(q).sort((a, b) => rank(a) - rank(b));
+  };
+  it.each([
+    ['kopi o', 'kopio'],
+    ['Kopi-O', 'kopio'],
+    ['latte', 'latte'],
+    ['拿铁', 'latte'],
+    ['mocha', 'mocha']
+  ])('%s puts %s first', (q, id) => {
+    expect(ranked(q)[0]).toBe(id);
+  });
+
+  it('one letter does not match everything', () => {
+    expect(found('kopi o')).not.toContain('espresso');
+  });
+
+  it.each(['kosong', 'kopi kosong', '无糖'])('%s finds drinks that can go without sugar', (q) => {
+    expect(found(q)).toContain('kopio');
+    expect(found(q)).not.toContain('croissant');
   });
 
   it('splits Chinese hot and iced off the drink', () => {

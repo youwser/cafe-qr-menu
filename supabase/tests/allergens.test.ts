@@ -76,3 +76,32 @@ describe('seed allergens', () => {
     expect(await allergensOf('latte')).toBe('Soy');
   });
 });
+
+describe('placeholder menu fixes (20261231000100)', () => {
+  const FIX = readFileSync(
+    resolve(import.meta.dirname, '../migrations/20261231000100_placeholder_menu_fixes.sql'),
+    'utf8'
+  );
+  const row = async (id: string) =>
+    (
+      await asAdmin<{ allergens: string | null; category_id: string }>(
+        `select allergens, category_id from public.menu_items where id = $1`,
+        [id]
+      )
+    )[0]!;
+
+  it('new databases: hazelnut syrup warns about nuts, eggs are a snack', async () => {
+    expect((await row('hazel')).allergens).toBe('Nuts (hazelnut) (placeholder)');
+    expect((await row('eggs')).category_id).toBe('pastry');
+  });
+
+  it('older databases are corrected; what the owner typed is kept', async () => {
+    await asAdmin(`update public.menu_items set allergens = null where id = 'hazel'`);
+    await asAdmin(`update public.menu_items set category_id = 'addon' where id = 'eggs'`);
+    await asAdmin(`update public.menu_items set allergens = 'Oats, soy' where id = 'oat'`);
+    await asAdmin(FIX);
+    expect((await row('hazel')).allergens).toBe('Nuts (hazelnut) (placeholder)');
+    expect((await row('eggs')).category_id).toBe('pastry');
+    expect((await row('oat')).allergens).toBe('Oats, soy');
+  });
+});

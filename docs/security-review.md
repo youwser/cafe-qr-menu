@@ -3,7 +3,7 @@
 Scope: this repository (branch `sec/pentest`), a local Postgres 16 with the repo's shim +
 migrations + seed (`TEST_PG_DB=sec_test`), the Edge Function handlers run through the
 existing Node harness, and the production/demo static builds served locally. The live
-project `fucwdxfvvpcghiqqhbiz` was inspected **read-only** (advisors, catalog queries in
+project `<project-ref>` was inspected **read-only** (advisors, catalog queries in
 `begin read only … rollback`). No live writes, no logins, no gateway calls, no load.
 
 ## Threat model (summary)

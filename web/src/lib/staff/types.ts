@@ -255,6 +255,8 @@ export interface StaffApi {
   /** No id: check all recent unpaid online orders. With id: that one, now. */
   reconcilePayments(orderId?: string): Promise<ReconcileResult>;
   requestPasswordReset(email: string, redirectTo: string): Promise<void>;
+  /** Tells now and on every change whether this tab came from a password email. */
+  onRecovery(cb: (recovering: boolean) => void): () => void;
   updatePassword(password: string): Promise<void>;
 
   subscribe(h: SubscribeHandlers): () => void;

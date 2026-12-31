@@ -25,6 +25,10 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
+      - name: Only from a private repository
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash .github/scripts/require-private.sh
       - name: Install the PostgreSQL 17 client (not older than the database)
         run: |
           sudo apt-get update -qq

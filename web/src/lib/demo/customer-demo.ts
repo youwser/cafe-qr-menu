@@ -91,7 +91,10 @@ export function createDemoCustomerApi(
 
   async function call<T>(fn: (s: DemoState) => T, ms?: number): Promise<T> {
     try {
-      return await wait(db.tx(fn), ms);
+      // tabs share one storage: one change at a time, like a real database
+      const locks = opts.db || typeof navigator === 'undefined' ? null : navigator.locks;
+      const v = locks ? await locks.request('kopi-demo-db', () => db.tx(fn)) : db.tx(fn);
+      return await wait(v as T, ms);
     } catch (e) {
       await wait(null, ms);
       if (e instanceof OrderError) {

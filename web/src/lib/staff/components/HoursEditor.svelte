@@ -71,6 +71,9 @@
         {/if}
       </div>
     {/each}
+    {#if days.every((d) => !d.open)}<p class="warnnote" role="status">
+        {t('menuMgr.neverOpen')}
+      </p>{/if}
   {/if}
 </FormDialog>
 

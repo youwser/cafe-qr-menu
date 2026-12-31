@@ -1,11 +1,13 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { en, type MessageKey } from './en.ts';
+import { en as customerText, type MessageKey } from './en.ts';
+import { enStaff } from './en-staff.ts';
 import { isCustomerKey } from './locale.ts';
 import { ms } from './ms.ts';
 import { zh } from './zh.ts';
 
+const en = { ...customerText, ...enStaff };
 const keys = Object.keys(en) as MessageKey[];
 const customer = keys.filter(isCustomerKey);
 const holes = (s: string) => [...s.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort();
@@ -54,4 +56,8 @@ it('customer screens use no key that counts as staff-only', () => {
     )
   );
   expect(used.filter((k) => k in en && !isCustomerKey(k as MessageKey))).toEqual([]);
+});
+
+it('the staff file holds no text a customer screen needs', () => {
+  expect(Object.keys(enStaff).filter((k) => isCustomerKey(k as MessageKey))).toEqual([]);
 });

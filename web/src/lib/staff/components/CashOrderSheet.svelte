@@ -27,6 +27,7 @@
   import { addLine, changeQty, itemCount, type CartLine } from '#lib/cart/cart.ts';
   import { t, tn, tOr } from '#lib/i18n/index.svelte.ts';
   import { formatSen, LIMITS } from '#lib/shared.ts';
+  import { charLimitUnits, clampInput } from '#lib/customer/textlimit.ts';
   import { optionSummary } from '../format.ts';
   import { errorMessage, staff } from '../store.svelte.ts';
   import { hasChoices, quoteTicket, requestFor, saveTicket, toWireLines } from '../ticket.ts';
@@ -34,6 +35,7 @@
   import { ghostExit } from '#lib/motion.ts';
   import { swipeToClose } from '#lib/swipe.ts';
   import Icon from './Icon.svelte';
+  import NoteCount from './NoteCount.svelte';
   import OptionPanel from './OptionPanel.svelte';
 
   let { open, onclose }: { open: boolean; onclose: () => void } = $props();
@@ -307,13 +309,15 @@
         ><span class="s-eyebrow">{t('cash.note')}</span><input
           class="s-input"
           type="text"
-          maxlength={LIMITS.maxNote}
+          maxlength={charLimitUnits(LIMITS.maxNote)}
+          oninput={(e) => (draft.note = clampInput(e.currentTarget, LIMITS.maxNote))}
           autocomplete="off"
           placeholder={t('cash.optional')}
           bind:value={draft.note}
           data-testid="cash-note"
         /></label
       >
+      <NoteCount value={draft.note} />
       <label class="check">
         <input type="checkbox" bind:checked={draft.cashReceived} data-testid="cash-received" />
         <span><b>{t('cash.received')}</b><span>{t('cash.receivedHint')}</span></span>

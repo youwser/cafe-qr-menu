@@ -39,6 +39,11 @@
     onadd: (item: MenuItem) => boolean;
   } = $props();
 
+  // computers only: a phone never downloads the buttons
+  const arrows = matchMedia('(hover: hover) and (pointer: fine)').matches
+    ? import('./ScrollArrows.svelte').catch(() => null)
+    : null;
+  let strip = $state<HTMLElement>();
   const ADDED_MS = 1400;
   let added = $state<Record<string, boolean>>({});
   // not reactive: timer handles only
@@ -59,57 +64,60 @@
 
 <section class="popular" aria-labelledby="popular-h" data-testid="popular">
   <h2 class="eyebrow popular__h" id="popular-h">{t('menu.popularRow')}</h2>
-  <ul class="strip">
-    {#each items as item (item.id)}
-      {@const defaults = defaultsSummary(item)}
-      <li
-        class="card"
-        data-testid="popular-item"
-        data-popular-id={item.id}
-        data-category={item.category_id}
-      >
-        <button type="button" class="card__main" onclick={() => onopen(item)}>
-          <span class="tile" aria-hidden="true"
-            ><ItemPic src={item.image_url} icon={item.icon} eager /></span
-          >
-          <span class="name">{itemName(item)}</span>
-          <span class="price">{formatSen(item.price_sen)}</span>
-          {#if defaults}<span class="defaults" id={`pd-${item.id}`} data-testid="popular-defaults"
-              >{defaults}</span
-            >{/if}
-        </button>
-        {#if !browse}
-          <div class="card__acts">
-            <button
-              type="button"
-              class="add"
-              class:is-added={added[item.id]}
-              disabled={hold}
-              aria-label={t('menu.add', { name: itemName(item) })}
-              aria-describedby={defaults ? `pd-${item.id}` : undefined}
-              onclick={() => add(item)}
-              data-testid="popular-add"
-              data-state={added[item.id] ? 'added' : 'idle'}
-              ><span class="lay lay--add"
-                ><Icon name="plus" size={14} stroke={2} />{t('menu.addShort')}</span
-              ><span class="lay lay--ok" aria-hidden="true"
-                ><Icon name="check" size={14} stroke={2.2} />{t('menu.addedShort')}</span
-              ></button
+  <div class="wrap">
+    <ul class="strip" bind:this={strip}>
+      {#each items as item (item.id)}
+        {@const defaults = defaultsSummary(item)}
+        <li
+          class="card"
+          data-testid="popular-item"
+          data-popular-id={item.id}
+          data-category={item.category_id}
+        >
+          <button type="button" class="card__main" onclick={() => onopen(item)}>
+            <span class="tile" aria-hidden="true"
+              ><ItemPic src={item.image_url} icon={item.icon} eager /></span
             >
-            {#if needsOptions(item)}
+            <span class="name">{itemName(item)}</span>
+            <span class="price">{formatSen(item.price_sen)}</span>
+            {#if defaults}<span class="defaults" id={`pd-${item.id}`} data-testid="popular-defaults"
+                >{defaults}</span
+              >{/if}
+          </button>
+          {#if !browse}
+            <div class="card__acts">
               <button
                 type="button"
-                class="cust"
-                aria-label={t('menu.customise', { name: itemName(item) })}
-                onclick={() => onopen(item)}
-                data-testid="popular-customise">{t('menu.customiseShort')}</button
+                class="add"
+                class:is-added={added[item.id]}
+                disabled={hold}
+                aria-label={t('menu.add', { name: itemName(item) })}
+                aria-describedby={defaults ? `pd-${item.id}` : undefined}
+                onclick={() => add(item)}
+                data-testid="popular-add"
+                data-state={added[item.id] ? 'added' : 'idle'}
+                ><span class="lay lay--add"
+                  ><Icon name="plus" size={14} stroke={2} />{t('menu.addShort')}</span
+                ><span class="lay lay--ok" aria-hidden="true"
+                  ><Icon name="check" size={14} stroke={2.2} />{t('menu.addedShort')}</span
+                ></button
               >
-            {/if}
-          </div>
-        {/if}
-      </li>
-    {/each}
-  </ul>
+              {#if needsOptions(item)}
+                <button
+                  type="button"
+                  class="cust"
+                  aria-label={t('menu.customise', { name: itemName(item) })}
+                  onclick={() => onopen(item)}
+                  data-testid="popular-customise">{t('menu.customiseShort')}</button
+                >
+              {/if}
+            </div>
+          {/if}
+        </li>
+      {/each}
+    </ul>
+    {#await arrows then m}{#if m}<m.default {strip} />{/if}{/await}
+  </div>
 </section>
 
 <style>
@@ -119,6 +127,9 @@
   }
   .popular__h {
     padding: 0 var(--gutter);
+  }
+  .wrap {
+    position: relative;
   }
   /* one strip that scrolls sideways; the next card peeks in at the edge */
   .strip {
@@ -247,7 +258,7 @@
     filter: blur(2px);
   }
   .add:disabled {
-    background: var(--control);
+    background: var(--off);
     cursor: default;
   }
   .cust {

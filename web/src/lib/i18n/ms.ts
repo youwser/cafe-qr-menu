@@ -155,6 +155,7 @@ export const ms: Partial<Messages> = {
   'opt.servedIced': 'Hanya ada yang ais.',
   'opt.notes': 'Catatan',
   'opt.notesPlaceholder': 'cth. Kurang ais',
+  'opt.notesPlaceholderHot': 'cth. Lebih panas',
   'opt.qty': 'Kuantiti',
   'opt.qtyMax': 'Paling banyak {n} sebaris. Nak lebih, tanya di trak.',
   'opt.addLabel': 'Tambah',
@@ -174,7 +175,7 @@ export const ms: Partial<Messages> = {
   'cart.nameError': 'Sila masukkan nama supaya kami boleh panggil anda.',
   'cart.baristaNote': 'Catatan untuk barista',
   'cart.payment': 'Bayar dengan',
-  'cart.tng': "Touch 'n Go eWallet",
+  'cart.tng': 'Touch ’n Go eWallet',
   'cart.fpx': 'Perbankan online FPX',
   'cart.total': 'Jumlah',
   'cart.switchTo': 'Guna {method}',
@@ -316,7 +317,7 @@ export const ms: Partial<Messages> = {
     'Tempoh bayaran tamat. Jika wang telah ditolak, pesanan ini tetap akan dipenuhi atau wang dikembalikan. Tunjukkan skrin ini di trak.',
   'statusMsg.cancelled':
     'Dibatalkan. Jika wang telah ditolak, ia akan dikembalikan. Tunjukkan skrin ini di trak.',
-  'method.tng': "Touch 'n Go eWallet",
+  'method.tng': 'Touch ’n Go eWallet',
   'method.fpx': 'FPX',
   'method.cash': 'Tunai',
 

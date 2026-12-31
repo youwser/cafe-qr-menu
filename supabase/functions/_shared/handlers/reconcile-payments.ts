@@ -3,18 +3,20 @@
  * Body: {}                   sweep: up to 10 unpaid online orders of the last 24 h, each at
  *                            most every 2 min
  *       { order_id: <uuid> } that order now (at most every 10 s)
- * 200 : { checked, paid }                     sweep
+ *   or the hourly GitHub check: header x-reconcile-key = RECONCILE_KEY, sweep only
+ * 200 : { checked, paid }                     sweep (the hourly check also gets `failed`)
  *       { checked, paid, state }              one order: 'paid' | 'unpaid' | 'mismatch' | 'busy'
  *       checked = the gateway answered; paid = orders that became paid by this call
  * 400 : { error: 'invalid_request' }   401 : { error: 'no_session' }   403 : { error: 'forbidden' }
  * 404 : { error: 'unknown_order' }     502 : { error: 'gateway_unavailable' }  (one order only)
  *
  * The safety net for lost or refused webhooks: the staff board calls the sweep while it is
- * open. A completed payment goes through apply_payment_event with the same event id as the
+ * open, and .github/scripts/check-payments.sh calls it when the board is closed. A completed payment goes through apply_payment_event with the same event id as the
  * customer's status check, so a webhook, a customer check and any number of sweeps racing
  * each other end in exactly one paid order. 'mismatch' = money arrived but not the right
  * amount or currency; it is in list_payment_issues().
  */
+import { timingSafeEqual } from '../crypto.ts';
 import { BodyTooLargeError, corsHeaders, json, readTextLimited } from '../http.ts';
 import { checkOwner, type GetUser } from '../owner.ts';
 import type { PaymentProvider } from '../providers/types.ts';
@@ -26,7 +28,7 @@ export interface ReconcileDeps {
   store: OrderStore;
   provider: PaymentProvider;
   getUser: GetUser;
-  config: { allowedOrigins: string[] };
+  config: { allowedOrigins: string[]; reconcileKey?: string | undefined };
   log?: Pick<Console, 'error' | 'warn'>;
 }
 
@@ -83,9 +85,18 @@ export async function handleReconcilePayments(
 
   try {
     // Who is asking comes first: strangers learn nothing and cost no database work.
-    const who = await checkOwner(req, deps.getUser);
-    if (who === 'no_session') return json({ error: 'no_session' }, 401, cors);
-    if (who === 'not_owner') return json({ error: 'forbidden' }, 403, cors);
+    const key = req.headers.get('x-reconcile-key');
+    const scheduled = key !== null;
+    if (scheduled) {
+      const expected = deps.config.reconcileKey;
+      if (!expected || !timingSafeEqual(key, expected)) {
+        return json({ error: 'no_session' }, 401, cors);
+      }
+    } else {
+      const who = await checkOwner(req, deps.getUser);
+      if (who === 'no_session') return json({ error: 'no_session' }, 401, cors);
+      if (who === 'not_owner') return json({ error: 'forbidden' }, 403, cors);
+    }
 
     let orderId: string | null | undefined;
     try {
@@ -94,11 +105,12 @@ export async function handleReconcilePayments(
       if (e instanceof BodyTooLargeError) return json({ error: 'body_too_large' }, 413, cors);
       throw e;
     }
-    if (orderId === undefined) return json({ error: 'invalid_request' }, 400, cors);
+    if (orderId === undefined || (scheduled && orderId !== null))
+      return json({ error: 'invalid_request' }, 400, cors);
 
     if (!provider.getPaymentStatus) {
       return orderId === null
-        ? json({ checked: 0, paid: 0 }, 200, cors)
+        ? json({ checked: 0, paid: 0, ...(scheduled ? { failed: 0 } : {}) }, 200, cors)
         : json({ error: 'gateway_unavailable' }, 502, cors);
     }
 
@@ -112,6 +124,11 @@ export async function handleReconcilePayments(
       checked: results.filter((r) => r !== 'error').length,
       paid: results.filter((r) => r === 'became_paid').length
     };
+    if (scheduled) {
+      // HitPay not answering must alarm, not read as "nothing missed"
+      const failed = results.length - counts.checked;
+      return json({ ...counts, failed }, 200, cors);
+    }
     if (orderId === null) return json(counts, 200, cors);
 
     switch (claim.result) {

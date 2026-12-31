@@ -183,7 +183,7 @@ test('happy path: search, options, cart, TNG success, live status from the staff
   await expect(page.getByTestId('ready-banner')).toBeVisible({ timeout: 12_000 });
   await expect(page.getByTestId('do-now')).toHaveText('Go to the truck and show A013.');
   await expect(page.getByTestId('ready-banner')).toContainText('It’s ready, Aiman.');
-  await expect(page).toHaveTitle('Ready · #A013');
+  await expect(page).toHaveTitle('Ready · #A013 · Kopi Kinari');
 
   // cart was cleared after payment; the menu shows the order pill
   await page.getByTestId('order-more').click();

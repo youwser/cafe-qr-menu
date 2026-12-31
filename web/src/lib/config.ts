@@ -24,3 +24,6 @@ export const BRAND_FALLBACK = 'Kopi Kinari (placeholder)';
 
 /** Customer status page polling interval. */
 export const STATUS_POLL_MS = 5000;
+
+/** A shop name without the "(placeholder)" note. */
+export const shopName = (name: string = BRAND_FALLBACK): string => name.replace(/\s*\(.*\)$/, '');

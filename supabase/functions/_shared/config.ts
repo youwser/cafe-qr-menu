@@ -47,6 +47,8 @@ export interface FunctionConfig {
    * Turnstile token. Unset = the check is off.
    */
   turnstileSecret: string | undefined;
+  /** Lets the hourly GitHub check run the payment sweep without the owner's sign-in. */
+  reconcileKey?: string | undefined;
   /** HitPay (PAYMENT_PROVIDER=hitpay only; undefined otherwise). See docs/hitpay-setup.md. */
   hitpayApiKey?: string | undefined;
   /** Per-webhook salt (Developers > Webhook Endpoints), NOT the API-key salt. */
@@ -145,6 +147,17 @@ export function loadConfig(get: (key: string) => string | undefined): FunctionCo
     throw new ConfigError('TURNSTILE_SECRET is a Cloudflare test secret: use the real secret');
   }
 
+  // The hourly missed-payment check from GitHub (reconcile-payments). Unset = owner only.
+  const reconcileKey = get('RECONCILE_KEY')?.trim() || undefined;
+  if (reconcileKey !== undefined) {
+    if (isPlaceholder(reconcileKey)) {
+      throw new ConfigError(
+        'RECONCILE_KEY is the .env.example placeholder: generate a random value'
+      );
+    }
+    if (reconcileKey.length < 32) throw new ConfigError('RECONCILE_KEY must be >= 32 chars');
+  }
+
   let hitpay: Pick<
     FunctionConfig,
     | 'hitpayApiKey'
@@ -222,6 +235,18 @@ export function loadConfig(get: (key: string) => string | undefined): FunctionCo
     webhookUrl: get('PAYMENT_WEBHOOK_URL')?.trim() || `${supabaseUrl}/functions/v1/payment-webhook`,
     businessEmail,
     turnstileSecret,
+    reconcileKey,
     ...hitpay
   };
+}
+
+/**
+ * create-order only: a real shop never takes online orders with the robot check off, so a
+ * forgotten TURNSTILE_SECRET answers "misconfigured" (the uptime check then alarms) instead
+ * of going unnoticed. The payment functions must keep working, so loadConfig allows it.
+ */
+export function requireRobotCheck(config: Pick<FunctionConfig, 'appEnv' | 'turnstileSecret'>) {
+  if (config.appEnv === 'production' && !config.turnstileSecret) {
+    throw new ConfigError('TURNSTILE_SECRET is required for create-order when APP_ENV=production');
+  }
 }

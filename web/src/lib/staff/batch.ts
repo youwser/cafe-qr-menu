@@ -5,6 +5,7 @@
  * regular and normal sugar are the defaults and are not repeated in the label
  * ("3 Iced Latte · 2 Iced Latte · + Oat milk").
  */
+import '#lib/i18n/en-staff.ts';
 import { t, tOr } from '#lib/i18n/index.svelte.ts';
 import type { BoardOrder } from './types.ts';
 

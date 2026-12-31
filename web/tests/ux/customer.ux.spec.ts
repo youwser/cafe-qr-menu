@@ -250,7 +250,7 @@ async function checkout(page: Page): Promise<number> {
   taps++;
   await page.getByLabel(/Name for pickup/).fill('Aisyah');
   taps++; // focus the field (typing not counted)
-  const tng = page.getByRole('radio', { name: /Touch 'n Go/ });
+  const tng = page.getByRole('radio', { name: /Touch ’n Go/ });
   if (!(await tng.isChecked())) {
     await tng.check();
     taps++;

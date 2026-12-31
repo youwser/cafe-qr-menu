@@ -23,6 +23,10 @@
     children: Snippet;
   } = $props();
 
+  // what went wrong with the last Save, from the form itself or the server
+  const problem = $derived(error || staff.saveError);
+  staff.saveError = ''; // a new form starts clean
+
   const uid = $props.id();
   let dlg = $state<HTMLDialogElement | null>(null);
   $effect(() => {
@@ -49,7 +53,9 @@
   >
     <h2 id="{uid}-title" class="s-dialog__title">{title}</h2>
     <div class="formdlg__body">{@render children()}</div>
-    {#if error}<p class="s-err formdlg__err" role="alert">{error}</p>{/if}
+    {#if problem}<p class="s-err formdlg__err" role="alert" data-testid="form-error">
+        {problem}
+      </p>{/if}
     <div class="formdlg__acts">
       {#if doneOnly}
         <button type="submit" class="s-btn s-btn--ghost">{doneOnly}</button>
