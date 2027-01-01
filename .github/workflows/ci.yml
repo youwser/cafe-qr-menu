@@ -83,6 +83,11 @@ jobs:
         env:
           PW_FORCE_CHROMIUM: '1'
           T2_SKIP_BUILD: '1'
+      # the real iPad runs Safari: her main flows, refunds, allergy notes and photos there too
+      - name: Owner iPad flows (WebKit)
+        run: npm run test:owner -- --retries=1 owner-flows new-year
+        env:
+          T2_SKIP_BUILD: '1'
       # the longest suite: only once the code is on main
       - name: Customer flows (Chromium)
         if: github.event_name == 'push'
