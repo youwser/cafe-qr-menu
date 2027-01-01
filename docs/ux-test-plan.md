@@ -150,7 +150,7 @@ Mock or sandbox payments only. Write each time down; a run fails if any box is u
 - [ ] M-C2 Stopwatch, iced latte: scan → paid ≤ 60 s, ≤ 6 taps. 3-item order ≤ 10 taps.
 - [ ] M-C3 Type the pickup name: the keyboard does not hide the field or Pay. No zoom on focus. Taps feel instant.
 - [ ] M-C4 Back at every step (menu ↔ item ↔ cart ↔ pay ↔ status): no dead end, cart kept. Pull-to-refresh on the cart keeps it.
-- [ ] M-C5 Pay in the TNG app (and FPX on Android), switch back: status shows "Received" ≤ 2 s. Repeat with the browser killed during payment: the status link still works.
+- [ ] M-C5 Pay in the TNG app (and DuitNow: save the QR, open it from the photos in a bank app), switch back: status shows "Received" ≤ 2 s. Repeat with the browser killed during payment: the status link still works.
 - [ ] M-C6 Text size at max (iOS Larger Text, Android font 200 %, Safari aA 200 %): readable, nothing cut off.
 - [ ] M-C7 VoiceOver / TalkBack: items, prices, options, cart total and status changes are read out. Every field has a label.
 - [ ] M-C8 Airplane mode on the status page for 30 s, then off: you are told; it recovers by itself.

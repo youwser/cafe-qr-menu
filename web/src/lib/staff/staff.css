@@ -13,8 +13,9 @@
   --sage-bg: #dfe5d6;
   --line: #e6dccb;
   --line-soft: #efe6d6;
-  --control: #cfc2ae;
-  --control-2: #dccfbb;
+  --control: #958264; /* outlines of buttons and fields: 3:1 on --bg and --surface (WCAG 1.4.11) */
+  --off: #cfc2ae; /* fills: switched-off buttons, inactive dots */
+  --control-2: #958264; /* field borders */
   --ink: #3a2e26;
   --ink2: #6b5d52;
   --label: #7a5f3d;
@@ -34,8 +35,9 @@
 
   /* staff-only */
   --ink3: #5b4e44; /* secondary text on oat / caramel */
-  --accent-bg: #f3e4e1; /* "Unpaid" badge */
+  --accent-bg: #f3e4e1; /* pressed danger actions */
   --caramel-2: #e9cfa5; /* NEW tag pulse, new-card outline */
+  --amber: #875000; /* waiting a while (Q12): 6.5:1 on --surface, never the problem red */
   --caramel-line: #e2cba4; /* divider on caramel panels */
   --switch-off: #998a77;
   --disabled: #b9ac98;
@@ -61,13 +63,13 @@
 /* ---- type ------------------------------------------------------------------------ */
 .staff-root .s-h1 {
   font-family: var(--font-head);
-  font-size: 28px;
+  font-size: 1.75rem;
   font-weight: 500;
   line-height: 1.2;
 }
 /* Small caps section label. 13px (mockup: 12px) because staff text is never < 13px. */
 .staff-root .s-eyebrow {
-  font-size: 13px;
+  font-size: 0.8125rem;
   font-weight: 600;
   letter-spacing: 0.14em;
   text-transform: uppercase;
@@ -94,7 +96,7 @@
   border-radius: var(--pill);
   background: var(--ink);
   color: var(--surface);
-  font-size: 16px;
+  font-size: 1rem;
   font-weight: 600;
   line-height: 1.2;
   text-align: center;
@@ -109,7 +111,7 @@
   box-shadow: 0 6px 14px rgba(58, 46, 38, 0.2);
 }
 .staff-root .s-btn:disabled {
-  background: var(--control-2);
+  background: #dccfbb;
   color: var(--ink3);
   box-shadow: none;
   cursor: not-allowed;
@@ -122,7 +124,7 @@
   background: transparent;
   border: 1px solid var(--control);
   color: var(--ink);
-  font-size: 15px;
+  font-size: 0.9375rem;
   box-shadow: none;
 }
 .staff-root .s-btn--ghost:active:not(:disabled) {
@@ -143,7 +145,7 @@
   border-radius: var(--pill);
   background: transparent;
   color: var(--ink2);
-  font-size: 14px;
+  font-size: 0.875rem;
   font-weight: 500;
 }
 .staff-root .s-link:active:not(:disabled) {
@@ -193,7 +195,7 @@
   border-radius: var(--pill);
   background: transparent;
   color: var(--ink3);
-  font-size: 15px;
+  font-size: 0.9375rem;
   white-space: nowrap;
   transition:
     background 0.18s ease,
@@ -217,15 +219,13 @@
   border-radius: 16px;
   background: var(--surface);
   color: var(--ink);
-  font-size: 16px; /* ≥ 16px: no zoom on focus in iPadOS Safari */
+  font-size: 1rem; /* ≥ 16px: no zoom on focus in iPadOS Safari */
 }
 .staff-root .s-input::placeholder {
   color: var(--ink2);
 }
 .staff-root .s-input:focus {
-  outline: none;
   border-color: var(--ink);
-  box-shadow: inset 0 0 0 0.5px var(--ink);
 }
 
 /* ---- status bits ------------------------------------------------------------------- */
@@ -257,7 +257,7 @@
   border-radius: var(--radius);
   background: var(--caramel);
   color: var(--ink);
-  font-size: 15px;
+  font-size: 0.9375rem;
   font-weight: 500;
 }
 .staff-root .s-spin {
@@ -284,17 +284,17 @@
   overflow-y: auto;
 }
 .staff-root .s-dialog[open] {
-  animation: s-dlg 0.4s var(--spring) both;
+  animation: s-dlg 0.24s ease-out both;
 }
 .staff-root .s-dialog::backdrop {
   background: rgba(58, 46, 38, 0.34);
 }
 .staff-root .s-dialog[open]::backdrop {
-  animation: s-dim 0.3s ease-out both;
+  animation: s-dim 0.24s ease-out both;
 }
 .staff-root .s-dialog__title {
   font-family: var(--font-head);
-  font-size: 32px;
+  font-size: 2rem;
   font-weight: 500;
   line-height: 1.2;
 }

@@ -112,19 +112,21 @@ export function pgRpcClient(claims: Claims = SERVICE): RpcClient {
 
 const SEED = readFileSync(resolve(import.meta.dirname, '../../seed.sql'), 'utf8');
 
-/** Restore a clean state: no orders/events/counters, seed menu, defaults. */
+/** Restore a clean state: no orders/events/counters, seed menu, default settings. */
 export async function resetDb(): Promise<void> {
+  // seed.sql only fills EMPTY tables, so the menu and settings are emptied first.
   await pool.query(`
     truncate public.order_items, public.payment_events, public.orders,
-             private.order_counters, private.rate_limits restart identity cascade;
+             public.menu_items, public.categories, public.option_prices, public.settings,
+             private.order_counters, private.rate_limits, private.payment_issues,
+             private.order_clients restart identity cascade;
   `);
   await pool.query(SEED);
-  await pool.query(`
-    update public.settings set online_paused = false, timezone = 'Asia/Kuala_Lumpur', order_prefix = 'A';
-    update public.categories set active = true;
-    update public.option_prices set active = true;
-    update public.menu_items set active = true, sold_out = (id = 'almond'), image_url = null;
-  `);
+}
+
+/** End every unpaid order's 15 minutes, so the "6 unpaid at a time" limit has room again. */
+export async function closeOpenOrders(): Promise<void> {
+  await pool.query(`update public.orders set expires_at = now() where status = 'awaiting_payment'`);
 }
 
 /** Error code (message) raised by a promise, or null if it resolved. */

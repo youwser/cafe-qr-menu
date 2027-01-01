@@ -135,7 +135,7 @@ test('first-visit hints show once, and can be dismissed', async ({ page }) => {
   await expect(page.getByTestId('pay')).toBeVisible();
   await expect(cartHint).toHaveCount(0);
   // the plain field hint stays for everyone
-  await expect(page.locator('#name-hint')).toBeVisible();
+  await expect(page.locator('#name-use')).toBeVisible();
 });
 
 test('first-visit hint: a browser without storage just shows it', async ({ page }) => {
@@ -178,7 +178,7 @@ test('Pay shows a spinner and "Working…" while the order is being created', as
   await page.getByTestId('pickup-name').fill('Aisyah');
   b.latencyMs = 1500;
   const pay = page.getByTestId('pay');
-  await expect(pay).toHaveText('Pay RM 8.00 with Touch ’n Go');
+  await expect(pay).toHaveText('Pay RM 8.00 · Touch ’n Go');
   await pay.click();
   await expect(pay).toHaveText('Working…');
   await expect(pay).toHaveAttribute('aria-busy', 'true');

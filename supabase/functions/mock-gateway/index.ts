@@ -1,6 +1,6 @@
 // DEV ONLY. Deno entrypoint for the fake gateway (see ../_shared/handlers/mock-gateway.ts).
 // Responds 404 unless ALLOW_MOCK_PAYMENTS=true. Do not deploy with that flag in production.
-import { createClient } from 'npm:@supabase/supabase-js@2';
+import { createClient } from 'npm:@supabase/supabase-js@2.120.0';
 import { loadConfig } from '../_shared/config.ts';
 import { handleMockGateway } from '../_shared/handlers/mock-gateway.ts';
 import { json } from '../_shared/http.ts';

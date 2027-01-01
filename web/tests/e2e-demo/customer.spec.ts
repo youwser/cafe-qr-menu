@@ -62,6 +62,9 @@ async function staffBoard(context: BrowserContext): Promise<Page> {
   await prompt.getByRole('button', { name: 'Not now' }).click();
   await expect(prompt).toBeHidden();
   await expect(staff.getByTestId('conn-state')).toHaveAttribute('data-state', 'live');
+  // the board's double-tap guard swallows a tap at the same spot within 600 ms of "Not
+  // now" (dialogs now open and close faster, so the next step can come that soon)
+  await staff.waitForTimeout(700); // tap guard
   return staff;
 }
 
@@ -90,7 +93,7 @@ test('happy path: search, options, cart, TNG success, live status from the staff
   const search = page.getByTestId('menu-search');
   await search.fill('zzz');
   await expect(page.getByTestId('no-results')).toContainText('Nothing matches “zzz”');
-  await expect(page.getByTestId('no-results')).toContainText('Popular today');
+  await expect(page.getByTestId('no-results')).toContainText('Recommended');
   await expect(
     page.getByTestId('no-results').getByRole('button', { name: 'Teh Tarik' })
   ).toBeVisible();
@@ -108,13 +111,12 @@ test('happy path: search, options, cart, TNG success, live status from the staff
   await expect(sheet.getByRole('button', { name: 'Close' })).toBeFocused();
   await sheet.getByRole('radio', { name: /^Iced/ }).check();
   await sheet.getByRole('radio', { name: /^Large/ }).check();
-  await sheet.getByRole('radio', { name: /^Less/ }).check(); // sweetness 50%
-  // extras sit in a row that expands
-  await sheet.getByRole('button', { name: /^Extras/ }).click();
+  await sheet.getByRole('radio', { name: 'Less sugar' }).check(); // sugar 50%
+  // extras are chips on the page (Q3: no extra tap to reveal them)
   await sheet.getByRole('checkbox', { name: /^Oat milk/ }).check();
   await sheet.getByTestId('item-note').fill('less ice');
   await sheet.getByTestId('item-qty-more').click();
-  await expect(sheet.getByTestId('item-add')).toHaveText('Add to order · RM 34.00');
+  await expect(sheet.getByTestId('item-add')).toHaveText(/^Add( to order)?\s·\sRM\s34\.00$/);
   await expect(sheet.getByTestId('item-add')).toHaveCSS('background-color', RED);
   await sheet.getByTestId('item-add').click();
   await expect(sheet).toBeHidden();
@@ -139,14 +141,14 @@ test('happy path: search, options, cart, TNG success, live status from the staff
   await page.getByTestId('cart-bar').click();
   await expect(page.getByTestId('cart-line')).toHaveCount(2);
   await expect(page.getByTestId('cart-line').first()).toContainText(
-    'Iced · Large · Sugar 50% · + Oat milk'
+    'Iced · Large · Less sugar · + Oat milk'
   );
   await page.getByTestId('pay').click();
   await expect(page.getByTestId('name-error')).toBeVisible();
   await expect(page.getByTestId('pickup-name')).toBeFocused();
   await page.getByTestId('pickup-name').fill('Aiman');
   await expect(page.getByTestId('pay-tng')).toBeChecked();
-  await expect(page.getByTestId('pay')).toHaveText('Pay RM 42.00 with Touch ’n Go');
+  await expect(page.getByTestId('pay')).toHaveText('Pay RM 42.00 · Touch ’n Go');
   await expect(page.getByTestId('steps')).toHaveAttribute('data-current', '1');
   // red means "next step": the Pay button, the bar on the menu and the item page's add
   await expect(page.getByTestId('pay')).toHaveCSS('background-color', RED);
@@ -164,7 +166,7 @@ test('happy path: search, options, cart, TNG success, live status from the staff
   await expect(page.getByTestId('status-line')).toContainText('Received');
   await expect(page.getByTestId('order-total')).toHaveText('RM 42.00');
   await expect(page.getByTestId('steps')).toHaveAttribute('data-current', '3');
-  await expect(page.getByTestId('do-now')).toHaveText('Wait here — we’ll show Ready.');
+  await expect(page.getByTestId('do-now')).toHaveText('Keep this page open — we’ll show Ready.');
   await expect(page.locator('[data-step="received"]')).toHaveAttribute('aria-current', 'step');
 
   // the owner advances it on the demo staff board (another tab, same storage)
@@ -181,7 +183,7 @@ test('happy path: search, options, cart, TNG success, live status from the staff
   await expect(page.getByTestId('ready-banner')).toBeVisible({ timeout: 12_000 });
   await expect(page.getByTestId('do-now')).toHaveText('Go to the truck and show A013.');
   await expect(page.getByTestId('ready-banner')).toContainText('It’s ready, Aiman.');
-  await expect(page).toHaveTitle('Ready · #A013');
+  await expect(page).toHaveTitle('Ready · #A013 · Kopi Kinari');
 
   // cart was cleared after payment; the menu shows the order pill
   await page.getByTestId('order-more').click();
@@ -189,23 +191,23 @@ test('happy path: search, options, cart, TNG success, live status from the staff
   await expect(page.getByTestId('order-pill')).toHaveText(/Your order #A013 · Ready/);
 });
 
-test('FPX: choose a bank, redirect, success', async ({ page }) => {
+test('DuitNow: told to save the QR, sees the QR, success', async ({ page }) => {
   await openMenu(page);
   await addCroissant(page);
   await toCartWithName(page, 'Mei');
-  await page.getByTestId('pay-fpx').check();
-  await expect(page.getByTestId('pay-fpx')).toBeChecked();
+  await page.getByTestId('pay-duitnow').check();
+  await expect(page.getByTestId('pay-duitnow')).toBeChecked();
+  // the QR is on the same phone as the bank app: say how before they pay
+  await expect(page.getByTestId('duitnow-hint')).toContainText('Save the QR');
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/cart-duitnow.png` });
   await page.getByTestId('pay').click();
 
-  await expect(page.getByText('Choose your bank')).toBeVisible();
-  await expect(page.getByTestId('mock-to-bank')).toBeDisabled();
-  await page.getByRole('radio', { name: 'CIMB Clicks' }).check();
-  await page.getByTestId('mock-to-bank').click();
-  await expect(page.getByTestId('mock-progress')).toHaveText('Redirecting to CIMB Clicks…');
-  await expect(page.getByTestId('mock-app')).toContainText('CIMB Clicks');
+  await expect(page.getByTestId('mock-qr')).toBeVisible();
+  await expect(page.getByTestId('mock-app')).toContainText('Save this QR code');
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/qr.png` });
   await page.getByTestId('mock-pay').click();
   await expect(page.getByTestId('order-no')).toHaveText('A013');
-  await expect(page.getByText('Paid · FPX')).toBeVisible();
+  await expect(page.getByText('Paid · DuitNow')).toBeVisible();
 });
 
 test('payment failure, then retry succeeds on the same order', async ({ page }) => {
@@ -274,14 +276,18 @@ test('ordering paused: menu browsable with a banner, Pay disabled', async ({ pag
   await expect(page.getByTestId('paused-banner')).toContainText('Online ordering is paused');
   await expect(page.getByTestId('open-pill')).toHaveText('Paused');
   await expect(item(page, 'latte')).toBeVisible();
-  await toCartWithName(page);
+  await page.getByTestId('cart-bar').click();
+  await expect(page).toHaveURL(/\/cart$/);
   await expect(page.getByTestId('paused-banner')).toBeVisible();
   await expect(page.getByTestId('pay')).toBeDisabled();
+  // QC3-5: nothing to fill in while paused
+  await expect(page.getByTestId('pickup-name')).toHaveCount(0);
 
   // reopened: the cart page picks it up when the tab comes back into view
   await editDb(page, 'db.settings.onlinePaused = false;');
   await page.evaluate(() => window.dispatchEvent(new Event('focus')));
   await expect(page.getByTestId('pay')).toBeEnabled();
+  await page.getByTestId('pickup-name').fill('Aiman');
 });
 
 test('refresh keeps the cart, name, note and payment method', async ({ page }) => {
@@ -290,13 +296,13 @@ test('refresh keeps the cart, name, note and payment method', async ({ page }) =
   await item(page, 'croissant').getByTestId('quick-add').click();
   await toCartWithName(page, 'Siti');
   await page.getByTestId('order-note').fill('Pack separately');
-  await page.getByTestId('pay-fpx').check();
+  await page.getByTestId('pay-duitnow').check();
   await page.reload();
   await expect(page.getByTestId('cart-line')).toHaveCount(1);
   await expect(page.getByTestId('line-qty').locator('output')).toHaveText('2');
   await expect(page.getByTestId('pickup-name')).toHaveValue('Siti');
   await expect(page.getByTestId('order-note')).toHaveValue('Pack separately');
-  await expect(page.getByTestId('pay-fpx')).toBeChecked();
+  await expect(page.getByTestId('pay-duitnow')).toBeChecked();
   await expect(page.getByTestId('cart-total')).toHaveText('RM 16.00');
 });
 

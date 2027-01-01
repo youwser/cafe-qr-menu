@@ -8,6 +8,8 @@ import type { Page, Route } from '@playwright/test';
 export const API = 'https://ux-fixture.supabase.invalid';
 export const TOKEN = 'a'.repeat(48);
 export const MOCK_REF = `mock_${'b'.repeat(32)}`;
+/** RT-04: the gateway return link carries this, never TOKEN. */
+export const RETURN_REF = 'c'.repeat(32);
 
 type Item = {
   id: string;
@@ -109,6 +111,18 @@ export interface Backend {
   mockPayPosts: number;
   /** menu_items.image_url per item id (others stay null) */
   images: Record<string, string>;
+  /** item ids currently sold out (mutable during a test) */
+  soldOut: string[];
+  /** item ids in the "Popular" row (default: the seed's five picks) */
+  featured: string[];
+  /** business info columns of public.settings (default: all NULL, like the seed) */
+  info: Record<string, string | null>;
+  /** request URLs (path + query) of every API call, in order */
+  calls: string[];
+  /** check-payment request bodies (webhook-miss fallback) */
+  checkBodies: unknown[];
+  /** what check-payment answers; 'paid' also flips status to received */
+  checkState: string;
 }
 
 /** 1×1 PNG in a coffee colour. */
@@ -125,6 +139,31 @@ const json = (route: Route, body: unknown, status = 200) =>
     body: JSON.stringify(body)
   });
 
+/** What the server would charge for this create-order body. */
+function totalOf(body: unknown): number {
+  const price = (id: string) =>
+    (ITEMS as readonly { id: string; price_sen: number }[]).find((i) => i.id === id)!.price_sen;
+  const extra = (code: string) => OPTIONS.find((o) => o.code === code)?.price_sen ?? 0;
+  const { lines } = body as {
+    lines: {
+      item_id: string;
+      qty: number;
+      options: { temp?: string; size?: string; extras?: string[] };
+    }[];
+  };
+  return lines.reduce(
+    (sum, l) =>
+      sum +
+      l.qty *
+        (price(l.item_id) +
+          [l.options.temp, l.options.size, ...(l.options.extras ?? [])].reduce(
+            (n, c) => n + (c ? extra(c) : 0),
+            0
+          )),
+    0
+  );
+}
+
 /** Install the fake backend on a page. Mutate the returned object to change server state. */
 export async function fakeBackend(page: Page, init: Partial<Backend> = {}): Promise<Backend> {
   const b: Backend = {
@@ -137,6 +176,12 @@ export async function fakeBackend(page: Page, init: Partial<Backend> = {}): Prom
     statusCalls: [],
     mockPayPosts: 0,
     images: {},
+    soldOut: [],
+    featured: ['kopio', 'latte', 'americano', 'tehtarik', 'croissant'],
+    info: {},
+    checkBodies: [],
+    checkState: 'pending',
+    calls: [],
     ...init
   };
   await page.route(`${API}/**`, async (route) => {
@@ -153,6 +198,7 @@ export async function fakeBackend(page: Page, init: Partial<Backend> = {}): Prom
     if (b.latencyMs) await new Promise((r) => setTimeout(r, b.latencyMs));
     const url = new URL(req.url());
     const p = url.pathname;
+    b.calls.push(`${p}${url.search}`);
     // item pictures: "missing" in the file name answers 404, anything else a small PNG
     if (p.startsWith('/storage/v1/object/public/'))
       return p.includes('missing')
@@ -182,7 +228,9 @@ export async function fakeBackend(page: Page, init: Partial<Backend> = {}): Prom
           image_url: b.images[i.id] ?? null,
           sort: n * 10,
           active: true,
-          ...i
+          featured: b.featured.includes(i.id),
+          ...i,
+          ...(b.soldOut.includes(i.id) ? { sold_out: true } : {})
         }))
       );
     if (p === '/rest/v1/option_prices') return json(route, OPTIONS);
@@ -191,7 +239,13 @@ export async function fakeBackend(page: Page, init: Partial<Backend> = {}): Prom
         {
           business_name: 'Kopi Kinari (fixture)',
           online_paused: b.paused,
-          timezone: 'Asia/Kuala_Lumpur'
+          timezone: 'Asia/Kuala_Lumpur',
+          halal_status: null,
+          opening_hours: null,
+          location: null,
+          location_url: null,
+          contact_phone: null,
+          ...b.info
         }
       ]);
     if (p === '/rest/v1/rpc/get_order_status') {
@@ -222,6 +276,21 @@ export async function fakeBackend(page: Page, init: Partial<Backend> = {}): Prom
         ]
       });
     }
+    if (p === '/rest/v1/rpc/get_order_status_by_return_ref') {
+      const { p_ref } = req.postDataJSON() as { p_ref: string };
+      if (p_ref !== RETURN_REF) return json(route, null);
+      const paid = !['awaiting_payment', 'expired'].includes(b.status);
+      return json(route, {
+        status: b.status,
+        order_no: paid ? b.orderNo : null,
+        total_sen: 2100
+      });
+    }
+    if (p === '/functions/v1/check-payment') {
+      b.checkBodies.push(req.postDataJSON());
+      if (b.checkState === 'paid' && b.status === 'awaiting_payment') b.status = 'received';
+      return json(route, { state: b.checkState });
+    }
     if (p === '/functions/v1/create-order') {
       const body = req.postDataJSON() as unknown;
       b.createOrderBodies.push(body);
@@ -229,8 +298,9 @@ export async function fakeBackend(page: Page, init: Partial<Backend> = {}): Prom
       b.status = 'awaiting_payment';
       return json(route, {
         token: TOKEN,
+        returnRef: RETURN_REF,
         redirectUrl: `${req.headers()['origin'] ?? ''}/pay/mock/${MOCK_REF}`,
-        totalSen: 2100,
+        totalSen: totalOf(body),
         expiresAt: new Date(Date.now() + 15 * 60_000).toISOString()
       });
     }
@@ -240,12 +310,12 @@ export async function fakeBackend(page: Page, init: Partial<Backend> = {}): Prom
           amountSen: 2100,
           status: b.status,
           businessName: 'Kopi Kinari (fixture)',
-          returnPath: `/order/${TOKEN}`
+          returnPath: `/r/${RETURN_REF}`
         });
       b.mockPayPosts++;
       const { result } = req.postDataJSON() as { result: string };
       b.status = result === 'paid' ? 'received' : 'awaiting_payment';
-      return json(route, { delivered: true, outcome: result, returnPath: `/order/${TOKEN}` });
+      return json(route, { delivered: true, outcome: result, returnPath: `/r/${RETURN_REF}` });
     }
     return json(route, { error: 'not_found' }, 404);
   });

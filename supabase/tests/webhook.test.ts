@@ -13,7 +13,7 @@ import {
   signMockPayload
 } from '../functions/_shared/providers/mock.ts';
 import { createRpcStore } from '../functions/_shared/store.ts';
-import { ANON, OWNER, asAdmin, pgRpcClient, resetDb, rpc } from './helpers/db.ts';
+import { ANON, OWNER, asAdmin, pgRpcClient, resetDb, rpc, closeOpenOrders } from './helpers/db.ts';
 
 const SECRET = 'test-secret-0123456789abcdef0123456789abcdef';
 const SITE = 'https://order.example.test';
@@ -99,8 +99,9 @@ describe('create-order handler', () => {
     expect(data.totalSen).toBe(2 * 1300 + 600);
     expect(String(data.token)).toMatch(/^[0-9a-f]{48}$/);
     expect(String(data.redirectUrl)).toMatch(
-      new RegExp(`^${SITE}/pay/mock/mock_[0-9a-f]{32}\\?return=%2Forder%2F${data.token}$`)
+      new RegExp(`^${SITE}/pay/mock/mock_[0-9a-f]{32}\\?return=%2Fr%2F${data.returnRef}$`)
     );
+    expect(String(data.redirectUrl)).not.toContain(String(data.token)); // RT-04
     const [row] = await asAdmin(`select gateway, gateway_ref, status from public.orders`);
     expect(row).toMatchObject({
       gateway: 'mock',
@@ -136,7 +137,10 @@ describe('create-order handler', () => {
   });
 
   it('rate-limits by hashed client IP (raw IP never stored)', async () => {
-    for (let i = 0; i < 30; i++) expect((await placeOrder()).res.status).toBe(200);
+    for (let i = 0; i < 30; i++) {
+      expect((await placeOrder()).res.status).toBe(200);
+      await closeOpenOrders();
+    }
     const { res, data } = await placeOrder();
     expect([res.status, data.error]).toEqual([429, 'rate_limited']);
     const buckets = await asAdmin<{ bucket: string }>(`select bucket from private.rate_limits`);
@@ -308,8 +312,9 @@ describe('mock-gateway handler', () => {
       amountSen: data.totalSen,
       status: 'awaiting_payment',
       businessName: 'Kopi Kinari (placeholder)',
-      returnPath: `/order/${data.token}`
+      returnPath: `/r/${data.returnRef}`
     });
+    expect(String(data.returnRef)).toMatch(/^[0-9a-f]{32}$/);
 
     const pay = await handleMockGateway(
       new Request('https://fn.test/mock-gateway', {
@@ -321,7 +326,7 @@ describe('mock-gateway handler', () => {
     expect(await pay.json()).toEqual({
       delivered: true,
       outcome: 'applied',
-      returnPath: `/order/${data.token}`
+      returnPath: `/r/${data.returnRef}`
     });
     expect(await status(String(data.token))).toMatchObject({
       status: 'received',

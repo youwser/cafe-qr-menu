@@ -1,9 +1,15 @@
 name: CI
 
+# Minutes (private repository: 2,000 free a month, shared with the uptime, backup and
+# keep-alive workflows, which use about 540). Rough estimates, not measured on GitHub:
+# a pull request costs about 18 minutes, a push to main about 27 (adds the flows suite),
+# so about 1,400 minutes pays for 50-75 runs a month. Documentation-only changes skip CI.
 on:
   push:
     branches: [main]
+    paths-ignore: ['**.md']
   pull_request:
+    paths-ignore: ['**.md']
 
 permissions:
   contents: read
@@ -19,7 +25,7 @@ jobs:
     timeout-minutes: 15
     services:
       postgres:
-        image: postgres:16
+        image: postgres:17 # same as the live database
         env:
           POSTGRES_PASSWORD: postgres
         ports: ['5432:5432']
@@ -47,13 +53,17 @@ jobs:
       - run: npm run check:deno
       - run: npm run test:unit
       - run: npm run test:db
+      # web requests vs the migrated database, ops scripts (backup/restore), release guard
+      - run: npm run test:contract
       - run: npm run test -w web
       - run: npm run build
 
   e2e:
-    name: Playwright (iPhone 13 + iPad, WebKit)
+    name: Browser tests
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 40
+    env:
+      CI: 'true'
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -61,13 +71,33 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
-      - run: npx -w web playwright install --with-deps webkit
-      - run: npm run test:e2e
+      - run: npx -w web playwright install --with-deps webkit chromium
+      - name: Smoke and demo end-to-end (WebKit)
+        run: npm run test:e2e
+      - name: Owner iPad flows (Chromium)
+        run: npm run test:owner -- --retries=1
         env:
-          CI: 'true'
+          PW_FORCE_CHROMIUM: '1'
+      - name: Accessibility (Chromium, reuses the owner builds)
+        run: npm run test:a11y -- --retries=1
+        env:
+          PW_FORCE_CHROMIUM: '1'
+          T2_SKIP_BUILD: '1'
+      # the real iPad runs Safari: her main flows, refunds, allergy notes and photos there too
+      - name: Owner iPad flows (WebKit)
+        run: npm run test:owner -- --retries=1 owner-flows new-year
+        env:
+          T2_SKIP_BUILD: '1'
+      # the longest suite: only once the code is on main
+      - name: Customer flows (Chromium)
+        if: github.event_name == 'push'
+        run: npm run test:flows -- --retries=1
+        env:
+          FLOWS_SKIP_BUILD: '1'
+          FLOWS_WORKERS: '2'
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
           name: playwright-report
           path: web/test-results
-          retention-days: 7
+          retention-days: 3

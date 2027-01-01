@@ -6,6 +6,8 @@
  */
 import type { ProviderName } from './providers/types.ts';
 
+export type HitPayEnvName = 'sandbox' | 'live';
+
 /** Deployment environment marker (APP_ENV). Mock payments are refused in production. */
 export const APP_ENVS = ['development', 'test', 'staging', 'production'] as const;
 export type AppEnv = (typeof APP_ENVS)[number];
@@ -40,6 +42,22 @@ export interface FunctionConfig {
    * email (CHIP). Customers are never asked for an email (see CLAUDE.md section 7).
    */
   businessEmail: string | undefined;
+  /**
+   * TURNSTILE_SECRET (RT-02): when set, create-order requires a valid Cloudflare
+   * Turnstile token. Unset = the check is off.
+   */
+  turnstileSecret: string | undefined;
+  /** Lets the hourly GitHub check run the payment sweep without the owner's sign-in. */
+  reconcileKey?: string | undefined;
+  /** HitPay (PAYMENT_PROVIDER=hitpay only; undefined otherwise). See docs/hitpay-setup.md. */
+  hitpayApiKey?: string | undefined;
+  /** Per-webhook salt (Developers > Webhook Endpoints), NOT the API-key salt. */
+  hitpayWebhookSalt?: string | undefined;
+  hitpayEnv?: HitPayEnvName | undefined;
+  /** HITPAY_ALLOW_SANDBOX_IN_PRODUCTION=true: explicit opt-in to sandbox with APP_ENV=production. */
+  hitpayAllowSandboxInProduction?: boolean;
+  /** HITPAY_SANDBOX_METHODS: sandbox-only payment_methods[] override (e.g. card). */
+  hitpaySandboxMethods?: string[] | undefined;
 }
 
 export class ConfigError extends Error {
@@ -116,6 +134,89 @@ export function loadConfig(get: (key: string) => string | undefined): FunctionCo
     );
   }
 
+  const turnstileSecret = get('TURNSTILE_SECRET')?.trim() || undefined;
+  if (turnstileSecret !== undefined && isPlaceholder(turnstileSecret)) {
+    throw new ConfigError('TURNSTILE_SECRET is the .env.example placeholder: use the real secret');
+  }
+  // Cloudflare's published dummy secrets (1x000…AA always passes) switch the check off.
+  if (
+    appEnv === 'production' &&
+    turnstileSecret &&
+    /^[123]x0{20,}[A-Z]{2}$/.test(turnstileSecret)
+  ) {
+    throw new ConfigError('TURNSTILE_SECRET is a Cloudflare test secret: use the real secret');
+  }
+
+  // The hourly missed-payment check from GitHub (reconcile-payments). Unset = owner only.
+  const reconcileKey = get('RECONCILE_KEY')?.trim() || undefined;
+  if (reconcileKey !== undefined) {
+    if (isPlaceholder(reconcileKey)) {
+      throw new ConfigError(
+        'RECONCILE_KEY is the .env.example placeholder: generate a random value'
+      );
+    }
+    if (reconcileKey.length < 32) throw new ConfigError('RECONCILE_KEY must be >= 32 chars');
+  }
+
+  let hitpay: Pick<
+    FunctionConfig,
+    | 'hitpayApiKey'
+    | 'hitpayWebhookSalt'
+    | 'hitpayEnv'
+    | 'hitpayAllowSandboxInProduction'
+    | 'hitpaySandboxMethods'
+  > = {};
+  if (provider === 'hitpay') {
+    const apiKey = get('HITPAY_API_KEY')?.trim() ?? '';
+    const salt = get('HITPAY_WEBHOOK_SALT')?.trim() ?? '';
+    const hpEnv = get('HITPAY_ENV')?.trim() ?? '';
+    const absent = [
+      ['HITPAY_API_KEY', apiKey],
+      ['HITPAY_WEBHOOK_SALT', salt],
+      ['HITPAY_ENV', hpEnv]
+    ]
+      .filter(([, v]) => !v)
+      .map(([k]) => k);
+    if (absent.length) {
+      throw new ConfigError(`PAYMENT_PROVIDER=hitpay requires ${absent.join(', ')}`);
+    }
+    if (hpEnv !== 'sandbox' && hpEnv !== 'live') {
+      throw new ConfigError('HITPAY_ENV must be sandbox | live');
+    }
+    if (isPlaceholder(apiKey)) {
+      throw new ConfigError('HITPAY_API_KEY is the .env.example placeholder: use the real key');
+    }
+    if (isPlaceholder(salt)) {
+      throw new ConfigError(
+        'HITPAY_WEBHOOK_SALT is the .env.example placeholder: use the webhook endpoint salt'
+      );
+    }
+    const allowSandboxInProduction = get('HITPAY_ALLOW_SANDBOX_IN_PRODUCTION') === 'true';
+    if (appEnv === 'production' && hpEnv === 'sandbox' && !allowSandboxInProduction) {
+      throw new ConfigError(
+        'HITPAY_ENV=sandbox is not allowed when APP_ENV=production (set HITPAY_ALLOW_SANDBOX_IN_PRODUCTION=true to override)'
+      );
+    }
+    const methodsRaw = get('HITPAY_SANDBOX_METHODS')?.trim() ?? '';
+    let sandboxMethods: string[] | undefined;
+    if (methodsRaw) {
+      if (hpEnv !== 'sandbox') {
+        throw new ConfigError('HITPAY_SANDBOX_METHODS is only allowed with HITPAY_ENV=sandbox');
+      }
+      sandboxMethods = methodsRaw.split(',').map((m) => m.trim());
+      if (!sandboxMethods.every((m) => /^[a-z][a-z0-9_]{0,39}$/.test(m))) {
+        throw new ConfigError('HITPAY_SANDBOX_METHODS must be comma-separated HitPay method codes');
+      }
+    }
+    hitpay = {
+      hitpayApiKey: apiKey,
+      hitpayWebhookSalt: salt,
+      hitpayEnv: hpEnv,
+      hitpayAllowSandboxInProduction: allowSandboxInProduction,
+      hitpaySandboxMethods: sandboxMethods
+    };
+  }
+
   const allowedOrigins = (get('ALLOWED_ORIGINS') ?? siteUrl)
     .split(',')
     .map((s) => s.trim().replace(/\/+$/, ''))
@@ -132,6 +233,20 @@ export function loadConfig(get: (key: string) => string | undefined): FunctionCo
     mockWebhookSecret,
     rateLimitSalt,
     webhookUrl: get('PAYMENT_WEBHOOK_URL')?.trim() || `${supabaseUrl}/functions/v1/payment-webhook`,
-    businessEmail
+    businessEmail,
+    turnstileSecret,
+    reconcileKey,
+    ...hitpay
   };
+}
+
+/**
+ * create-order only: a real shop never takes online orders with the robot check off, so a
+ * forgotten TURNSTILE_SECRET answers "misconfigured" (the uptime check then alarms) instead
+ * of going unnoticed. The payment functions must keep working, so loadConfig allows it.
+ */
+export function requireRobotCheck(config: Pick<FunctionConfig, 'appEnv' | 'turnstileSecret'>) {
+  if (config.appEnv === 'production' && !config.turnstileSecret) {
+    throw new ConfigError('TURNSTILE_SECRET is required for create-order when APP_ENV=production');
+  }
 }

@@ -17,12 +17,4 @@ export function isTerminal(s: OrderStatus): boolean {
   return TERMINAL_STATUSES.includes(s);
 }
 
-/** Staff board columns. The board only ever receives PAID orders (RLS). */
-export const BOARD_COLUMNS = [
-  { key: 'new', status: 'received', label: 'staff.col.new' },
-  { key: 'preparing', status: 'preparing', label: 'staff.col.preparing' },
-  { key: 'ready', status: 'ready', label: 'staff.col.ready' },
-  { key: 'done', status: 'collected', label: 'staff.col.done' }
-] as const;
-
-export type PaymentMethod = 'tng' | 'fpx' | 'cash';
+export type PaymentMethod = 'tng' | 'duitnow' | 'cash';

@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { gzipSync } from 'node:zlib';
-import { fakeBackend, MOCK_REF, priceKeysIn, TOKEN } from './fixtures.ts';
+import { fakeBackend, MOCK_REF, priceKeysIn, RETURN_REF, TOKEN } from './fixtures.ts';
 import {
   contrastIssues,
   horizontalOverflow,
@@ -153,8 +153,8 @@ test.fixme(
 
 // ---- clarity: every state has a clear message --------------------------------------
 for (const [status, text] of [
-  ['expired', 'not paid in time. You have not been charged'],
-  ['cancelled', 'Please speak to us at the truck'],
+  ['expired', 'If money was taken, it will still be honoured or refunded'],
+  ['cancelled', 'If money was taken, it will be refunded. Show this screen at the truck'],
   ['awaiting_payment', 'Waiting for the payment confirmation']
 ] as const) {
   test(`CU-5 status "${status}" explains what happened and what to do`, async ({ page }, info) => {
@@ -187,7 +187,7 @@ test('CU-7 online ordering paused: told before choosing anything', async ({ page
   await fakeBackend(page, { paused: true });
   await page.goto('/');
   await expect(
-    page.getByText('Online ordering is paused right now. Please order at the truck.')
+    page.getByText('Not taking online orders right now · order at the truck')
   ).toBeVisible();
   await shot(page, info, 'menu-paused');
 });
@@ -250,7 +250,7 @@ async function checkout(page: Page): Promise<number> {
   taps++;
   await page.getByLabel(/Name for pickup/).fill('Aisyah');
   taps++; // focus the field (typing not counted)
-  const tng = page.getByRole('radio', { name: /Touch 'n Go/ });
+  const tng = page.getByRole('radio', { name: /Touch ’n Go/ });
   if (!(await tng.isChecked())) {
     await tng.check();
     taps++;
@@ -384,7 +384,10 @@ test('CU-16 mock payment page: double-tap sends one payment', async ({ page }) =
   const b = await fakeBackend(page, { status: 'awaiting_payment', latencyMs: 400 });
   await page.goto(`/pay/mock/${MOCK_REF}`);
   await page.getByRole('button', { name: 'Simulate successful payment' }).dblclick();
-  await expect(page).toHaveURL(new RegExp(STATUS_PAGE));
+  // RT-04: the gateway returns to /r/<return ref>; this browser placed no order, so it
+  // stays on the minimal return page (the phone that ordered goes on to /order/<token>)
+  await expect(page).toHaveURL(new RegExp(`/r/${RETURN_REF}$`));
+  await expect(page.getByTestId('return-status')).toBeVisible();
   expect(b.mockPayPosts).toBe(1);
 });
 
@@ -486,3 +489,44 @@ test('CU-20 status token never leaks: no-referrer policy on the status page', as
   expect(resp?.headers()['referrer-policy']).toBe('no-referrer');
   await expect(page.locator('meta[name="referrer"]')).toHaveAttribute('content', 'no-referrer');
 });
+
+// ---- the other languages: one more chunk, still inside the budgets ------------------------
+for (const lang of ['ms', 'zh'] as const) {
+  test(`CU-21 menu in ${lang} on slow 4G: LCP ≤ 4000 ms, JS ≤ 100 KB gz, CSS ≤ 20 KB gz, ≤ 25 requests`, async ({
+    page
+  }, info) => {
+    await fakeBackend(page, { latencyMs: Math.round(PROFILES['slow-4g'].latency * 2 + 80) });
+    await page.addInitScript((l) => localStorage.setItem('kopi-lang', l), lang);
+    const bodies: { type: string; gz: number }[] = [];
+    let requests = 0;
+    page.on('request', () => requests++);
+    page.on('response', async (r) => {
+      const type = r.request().resourceType();
+      if (!['script', 'stylesheet'].includes(type)) return;
+      bodies.push({ type, gz: gzipSync(await r.body().catch(() => Buffer.alloc(0))).length });
+    });
+    await installVitals(page);
+    await throttle(page, 'slow-4g');
+    await page.goto('/');
+    await page.waitForFunction(MENU_VISIBLE);
+    await page.waitForLoadState('networkidle');
+    const v = await vitals(page);
+    const kb = (t: string) =>
+      Math.round(bodies.filter((b) => b.type === t).reduce((n, b) => n + b.gz, 0) / 102.4) / 10;
+    const res = {
+      lcpMs: Math.round(v.lcp),
+      jsKbGz: kb('script'),
+      cssKbGz: kb('stylesheet'),
+      requests,
+      cls: v.cls
+    };
+    const ok = res.lcpMs <= 4000 && res.jsKbGz <= 100 && res.cssKbGz <= 20 && requests <= 25;
+    metric(info, `CU-21 ${lang} budgets`, res, ok && res.cls <= 0.1);
+    await expect(page.locator('html')).toHaveAttribute('lang', lang === 'zh' ? 'zh-Hans' : 'ms');
+    expect(res.lcpMs).toBeLessThanOrEqual(4000);
+    expect(res.jsKbGz).toBeLessThanOrEqual(100);
+    expect(res.cssKbGz).toBeLessThanOrEqual(20);
+    expect(requests).toBeLessThanOrEqual(25);
+    expect(res.cls, v.shifts.join('\n')).toBeLessThanOrEqual(0.1);
+  });
+}

@@ -3,7 +3,16 @@
  * order numbering per business day, expiry, and owner actions.
  */
 import { beforeEach, describe, expect, it } from 'vitest';
-import { LATTE_LINE, OWNER, SERVICE, asAdmin, errorOf, resetDb, rpc } from './helpers/db.ts';
+import {
+  LATTE_LINE,
+  OWNER,
+  SERVICE,
+  asAdmin,
+  errorOf,
+  resetDb,
+  rpc,
+  closeOpenOrders
+} from './helpers/db.ts';
 
 beforeEach(resetDb);
 
@@ -14,7 +23,7 @@ function create(over: Partial<Record<string, unknown>> = {}) {
     p_lines: [LATTE_LINE],
     p_pickup_name: 'Jason',
     p_note: null,
-    p_method: 'fpx',
+    p_method: 'duitnow',
     p_gateway: 'mock',
     p_rate_key: null,
     ...over
@@ -70,7 +79,7 @@ describe('create_online_order', () => {
       paid_at: null,
       note: 'Pack separately',
       pickup_name: 'Jason',
-      payment_method: 'fpx',
+      payment_method: 'duitnow',
       window_s: 900
     });
     const items = await asAdmin(
@@ -138,7 +147,10 @@ describe('create_online_order', () => {
   });
 
   it('rate-limits per client key (30 per 10 minutes) without affecting other clients', async () => {
-    for (let i = 0; i < 30; i++) await create({ p_rate_key: 'ip-hash-a' });
+    for (let i = 0; i < 30; i++) {
+      await create({ p_rate_key: 'ip-hash-a' });
+      await closeOpenOrders();
+    }
     expect(await codeOf(create({ p_rate_key: 'ip-hash-a' }))).toBe('rate_limited');
     expect(await codeOf(create({ p_rate_key: 'ip-hash-a' }))).toBe('rate_limited');
     await expect(create({ p_rate_key: 'ip-hash-b' })).resolves.toBeTruthy();
@@ -279,7 +291,7 @@ describe('owner actions', () => {
     ).toBe('stale_status');
   });
 
-  it('cancel_order cancels paid, uncollected orders and flags online refunds', async () => {
+  it('cancel_order cancels paid orders and flags a refund whenever money was received', async () => {
     const o = await paidOrder();
     expect(await rpc(OWNER, 'cancel_order', { p_order_id: o.order_id })).toEqual({
       status: 'cancelled',
@@ -299,6 +311,13 @@ describe('owner actions', () => {
       p_lines: [{ item_id: 'kopio', qty: 1 }]
     });
     expect(await rpc(OWNER, 'cancel_order', { p_order_id: cash.order_id })).toMatchObject({
+      refund_required: true // the cash was handed over
+    });
+    const unpaidCash = await rpc<{ order_id: string }>(OWNER, 'create_cash_order', {
+      p_lines: [{ item_id: 'kopio', qty: 1 }],
+      p_cash_received: false
+    });
+    expect(await rpc(OWNER, 'cancel_order', { p_order_id: unpaidCash.order_id })).toMatchObject({
       refund_required: false
     });
   });
@@ -316,8 +335,8 @@ describe('owner actions', () => {
   });
 
   it('get_today_stats sums paid orders, excludes cancelled and unpaid', async () => {
-    const a = await paidOrder(); // 1500 fpx
-    await paidOrder(); // 1500 fpx
+    const a = await paidOrder(); // 1500 duitnow
+    await paidOrder(); // 1500 duitnow
     await create(); // unpaid, ignored
     await rpc(OWNER, 'create_cash_order', { p_lines: [{ item_id: 'kopio', qty: 2 }] }); // 1000 cash
     await rpc(OWNER, 'cancel_order', { p_order_id: a.order_id });
@@ -327,7 +346,7 @@ describe('owner actions', () => {
       order_count: 2,
       gross_sen: 2500,
       online_sen: 1500,
-      fpx_sen: 1500,
+      duitnow_sen: 1500,
       tng_sen: 0,
       cash_sen: 1000,
       avg_sen: 1250,

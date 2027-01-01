@@ -18,10 +18,10 @@ async function toCart(page: Page) {
   await expect(page).toHaveURL(/\/cart$/);
 }
 
-async function pay(page: Page, method: 'tng' | 'fpx' = 'tng') {
+async function pay(page: Page, method: 'tng' | 'duitnow' = 'tng') {
   await toCart(page);
   await page.getByTestId('pickup-name').fill('Aina');
-  if (method === 'fpx') await page.getByTestId('pay-fpx').check();
+  if (method === 'duitnow') await page.getByTestId('pay-duitnow').check();
   await page.getByTestId('pay').click();
   await expect(page).toHaveURL(/\/pay\/mock\//);
 }
@@ -59,7 +59,6 @@ test('A11Y-C2 item options sheet, item in cart, menu paused', async ({ page }) =
   await menu(page);
   await item(page, 'latte').locator('.item__main').click();
   await expect(page.getByTestId('item-sheet')).toBeVisible();
-  await page.getByRole('button', { name: /^Extras/ }).click();
   await scan(page, 'item sheet');
   await page.getByTestId('item-add').click();
   await expect(page.getByTestId('cart-bar')).toBeVisible();
@@ -86,17 +85,17 @@ test('A11Y-C3 cart: empty, filled, missing name, sold out at checkout', async ({
   await scan(page, 'cart: sold out at checkout');
 });
 
-test('A11Y-C4 mock payment: TNG, FPX bank choice, failure', async ({ page }) => {
+test('A11Y-C4 mock payment: TNG, DuitNow QR, failure', async ({ page }) => {
   await pay(page);
   await scan(page, 'pay TNG');
   await page.getByTestId('mock-fail').click();
   await expect(page.getByTestId('mock-failed')).toBeVisible();
   await scan(page, 'pay failed');
   await page.getByTestId('mock-cancel').click();
-  await page.getByTestId('pay-fpx').check();
+  await page.getByTestId('pay-duitnow').check();
   await page.getByTestId('pay').click();
-  await expect(page.getByText('Choose your bank')).toBeVisible();
-  await scan(page, 'pay FPX bank list');
+  await expect(page.getByTestId('mock-qr')).toBeVisible();
+  await scan(page, 'pay DuitNow QR');
 });
 
 test('A11Y-C5 order status: received, preparing, ready, cancelled, unknown link', async ({
@@ -126,6 +125,7 @@ test('A11Y-C5 order status: received, preparing, ready, cancelled, unknown link'
   await paidStatusAgain(page);
   const s2 = await context.newPage();
   await signIn(s2);
+  await card(s2, 'A014').getByTestId('card-more').click(); // Cancel lives in More (Q14)
   await card(s2, 'A014').getByRole('button', { name: 'Cancel order' }).click();
   await s2.getByRole('dialog').getByRole('button', { name: 'Cancel order' }).click();
   await s2.close();
@@ -141,3 +141,17 @@ async function paidStatusAgain(page: Page) {
   await page.getByTestId('mock-pay').click();
   await expect(page.getByTestId('order-no')).toHaveText('A014');
 }
+
+test('A11Y-C9 policy pages in both languages, footers', async ({ page }) => {
+  for (const path of ['/legal/privacy', '/legal/refund', '/legal/terms']) {
+    await page.goto(path);
+    for (const lang of ['en', 'ms']) {
+      await page.getByTestId(`lang-${lang}`).click();
+      await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+      await scan(page, `${path} (${lang})`);
+    }
+  }
+  await menu(page);
+  await page.getByTestId('about-open').click();
+  await scan(page, 'about sheet with seller info');
+});

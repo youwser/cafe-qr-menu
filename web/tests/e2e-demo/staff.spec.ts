@@ -62,7 +62,7 @@ test('new cash order with drink options: running total, unpaid, mark paid', asyn
   const panel = sheet.getByTestId('option-panel');
   await panel.getByRole('radio', { name: /^Iced/ }).check();
   await panel.getByRole('radio', { name: /^Large/ }).check();
-  await panel.getByRole('radio', { name: /^50%/ }).check();
+  await panel.getByRole('radio', { name: 'Less sugar' }).check();
   await panel.getByRole('checkbox', { name: /^Oat milk/ }).check();
   await panel.getByPlaceholder('e.g. Less ice').fill('less ice');
   await panel.getByRole('button', { name: 'One more Latte' }).click();
@@ -75,7 +75,7 @@ test('new cash order with drink options: running total, unpaid, mark paid', asyn
   await expect(sheet.getByTestId('option-panel')).toHaveCount(0);
 
   const lines = sheet.getByTestId('ticket-lines');
-  await expect(lines).toContainText('Iced · Large · Sugar 50% · + Oat milk');
+  await expect(lines).toContainText('Iced · Large · Less sugar · + Oat milk');
   await expect(lines).toContainText('“less ice”');
   await expect(sheet.getByTestId('cash-total')).toHaveText('RM 42.00');
 
@@ -85,13 +85,14 @@ test('new cash order with drink options: running total, unpaid, mark paid', asyn
   await sheet.getByTestId('cash-create').click();
 
   await expect(sheet).toBeHidden();
-  await expect(page.getByTestId('toast')).toContainText('#A013 created · RM 42.00 · Unpaid');
+  await expect(page.getByTestId('toast')).toContainText('#A013 created · RM 42.00 · Not paid');
   const c = card(page, 'A013');
   await expect(c).toContainText('Ahmad');
   await expect(c).toContainText('RM 42.00');
   await expect(c).toContainText('“At the window”');
-  await expect(c.getByTestId('pay-badge')).toHaveText('Unpaid · Cash');
+  await expect(c.getByTestId('pay-badge')).toHaveText('Not paid · Cash');
   await c.getByRole('button', { name: 'Mark paid' }).click();
+  await page.getByRole('button', { name: /Yes, I have RM/ }).click();
   await expect(c.getByTestId('pay-badge')).toHaveText('Paid · Cash');
   await expect(c.getByRole('button', { name: 'Mark paid' })).toHaveCount(0);
 });
@@ -105,7 +106,9 @@ test('advance through every status with undo', async ({ page }) => {
   await hafiz.getByTestId('advance').click();
   await expect(page.getByTestId('toast')).toContainText('#A010 moved to Preparing');
   await expect(page.getByTestId('count-new')).toHaveText('2');
-  await page.getByRole('button', { name: 'Undo' }).click();
+  // offered twice: in the card's held place and in the toast
+  await expect(page.getByTestId('held-undo')).toBeVisible();
+  await page.getByTestId('toast').getByRole('button', { name: 'Undo' }).click();
   await expect(page.getByTestId('toast')).toContainText('#A010 moved back to Received');
   await expect(page.getByTestId('count-new')).toHaveText('3');
   await expect(hafiz).toBeVisible();
@@ -124,6 +127,7 @@ test('advance through every status with undo', async ({ page }) => {
 test('cancel a paid online order with a confirm step', async ({ page }) => {
   await signIn(page);
   const siti = card(page, 'A012');
+  await siti.getByTestId('card-more').click(); // Cancel lives in More (Q14)
   await siti.getByRole('button', { name: 'Cancel order' }).click();
   const dialog = page.getByRole('dialog', { name: 'Cancel A012?' });
   await expect(dialog).toBeVisible();
@@ -134,6 +138,7 @@ test('cancel a paid online order with a confirm step', async ({ page }) => {
   await expect(dialog).toBeHidden();
   await expect(page.getByTestId('count-new')).toHaveText('3');
 
+  await siti.getByTestId('card-more').click(); // Cancel lives in More (Q14)
   await siti.getByRole('button', { name: 'Cancel order' }).click();
   await dialog.getByRole('button', { name: 'Cancel order' }).click();
   await expect(page.getByTestId('toast')).toContainText('#A012 cancelled');
@@ -164,6 +169,10 @@ test('pause online orders switch shows a clear paused state', async ({ page }) =
   await expect(panel).toHaveAttribute('data-paused', 'false');
   await expect(panel).toContainText('Customers can order and pay from the QR menu.');
   await page.getByTestId('pause-switch').click();
+  await page
+    .getByRole('dialog', { name: 'Pause online orders?' })
+    .getByRole('button', { name: 'Pause online orders' })
+    .click();
   await expect(panel).toHaveAttribute('data-paused', 'true');
   await expect(page.getByTestId('pause-switch')).toHaveAttribute('aria-checked', 'false');
   await expect(page.getByTestId('pause-switch')).toHaveText('Paused');

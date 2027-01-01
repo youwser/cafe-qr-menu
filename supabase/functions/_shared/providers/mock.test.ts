@@ -89,3 +89,83 @@ describe('MockProvider', () => {
     ).toThrow();
   });
 });
+
+describe('parseEvent privacy', () => {
+  it('raw keeps only allowlisted keys; status is taken from the event', () => {
+    const p = new MockProvider({ secret: 's'.repeat(32), siteUrl: 'https://x.test' });
+    const ev = p.parseEvent(
+      JSON.stringify({
+        id: 'evt_1',
+        type: 'payment.paid',
+        created: 1,
+        customer_name: 'Tan Ah Kow',
+        data: {
+          ref: 'mock_1',
+          amount_sen: 100,
+          currency: 'MYR',
+          email: 'payer@example.test',
+          client: { phone: '+60123456789' }
+        }
+      })
+    );
+    expect(ev.status).toBe('paid');
+    expect(ev.raw).toEqual({
+      id: 'evt_1',
+      type: 'payment.paid',
+      created: 1,
+      data: { ref: 'mock_1', amount_sen: 100, currency: 'MYR' }
+    });
+  });
+});
+
+describe('redactPayload', () => {
+  it('keeps allowlisted scalars, one data level, nothing else', async () => {
+    const { redactPayload } = await import('./redact.ts');
+    expect(
+      redactPayload({
+        id: 'x',
+        status: 'paid',
+        name: 'n',
+        data: { id: 'y', data: { id: 'too deep' }, amount: 5, list: [1, 2], payer: { id: 'p' } },
+        amount: { nested: true }
+      })
+    ).toEqual({ id: 'x', status: 'paid', data: { id: 'y', amount: 5 } });
+    expect(redactPayload(null)).toEqual({});
+    expect(redactPayload([1])).toEqual({});
+  });
+});
+
+describe('MockProvider.getPaymentStatus (webhook-miss fallback, demo/tests)', () => {
+  const ref = `mock_${'a'.repeat(32)}`;
+  it('without a lookup every payment reads as pending', async () => {
+    expect(await p.getPaymentStatus(ref)).toMatchObject({
+      type: 'payment.other',
+      status: 'pending'
+    });
+  });
+
+  it('with a lookup: paid -> a paid event keyed status-check:<ref>; failed / unknown map through', async () => {
+    const seen: string[] = [];
+    const q = new MockProvider({
+      secret: SECRET,
+      siteUrl: 'https://site.test',
+      statusLookup: (r) => {
+        seen.push(r);
+        return Promise.resolve(
+          r === ref ? { status: 'paid' as const, amountSen: 1200, currency: 'MYR' } : null
+        );
+      }
+    });
+    expect(await q.getPaymentStatus(ref)).toMatchObject({
+      eventId: `status-check:${ref}`,
+      type: 'payment.paid',
+      gatewayRef: ref,
+      amountSen: 1200,
+      currency: 'MYR',
+      status: 'paid'
+    });
+    expect(await q.getPaymentStatus(`mock_${'b'.repeat(32)}`)).toBeNull();
+    await expect(q.getPaymentStatus('not-a-ref')).rejects.toThrow();
+    expect(seen).toEqual([ref, `mock_${'b'.repeat(32)}`]);
+  });
+});

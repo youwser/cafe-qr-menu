@@ -94,7 +94,7 @@ test('E6 offline on the cart → Pay says "No connection", sends nothing; back o
   await net.offline(true);
   await page.getByTestId('pay').click();
   await expect(page.getByTestId('checkout-error')).toContainText(
-    'No connection. Check your mobile data or Wi-Fi, then tap Pay again.'
+    'No connection — you have not been charged. Try again.'
   );
   await expect(page).toHaveURL(/\/cart$/);
   await expect(page.getByTestId('cart-line')).toHaveCount(1);

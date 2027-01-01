@@ -1,6 +1,7 @@
 /**
  * DEV ONLY fake payment gateway used by web/ route /pay/mock/[ref].
  *   GET  ?ref=mock_...                      -> { amountSen, status, businessName, returnPath }
+ *                                              (returnPath = /r/<return_ref>, never the token: RT-04)
  *   POST { ref, result: 'paid' | 'failed' } -> signs a mock event with MOCK_WEBHOOK_SECRET and
  *                                              delivers it to payment-webhook (real HTTP call),
  *                                              exactly like a gateway would.
@@ -53,7 +54,7 @@ export async function handleMockGateway(req: Request, deps: MockGatewayDeps): Pr
         amountSen: order.totalSen,
         status: order.status,
         businessName: order.businessName,
-        returnPath: `/order/${order.publicToken}`
+        returnPath: `/r/${order.returnRef}`
       },
       200,
       cors
@@ -103,7 +104,7 @@ export async function handleMockGateway(req: Request, deps: MockGatewayDeps): Pr
     {
       delivered: res.ok,
       outcome: delivered.outcome ?? null,
-      returnPath: `/order/${order.publicToken}`
+      returnPath: `/r/${order.returnRef}`
     },
     res.ok ? 200 : 502,
     cors

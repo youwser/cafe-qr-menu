@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
+  AGE_LATE_MIN,
+  AGE_WARN_MIN,
   ageLabel,
+  ageLevel,
+  waitLabel,
   businessDate,
   clock12,
   clockTime,
@@ -42,21 +46,39 @@ describe('optionSummary', () => {
   it('shows temperature always, other defaults only in full mode', () => {
     const o = { temp: 'hot', size: 'regular', sugar: 100 } as const;
     expect(optionSummary(o)).toBe('Hot');
-    expect(optionSummary(o, { full: true })).toBe('Hot · Regular · Sugar 100%');
+    expect(optionSummary(o, { full: true })).toBe('Hot · Regular · Normal sugar');
   });
   it('lists changes and extras', () => {
     expect(
       optionSummary({ temp: 'iced', size: 'large', sugar: 50, extras: ['extra_shot', 'oat_milk'] })
-    ).toBe('Iced · Large · Sugar 50% · + Extra shot · + Oat milk');
-    expect(optionSummary({ sugar: 0 }, { icedOnly: true })).toBe('Iced · Sugar 0%');
+    ).toBe('Iced · Large · Less sugar · + Extra shot · + Oat milk');
+    expect(optionSummary({ sugar: 0 }, { icedOnly: true })).toBe('Iced · No sugar');
     expect(optionSummary({})).toBe('');
     expect(optionSummary({ extras: ['mystery'] })).toBe('+ mystery');
   });
   it('payment method short labels', () => {
-    expect([methodShort('tng'), methodShort('fpx'), methodShort('cash')]).toEqual([
+    expect([methodShort('tng'), methodShort('duitnow'), methodShort('cash')]).toEqual([
       'TNG',
-      'FPX',
+      'DuitNow',
       'Cash'
     ]);
+  });
+});
+
+describe('waiting time on board cards (Q12)', () => {
+  const paid = '2030-01-01T10:00:00Z';
+  const at = (min: number) => Date.parse(paid) + min * 60_000;
+  it('amber from 5 min, red from 10 min (configurable constants)', () => {
+    expect([AGE_WARN_MIN, AGE_LATE_MIN]).toEqual([5, 10]);
+    expect(ageLevel(paid, at(4.9))).toBe('ok');
+    expect(ageLevel(paid, at(5))).toBe('warn');
+    expect(ageLevel(paid, at(9.9))).toBe('warn');
+    expect(ageLevel(paid, at(10))).toBe('late');
+  });
+  it('says it in words, not colour alone', () => {
+    expect(waitLabel(paid, at(2))).toBe('2 min ago');
+    expect(waitLabel(paid, at(6))).toBe('6 min · waiting');
+    expect(waitLabel(paid, at(12))).toBe('12 min · late');
+    expect(waitLabel(paid, at(75))).toBe('1 h 15 min · late');
   });
 });

@@ -3,6 +3,7 @@
  * Money columns are integer sen formatted with formatSen (no float math); text
  * columns are protected against spreadsheet formula injection by toCsv().
  */
+import '#lib/i18n/en-staff.ts';
 import { t } from '#lib/i18n/index.svelte.ts';
 import { formatSen } from '#lib/shared.ts';
 import { toCsv, type CsvValue } from '#lib/util/csv.ts';
@@ -27,7 +28,9 @@ export function ordersCsv(orders: readonly BoardOrder[], tz = DEFAULT_TZ): strin
     t('csv.qty'),
     t('csv.unit'),
     t('csv.lineTotal'),
-    t('csv.orderTotal')
+    t('csv.orderTotal'),
+    t('csv.refundedQty'),
+    t('csv.orderRefund')
   ];
   const sorted = [...orders].sort(
     (a, b) => a.paid_at.localeCompare(b.paid_at) || a.order_no.localeCompare(b.order_no)
@@ -41,7 +44,7 @@ export function ordersCsv(orders: readonly BoardOrder[], tz = DEFAULT_TZ): strin
       t(`status.${o.status}`),
       methodShort(o.payment_method),
       o.cash_pending ? t('board.unpaid') : t('board.paid'),
-      o.pickup_name,
+      o.pickup_name ?? '',
       o.note ?? ''
     ];
     for (const l of o.items) {
@@ -53,7 +56,9 @@ export function ordersCsv(orders: readonly BoardOrder[], tz = DEFAULT_TZ): strin
         l.qty,
         rm(l.unit_price_sen),
         rm(l.line_total_sen),
-        rm(o.total_sen)
+        rm(o.total_sen),
+        l.refunded_qty ?? 0,
+        rm(o.refund_sen ?? 0)
       ]);
     }
   }

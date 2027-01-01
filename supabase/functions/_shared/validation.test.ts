@@ -23,7 +23,15 @@ describe('cleanText', () => {
     ['\u200B\u2066\u2069', null],
     ['a\u2028b', 'a b'],
     ['\uFEFF Ali \u200F', 'Ali'],
-    [' nbsp ', ' nbsp ']
+    [' nbsp ', ' nbsp '],
+    // outside review L1: only blank-looking characters is not a name
+    ['\u3164\u3164', null],
+    ['\u2800', null],
+    ['\u00AD', null],
+    ['\u00A0\u3000', null],
+    ['\u200C\u200D', null],
+    ['\u{E0041}', null],
+    ['A\u00A0B', 'A\u00A0B']
   ])('%j -> %j', (input, out) => expect(cleanText(input)).toBe(out));
 });
 
@@ -51,7 +59,7 @@ describe('parseCreateOrderRequest', () => {
     lines: [{ item_id: 'latte', qty: 1 }],
     pickup_name: '  Siti ',
     note: '',
-    method: 'fpx'
+    method: 'duitnow'
   };
   const codeOf = (b: unknown) => {
     try {
@@ -67,8 +75,18 @@ describe('parseCreateOrderRequest', () => {
       lines: good.lines,
       pickup_name: 'Siti',
       note: null,
-      method: 'fpx'
+      method: 'duitnow',
+      request_id: null,
+      turnstile_token: null
     });
+  });
+
+  it('accepts a checkout request id (UUID, any case) and rejects anything else (Q9)', () => {
+    const id = '3F2B8C1E-6A4D-4F7E-9B0A-1C2D3E4F5A6B';
+    expect(parseCreateOrderRequest({ ...good, request_id: id }).request_id).toBe(id.toLowerCase());
+    for (const bad of ['x', 1, true, {}, '3f2b8c1e6a4d4f7e9b0a1c2d3e4f5a6b', `${id} `]) {
+      expect(codeOf({ ...good, request_id: bad }), String(bad)).toBe('invalid_cart');
+    }
   });
 
   it('rejects prices, bad names, bad notes and cash', () => {

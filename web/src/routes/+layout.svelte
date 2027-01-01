@@ -20,6 +20,7 @@
 <script lang="ts">
   import '../app.css';
   let { children } = $props();
+  document.getElementById('boot')?.remove(); // app.html's "Loading…"
 </script>
 
 {@render children()}

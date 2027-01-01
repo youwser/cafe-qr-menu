@@ -76,6 +76,14 @@ async function mockAuth(page: Page): Promise<AuthMock> {
         body: JSON.stringify(session(email.startsWith('owner') ? 'owner' : null))
       });
     }
+    if (url.pathname === '/auth/v1/user') {
+      return route.fulfill({
+        status: 200,
+        headers: cors,
+        contentType: 'application/json',
+        body: JSON.stringify(session('owner').user)
+      });
+    }
     if (url.pathname === '/auth/v1/logout') {
       m.logouts++;
       return route.fulfill({ status: 204, headers: cors });
@@ -168,4 +176,45 @@ test('E17 control: the owner account does get past sign-in (mocks are not hiding
   await expect(page).toHaveURL(/\/staff$/);
   await expect(page.getByRole('navigation')).toBeVisible();
   await expect.poll(() => m.data.some((r) => r.url().includes('/rest/v1/orders'))).toBe(true);
+});
+
+test('a signed-in iPad cannot open the new-password form by typing the address', async ({
+  page
+}) => {
+  await mockAuth(page);
+  await page.goto('/staff');
+  await page.evaluate(
+    (s) => localStorage.setItem('staff-auth', JSON.stringify(s)),
+    session('owner')
+  );
+  for (const url of ['/staff/login?reset=1', '/staff/login?reset=1#type=recovery']) {
+    await page.goto('about:blank');
+    await page.goto(url);
+    await expect(page.getByTestId('reset-needs-email')).toBeVisible();
+    await expect(page.getByTestId('new-password')).toHaveCount(0);
+  }
+  await page.getByRole('link', { name: 'Back to orders' }).click();
+  await expect(page).toHaveURL(/\/staff$/);
+});
+
+test('the emailed link opens the new-password form, also when already signed in', async ({
+  page
+}) => {
+  await mockAuth(page);
+  const s = session('owner');
+  const hash = new URLSearchParams({
+    access_token: s.access_token,
+    expires_at: String(s.expires_at),
+    expires_in: '3600',
+    refresh_token: s.refresh_token,
+    token_type: 'bearer',
+    type: 'recovery'
+  });
+  await page.goto(`/staff/login?reset=1#${hash}`);
+  await expect(page.getByTestId('new-password')).toBeVisible();
+  const put = page.waitForRequest((r) => r.method() === 'PUT' && r.url().includes('/auth/v1/user'));
+  await page.getByLabel(/New password/).fill('a-new-long-password');
+  await page.getByRole('button', { name: 'Save password' }).click();
+  expect((await put).postDataJSON()).toMatchObject({ password: 'a-new-long-password' });
+  await expect(page).toHaveURL(/\/staff$/);
 });

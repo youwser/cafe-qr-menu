@@ -19,6 +19,10 @@ export interface CheckoutProblem {
   refreshMenu: boolean;
   /** The same request may succeed if simply tried again. */
   retryable: boolean;
+  /** SR-01: retry automatically, soon, with the SAME checkout id (payment being prepared). */
+  sameAttempt?: boolean;
+  /** SR-01: that checkout can no longer be paid: the next tap must use a NEW checkout id. */
+  newAttempt?: boolean;
 }
 
 function lineIndexOf(detail: string | undefined): number | undefined {
@@ -39,8 +43,23 @@ export function describeCheckoutError(e: unknown): CheckoutProblem {
     case 'payment_unavailable':
     case 'internal_error':
       return { ...base, key: 'checkout.paymentUnavailable', retryable: true };
+    case 'payment_pending':
+      return { ...base, key: 'checkout.paymentPending', retryable: true, sameAttempt: true };
+    case 'order_expired':
+      return { ...base, key: 'checkout.expired', retryable: true, newAttempt: true };
+    case 'captcha_failed':
+    case 'captcha_unavailable':
+      return { ...base, key: 'checkout.captcha', retryable: true };
     case 'rate_limited':
-      return { ...base, key: 'checkout.rateLimited' };
+      // "open_orders": too many of this phone's (or network's) orders are still unpaid
+      return {
+        ...base,
+        key: e.detail === 'open_orders' ? 'checkout.openOrders' : 'checkout.rateLimited'
+      };
+    case 'busy':
+      return { ...base, key: 'checkout.busy', retryable: true };
+    case 'shop_closed':
+      return { ...base, key: 'checkout.closed', refreshMenu: true };
     case 'online_paused':
       return { ...base, key: 'menu.paused', refreshMenu: true };
     case 'item_sold_out':

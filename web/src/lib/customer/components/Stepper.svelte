@@ -77,10 +77,10 @@
   output {
     min-width: 16px;
     text-align: center;
-    font-size: 16px;
+    font-size: 1rem;
     font-weight: 600;
   }
   .qstep--sm output {
-    font-size: 15px;
+    font-size: 0.9375rem;
   }
 </style>

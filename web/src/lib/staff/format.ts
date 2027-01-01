@@ -3,6 +3,7 @@
  * Times are shown in the business time zone (settings.timezone, Asia/Kuala_Lumpur),
  * not the iPad's, so they match the server's business day and the CSV export.
  */
+import '#lib/i18n/en-staff.ts';
 import { t, tOr } from '#lib/i18n/index.svelte.ts';
 import type { NormalizedOptions } from '#lib/shared.ts';
 import type { PaymentMethod } from '#lib/status.ts';
@@ -59,6 +60,27 @@ export function minutesSince(since: string | number | Date, now: number): number
   return Math.max(0, Math.floor((now - new Date(since).getTime()) / 60_000));
 }
 
+/** Waiting time since paid (Q12): amber from AGE_WARN_MIN, red from AGE_LATE_MIN. */
+export const AGE_WARN_MIN = 5;
+export const AGE_LATE_MIN = 10;
+
+export type AgeLevel = 'ok' | 'warn' | 'late';
+
+export function ageLevel(since: string, now: number): AgeLevel {
+  const m = minutesSince(since, now);
+  return m >= AGE_LATE_MIN ? 'late' : m >= AGE_WARN_MIN ? 'warn' : 'ok';
+}
+
+/** "2 min ago" · "6 min · waiting" · "12 min · late": the words carry it, not the colour. */
+export function waitLabel(since: string, now: number): string {
+  const level = ageLevel(since, now);
+  if (level === 'ok') return ageLabel(since, now);
+  const m = minutesSince(since, now);
+  const span =
+    m < 60 ? t('board.min', { n: m }) : t('board.hmin', { h: Math.floor(m / 60), m: m % 60 });
+  return t(level === 'late' ? 'board.late' : 'board.waiting', { span });
+}
+
 export function ageLabel(since: string, now: number): string {
   const m = minutesSince(since, now);
   if (m < 1) return t('board.justNow');
@@ -67,7 +89,7 @@ export function ageLabel(since: string, now: number): string {
 }
 
 /**
- * Short option summary for tickets and cards, e.g. "Iced · Large · Sugar 50% · + Oat milk".
+ * Short option summary for tickets and cards, e.g. "Iced · Large · Less sugar · + Oat milk".
  * Defaults (hot, regular, 100% sugar) are shown only when `full` is true, except
  * temperature which baristas always need to see.
  */
@@ -82,7 +104,7 @@ export function optionSummary(
   if (o.size === 'large') out.push(t('opt.large'));
   else if (o.size === 'regular' && opts.full) out.push(t('opt.regular'));
   if (o.sugar !== undefined && (o.sugar !== 100 || opts.full)) {
-    out.push(t('optsum.sugar', { n: o.sugar }));
+    out.push(t(`opt.sugar${o.sugar}`));
   }
   for (const code of o.extras ?? []) out.push(`+ ${tOr(`opt.${code}`, code)}`);
   return out.join(' · ');

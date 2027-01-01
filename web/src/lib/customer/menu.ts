@@ -19,8 +19,12 @@ import {
   type Temp
 } from '#lib/shared.ts';
 import type { CartLine } from '#lib/cart/cart.ts';
+import { matchesTerm, nameRank, searchTerms } from './search.ts';
 
 export type LineOptions = CartLine['options'];
+
+/** "Quick picks" on the empty basket, favourites first (menu ids). */
+export const QUICK_PICKS = ['kopipeng', 'croissant', 'tehtarik', 'currypuff'];
 
 /** Items without any option go straight into the cart from the "+" button. */
 export function needsOptions(item: PricingItem): boolean {
@@ -91,7 +95,7 @@ export function optionChoices(item: PricingItem, options: readonly PricingOption
   return { temps, sizes, sugars, extras };
 }
 
-/** Option summary parts, e.g. ["Iced", "Large", "Sugar 50%", "+ Oat milk"]. */
+/** Option summary parts, e.g. ["Iced", "Large", "Less sugar", "+ Oat milk"]. */
 export function optionParts(
   o: NormalizedOptions | LineOptions,
   label: (kind: 'temp' | 'size' | 'sugar' | 'extra', value: string) => string,
@@ -118,14 +122,34 @@ export function normalize(s: string): string {
 }
 
 export function matchesQuery(
-  item: { name: string; description: string },
+  item: {
+    name: string;
+    description: string;
+    has_temp?: boolean;
+    iced_only?: boolean;
+    has_sugar?: boolean;
+    i18n?: Record<string, { name?: string; description?: string }> | null;
+  },
   query: string,
   categoryName = ''
 ): boolean {
   const q = normalize(query);
   if (!q) return true;
-  const hay = normalize(`${item.name} ${item.description} ${categoryName}`);
-  return q.split(' ').every((word) => hay.includes(word));
+  // the translations too: 拿铁 finds Latte whatever the screen language
+  const other = Object.values(item.i18n ?? {});
+  const names = normalize([item.name, ...other.map((v) => v?.name ?? '')].join(' '));
+  const rest = other.map((v) => v?.description ?? '').join(' ');
+  const all = `${names} ${normalize(`${rest} ${item.description} ${categoryName}`)}`;
+  return searchTerms(q).every((term) => matchesTerm(term, item, names, all));
+}
+
+/** Where a match belongs in the results (0 = its name is what they typed). */
+export function searchRank(
+  item: { name: string; i18n?: Record<string, { name?: string }> | null },
+  query: string
+): number {
+  const names = [item.name, ...Object.values(item.i18n ?? {}).map((v) => v?.name ?? '')];
+  return nameRank(normalize(query), names.map(normalize).filter(Boolean));
 }
 
 /** Display unit price for a cart line, or null if the line can no longer be priced. */
@@ -173,4 +197,13 @@ export function reconcileCart(lines: readonly CartLine[], catalog: PricingCatalo
 /** Cart total in sen for display, skipping lines that cannot be priced. */
 export function cartTotal(lines: readonly CartLine[], catalog: PricingCatalog): number {
   return lines.reduce((sum, l) => sum + (unitPrice(catalog, l) ?? 0) * l.qty, 0);
+}
+
+/** What they would really pay: without the lines that cannot be ordered (sold out, removed). */
+export function payableTotal(lines: readonly CartLine[], catalog: PricingCatalog): number {
+  const bad = new Set(reconcileCart(lines, catalog).map((i) => i.index));
+  return cartTotal(
+    lines.filter((_, i) => !bad.has(i)),
+    catalog
+  );
 }

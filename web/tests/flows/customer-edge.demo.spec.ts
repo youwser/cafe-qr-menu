@@ -103,13 +103,14 @@ test('C14 large text (200 % zoom): no sideways scroll, the whole order can still
   await toCart(page);
   await noSideways(page);
   await fillName(page, 'Big');
+  // At 200 % the pay bar is taller than 40 % of the screen, so it is not pinned (qc2 #2):
+  // Pay is at the end of the page, one scroll away.
+  await page.getByTestId('pay').scrollIntoViewIfNeeded();
   await expect(page.getByTestId('pay')).toBeInViewport();
   await page.getByTestId('pay').click();
-  // The payment page belongs to the gateway (payments are out of scope). The demo's mock
-  // page standing in for it is not built for 200 %: its fixed footer covers its Pay
-  // button, so that one tap is made directly.
+  // The demo's mock gateway page fits 200 % too now (Q11): a real tap on its Pay button.
   await expect(page).toHaveURL(/\/pay\/mock\//);
-  await page.getByTestId('mock-pay').evaluate((b) => (b as HTMLButtonElement).click());
+  await page.getByTestId('mock-pay').click();
   await expect(page).toHaveURL(/\/order\//);
   await expect(page.getByTestId('order-no')).toHaveText('A013');
   await noSideways(page);
@@ -184,7 +185,7 @@ test('E11 order number A999 → the next order is A1000, shown in full on the ph
     .evaluate((el) => el.scrollWidth > el.clientWidth + 1);
   expect(clipped).toBe(false);
   await page.getByTestId('order-more').click();
-  await expect(page.getByTestId('order-pill')).toContainText('#A1000');
+  await expect(page.getByTestId('order-pill').first()).toContainText('#A1000');
   await noSideways(page);
 });
 

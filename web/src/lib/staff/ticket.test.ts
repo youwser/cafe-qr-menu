@@ -1,7 +1,20 @@
 import { describe, expect, it } from 'vitest';
 import { buildCatalog } from '#lib/shared.ts';
 import { DEMO_CATEGORIES, DEMO_ITEMS, DEMO_OPTIONS } from '#lib/demo/menu-data.ts';
-import { defaultSelection, hasChoices, optionsFor, quoteTicket, toWireLines } from './ticket.ts';
+import {
+  defaultSelection,
+  hasChoices,
+  optionsFor,
+  quoteTicket,
+  toWireLines,
+  requestFor,
+  clearSavedTicket,
+  loadTicket,
+  saveTicket,
+  TICKET_KEY,
+  TICKET_TTL_MS,
+  type SavedTicket
+} from './ticket.ts';
 
 const catalog = buildCatalog(DEMO_ITEMS, DEMO_OPTIONS, DEMO_CATEGORIES);
 const item = (id: string) => DEMO_ITEMS.find((i) => i.id === id)!;
@@ -66,5 +79,62 @@ describe('cash ticket', () => {
     expect(q.totalSen).toBe(1100);
     expect(q.error?.code).toBe('item_sold_out');
     expect(quoteTicket([], catalog)).toEqual({ totalSen: 0, lineTotals: [], error: null });
+  });
+});
+
+describe('cash order request id', () => {
+  const lines = [{ item_id: 'latte', qty: 1, options: {}, note: null }];
+  const ticket = { lines, pickupName: 'Ana', note: null };
+
+  it('is kept for a retry of the same ticket (cash received may differ)', () => {
+    const a = requestFor(null, ticket);
+    expect(a.id).toMatch(/^[0-9a-f-]{36}$/);
+    expect(requestFor(a, structuredClone(ticket))).toBe(a);
+  });
+
+  it('is new whenever the lines, name or note change', () => {
+    const a = requestFor(null, ticket);
+    for (const changed of [
+      { ...ticket, lines: [{ ...lines[0]!, qty: 2 }] },
+      { ...ticket, pickupName: 'Bo' },
+      { ...ticket, note: 'no ice' }
+    ]) {
+      expect(requestFor(a, changed).id).not.toBe(a.id);
+    }
+  });
+});
+
+describe('the ticket after a refresh', () => {
+  const store = () => {
+    const m = new Map<string, string>();
+    return {
+      getItem: (k: string) => m.get(k) ?? null,
+      setItem: (k: string, v: string) => void m.set(k, v),
+      removeItem: (k: string) => void m.delete(k)
+    };
+  };
+  const ticket: SavedTicket = {
+    lines: [{ item_id: 'latte', qty: 2, options: { temp: 'iced' }, note: null }],
+    name: 'Mei',
+    note: '',
+    cashReceived: false,
+    request: { id: 'r1', ticket: 't' }
+  };
+  it('comes back whole, request id included, for half an hour', () => {
+    const s = store();
+    saveTicket(ticket, 1000, s);
+    expect(loadTicket(1000 + TICKET_TTL_MS - 1, s)).toEqual(ticket);
+    expect(loadTicket(1000 + TICKET_TTL_MS, s)).toBeNull();
+  });
+  it('is gone once cleared, and survives nonsense', () => {
+    const s = store();
+    saveTicket(ticket, 0, s);
+    saveTicket({ ...ticket, lines: [], name: '' }, 1, s);
+    expect(loadTicket(2, s)).toBeNull();
+    s.setItem(TICKET_KEY, '{oops');
+    expect(loadTicket(2, s)).toBeNull();
+    saveTicket(ticket, 0, s);
+    clearSavedTicket(s);
+    expect(loadTicket(1, s)).toBeNull();
   });
 });

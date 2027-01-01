@@ -14,7 +14,13 @@ import { buildCatalog, priceLines } from '#lib/shared.ts';
 import type { CartLineInput } from '#lib/shared.ts';
 import type { OrderStatus, PaymentMethod } from '#lib/status.ts';
 import { businessDate, DEFAULT_TZ } from '#lib/staff/format.ts';
-import type { BoardItem, BoardOrder, StaffMenuItem } from '#lib/staff/types.ts';
+import type {
+  BoardItem,
+  BoardOrder,
+  ShopDetails,
+  StaffMenuItem,
+  StaffOption
+} from '#lib/staff/types.ts';
 import { DEMO_CATEGORIES, DEMO_ITEMS, DEMO_OPTIONS } from './menu-data.ts';
 
 /** localStorage key (versioned: bump on incompatible shape changes). */
@@ -27,8 +33,14 @@ export interface DemoOrder extends Omit<BoardOrder, 'order_no' | 'business_date'
   business_date: string | null;
   paid_at: string | null;
   public_token: string;
+  /** RT-04: the opaque ref in the (mock) gateway's return link. */
+  return_ref?: string;
   gateway_ref: string | null;
   expires_at: string | null;
+  /** Checkout request id (create-order retries return this order). */
+  request_id?: string | null;
+  /** When Mark paid confirmed the cash (undo window), as in the real table. */
+  cash_paid_at?: string | null;
 }
 
 export interface DemoState {
@@ -37,6 +49,9 @@ export interface DemoState {
   seedDate: string;
   items: StaffMenuItem[];
   settings: { businessName: string; onlinePaused: boolean };
+  /** Extras and shop details once the demo owner has edited them (both apps read them). */
+  options?: StaffOption[];
+  shop?: ShopDetails;
   orders: DemoOrder[];
   /** Order numbers per business day. */
   counters: Record<string, number>;
@@ -108,7 +123,7 @@ const SEED: SeedOrder[] = [
     name: 'Priya',
     minutesAgo: 231,
     status: 'collected',
-    method: 'fpx',
+    method: 'duitnow',
     lines: [
       { item_id: 'matcha', qty: 1, options: { temp: 'iced', extras: ['oat_milk'] } },
       { item_id: 'banana', qty: 1 }
@@ -145,7 +160,7 @@ const SEED: SeedOrder[] = [
     name: 'Jason',
     minutesAgo: 31,
     status: 'ready',
-    method: 'fpx',
+    method: 'duitnow',
     lines: [
       { item_id: 'spanish', qty: 1, options: { temp: 'iced', size: 'large' } },
       { item_id: 'americano', qty: 1 }
@@ -195,7 +210,7 @@ const SEED: SeedOrder[] = [
     name: 'Siti',
     minutesAgo: 2,
     status: 'received',
-    method: 'fpx',
+    method: 'duitnow',
     lines: [
       { item_id: 'gulamelaka', qty: 1, options: { temp: 'iced' } },
       { item_id: 'coldbrew', qty: 1, options: { size: 'large' } },
@@ -242,7 +257,8 @@ export function createDemoDb(opts: DemoDbOptions = {}): DemoDb {
   const tz = DEFAULT_TZ;
   let mem: DemoState | null = null;
 
-  const catalog = (s: DemoState) => buildCatalog(s.items, DEMO_OPTIONS, DEMO_CATEGORIES);
+  const catalog = (s: DemoState) =>
+    buildCatalog(s.items, s.options ?? DEMO_OPTIONS, DEMO_CATEGORIES);
 
   function nextNumber(s: DemoState, at: number): { no: string; date: string } {
     const date = businessDate(at, tz);
@@ -344,6 +360,15 @@ export function createDemoDb(opts: DemoDbOptions = {}): DemoDb {
     return mem;
   }
 
+  /** The state is in storage already (a first visit still has to put it there). */
+  function stored(): boolean {
+    try {
+      return !storage || storage.getItem(DEMO_DB_KEY) !== null;
+    } catch {
+      return true;
+    }
+  }
+
   function save(s: DemoState) {
     mem = s;
     try {
@@ -358,8 +383,10 @@ export function createDemoDb(opts: DemoDbOptions = {}): DemoDb {
     now,
     tx(fn) {
       const s = load();
+      const before = JSON.stringify(s);
       const r = fn(s);
-      save(s);
+      // a plain read must not write: it could undo what another tab saved a moment ago
+      if (JSON.stringify(s) !== before || !stored()) save(s);
       return r;
     },
     read(fn) {

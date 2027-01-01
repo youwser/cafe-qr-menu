@@ -1,24 +1,31 @@
 <script lang="ts">
   // Customer order status. Polls get_order_status every 5 s (STATUS_POLL_MS), pauses
   // while the tab is hidden and refreshes on return, stops at terminal statuses.
-  // The token is only ever sent to get_order_status (Referrer-Policy: no-referrer).
-  import { tick } from 'svelte';
+  // The token is only ever sent to get_order_status and to our own check-payment function
+  // (Referrer-Policy: no-referrer). While the order waits for its payment, the page asks
+  // check-payment to look it up at the gateway in case the webhook is late (paycheck.ts).
+  import { onMount, tick, untrack } from 'svelte';
   import { resolve } from '$app/paths';
   import { page } from '$app/state';
   import { TOKEN_PATTERN } from '#lib/api/public.ts';
-  import { BRAND_FALLBACK, STATUS_POLL_MS } from '#lib/config.ts';
+  import { BRAND_FALLBACK, shopName, STATUS_POLL_MS } from '#lib/config.ts';
   import { loadCustomerApi } from '#lib/customer/api.ts';
+  import { settleBasket } from '#lib/customer/basket.svelte.ts';
+  import { orderTime } from '#lib/customer/when.ts';
   import { cart } from '#lib/customer/cart.svelte.ts';
-  import { optionSummary } from '#lib/customer/labels.ts';
-  import { live } from '#lib/customer/live.svelte.ts';
+  import { optionSummary, statusAnnouncement } from '#lib/customer/labels.ts';
+  import { canLeaveFor } from '#lib/customer/reach.ts';
   import { menuStore } from '#lib/customer/menu.svelte.ts';
-  import { checkoutSignature } from '#lib/customer/persist.ts';
+  import { itemName } from '#lib/customer/names.ts';
+  import { createPayCheck } from '#lib/customer/paycheck.ts';
   import { recentOrders } from '#lib/customer/recent.svelte.ts';
   import type { OrderStatusView } from '#lib/customer/types.ts';
   import { t, tn } from '#lib/i18n/index.svelte.ts';
-  import { cleanText, formatSen } from '#lib/shared.ts';
+  import { formatSen } from '#lib/shared.ts';
   import { isTerminal, type OrderStatus } from '#lib/status.ts';
   import { poll } from '#lib/util/poll.ts';
+  import LangSelect from '#lib/customer/components/LangSelect.svelte';
+  import ContactButtons from '#lib/customer/components/ContactButtons.svelte';
   import Icon from '#lib/customer/components/Icon.svelte';
   import Steps from '#lib/customer/components/Steps.svelte';
   import StatusTracker from '#lib/customer/components/StatusTracker.svelte';
@@ -38,8 +45,17 @@
     return /^(.*?)\s*\(.*\)\s*$/.exec(n)?.[1] || n;
   });
   const count = $derived(order ? order.items.reduce((n, l) => n + l.qty, 0) : 0);
+  /** Orders store the original name: show the menu's translation where it has one. */
+  const lineName = (stored: string) => {
+    const item = menuStore.menu?.items.find((i) => i.name === stored);
+    return item ? itemName(item) : stored;
+  };
   const names = $derived(
-    order ? order.items.map((l) => (l.qty > 1 ? `${l.qty} ${l.name}` : l.name)).join(', ') : ''
+    order
+      ? order.items
+          .map((l) => (l.qty > 1 ? `${l.qty} ${lineName(l.name)}` : lineName(l.name)))
+          .join(', ')
+      : ''
   );
 
   const rec = $derived(recentOrders.list.find((r) => r.token === token) ?? null);
@@ -63,33 +79,26 @@
   );
 
   /** Back to the gateway page we were given for this order (http(s) only). */
-  function continuePay(url: string) {
+  async function continuePay(url: string) {
+    if (!(await canLeaveFor(url, window.location.href))) {
+      offline = true; // the next successful poll clears it
+      return;
+    }
     const u = new URL(url, window.location.href);
     if (u.protocol === 'https:' || u.protocol === 'http:') window.location.assign(u.href);
-  }
-
-  /** The cart on this phone is exactly what this (now paid) order contained. */
-  function cartIsThisOrder(sig: string): boolean {
-    return (
-      cart.lines.length > 0 &&
-      checkoutSignature({
-        lines: cart.lines,
-        pickup_name: cleanText(cart.pickupName) ?? '',
-        note: cleanText(cart.note),
-        method: cart.method
-      }) === sig
-    );
   }
 
   async function apply(tk: string, o: OrderStatusView) {
     const prev = order?.status ?? null;
     order = o;
     recentOrders.update(tk, { orderNo: o.order_no, status: o.status });
-    const r = recentOrders.get(tk);
-    if (PAID.includes(o.status) && r && cartIsThisOrder(r.signature)) cart.clearOrder();
+    settleBasket(tk);
+    // the customer is looking at this order: the basket notice has nothing left to say
+    if (recentOrders.get(tk)?.basket === 'removed' && !cart.lines.length) {
+      recentOrders.mark(tk, 'settled');
+    }
 
     if (prev === o.status) return;
-    if (prev !== null) live.announce(`${t(`status.${o.status}`)}. ${t(`statusMsg.${o.status}`)}`);
     if (o.status === 'ready' && prev !== null) {
       // gentle buzz where supported (Android); iOS Safari ignores it
       try {
@@ -104,6 +113,9 @@
     }
   }
 
+  // the truck's number, for Call / WhatsApp
+  onMount(() => void menuStore.ensureFresh());
+
   $effect(() => {
     const tk = token;
     order = null;
@@ -117,6 +129,11 @@
     let stop: (() => void) | null = null;
     let done = false;
     let alive = true;
+    const check = createPayCheck({
+      // untracked: this effect must not restart when the recent-orders list changes
+      createdAt: untrack(() => recentOrders.get(tk)?.createdAt) ?? Date.now(),
+      ask: async () => (await loadCustomerApi()).checkPayment({ token: tk })
+    });
 
     const task = async () => {
       const api = await loadCustomerApi();
@@ -124,7 +141,7 @@
         notConfigured = true;
         return { done: true };
       }
-      const o = await api.getOrderStatus(tk);
+      let o = await api.getOrderStatus(tk);
       if (!alive) return { done: true };
       offline = false;
       if (!o) {
@@ -132,9 +149,14 @@
         done = true;
         return { done: true };
       }
+      // webhook late or lost? the server asks the gateway (bounded on both sides)
+      if (o.status === 'awaiting_payment' && (await check.maybe())) {
+        o = (await api.getOrderStatus(tk)) ?? o;
+        if (!alive) return { done: true };
+      }
       await apply(tk, o);
-      done = isTerminal(o.status);
-      return { done };
+      done = isTerminal(o.status) && o.status !== 'expired';
+      return { done: isTerminal(o.status) };
     };
     const start = () => {
       stop?.();
@@ -168,7 +190,9 @@
   });
 </script>
 
-<svelte:head><title>{title}</title></svelte:head>
+<svelte:head
+  ><title>{title} · {shopName(menuStore.menu?.settings?.business_name)}</title></svelte:head
+>
 
 <main
   class="cust st"
@@ -185,6 +209,7 @@
           : t('order.notPaid')}
       </span>
     {/if}
+    <span class="lang"><LangSelect /></span>
   </div>
 
   {#if step}<Steps current={step} />{/if}
@@ -199,9 +224,10 @@
   {:else if !order}
     <p class="state" aria-busy="true">{t('app.loading')}</p>
   {:else}
-    <!-- one polite live region for the status (CU-3/CU-5); the visible copy below -->
+    <!-- the ONE live region for the status (CU-3/CU-5): it alone announces a change, so
+         nothing is said twice; the visible copy below -->
     <p class="sr-only" role="status" aria-live="polite" data-testid="status-line">
-      {t(`status.${order.status}`)}. {t(`statusMsg.${order.status}`)}
+      {statusAnnouncement(order.status)}
     </p>
 
     {#if order.status === 'ready'}
@@ -361,7 +387,27 @@
           </div>
           <p>{names}</p>
         </div>
-        {#if order.status === 'expired'}<p class="fine">{t('order.latePaid')}</p>{/if}
+        <div class="slip" data-testid="truck-slip">
+          <p><b>{t('slip.title')}</b></p>
+          <dl>
+            <dt>{t('slip.name')}</dt>
+            <dd>{order.pickup_name}</dd>
+            <dt>{t('slip.amount')}</dt>
+            <dd>{formatSen(order.total_sen)}</dd>
+            {#if rec}
+              <dt>{t('slip.time')}</dt>
+              <dd>
+                {orderTime(
+                  rec.createdAt,
+                  menuStore.menu?.settings?.timezone || 'Asia/Kuala_Lumpur'
+                )}
+              </dd>
+            {/if}
+            <dt>{t('slip.method')}</dt>
+            <dd>{t(`method.${order.method}`)}</dd>
+          </dl>
+          <p class="slip__fine">{t('slip.receipt')}</p>
+        </div>
       </div>
     {/if}
 
@@ -370,6 +416,9 @@
     {/if}
 
     <div class="foot">
+      <div class="contact">
+        <ContactButtons phone={menuStore.menu?.settings?.contact_phone} testid="order-contact" />
+      </div>
       {#if paid}
         {#if order.status === 'ready'}
           <div class="sumrow">
@@ -397,7 +446,7 @@
               {@const opts = optionSummary(line.options)}
               <li>
                 <span>
-                  {line.qty} × {line.name}
+                  {line.qty} × {lineName(line.name)}
                   {#if opts}<small>{opts}</small>{/if}
                   {#if line.note}<small>“{line.note}”</small>{/if}
                 </span>
@@ -455,6 +504,17 @@
     display: flex;
     flex-direction: column;
     padding-bottom: calc(24px + var(--safe-b));
+  }
+  .crow {
+    flex-wrap: wrap;
+  }
+  /* brand and language on the first line, the payment state under them */
+  .lang {
+    margin-left: auto;
+  }
+  .crow__aside {
+    order: 1;
+    flex: 1 0 100%;
   }
   .st.is-ready {
     background: var(--sage-bg);
@@ -576,7 +636,7 @@
   }
   .no {
     margin-top: 6px;
-    font-size: 72px;
+    font-size: min(4.5rem, 23vw);
     line-height: 1;
     letter-spacing: 0.06em;
   }
@@ -589,31 +649,31 @@
     max-width: 320px;
     margin: 20px auto 0;
     font-family: var(--font-head);
-    font-size: 22px;
+    font-size: 1.375rem;
     font-weight: 700;
     line-height: 1.3;
     text-wrap: balance;
   }
   .now--sm {
     margin-top: 14px;
-    font-size: 19px;
+    font-size: 1.1875rem;
   }
   .sub {
     max-width: 280px;
     margin: 6px auto 0;
-    font-size: 14px;
+    font-size: 0.875rem;
     line-height: 1.55;
     color: var(--ink2);
   }
   .sub--wide {
     max-width: 300px;
     margin-top: 12px;
-    font-size: 15px;
+    font-size: 0.9375rem;
     line-height: 1.6;
   }
   .title {
     margin-top: 44px;
-    font-size: 28px;
+    font-size: 1.75rem;
     line-height: 1.3;
   }
   .cancel__l {
@@ -690,12 +750,12 @@
     display: flex;
     justify-content: space-between;
     gap: 12px;
-    font-size: 15px;
+    font-size: 0.9375rem;
     font-weight: 600;
   }
   .card p {
     margin-top: 4px;
-    font-size: 14px;
+    font-size: 0.875rem;
     line-height: 1.5;
     color: var(--ink2);
   }
@@ -710,20 +770,20 @@
     display: flex;
     justify-content: space-between;
     gap: 12px;
-    font-size: 14px;
+    font-size: 0.875rem;
   }
   .items__row b {
     font-weight: 600;
   }
   .items p {
     margin-top: 4px;
-    font-size: 13px;
+    font-size: 0.8125rem;
     color: var(--ink2);
   }
   .fine {
     max-width: 300px;
     margin: 24px auto 0;
-    font-size: 13px;
+    font-size: 0.8125rem;
     line-height: 1.55;
     color: var(--ink2);
     text-align: center;
@@ -788,16 +848,16 @@
   }
   .no--big {
     margin-top: 8px;
-    font-size: 88px;
+    font-size: min(5.5rem, 23vw);
   }
   .is-ready .now {
     margin-top: 22px;
-    font-size: 24px;
+    font-size: 1.5rem;
   }
   .is-ready .sub {
     max-width: 270px;
     margin-top: 8px;
-    font-size: 15px;
+    font-size: 0.9375rem;
     color: var(--moss-2);
   }
   .up2 {
@@ -821,7 +881,7 @@
     padding: 0 4px;
     border-top: 1px solid var(--line);
     border-bottom: 1px solid var(--line);
-    font-size: 14px;
+    font-size: 0.875rem;
     text-align: left;
   }
   .is-ready .sumrow {
@@ -845,12 +905,12 @@
     justify-content: space-between;
     gap: 12px;
     padding: 10px 4px;
-    font-size: 14px;
+    font-size: 0.875rem;
     border-bottom: 1px solid var(--line);
   }
   .lines small {
     display: block;
-    font-size: 13px;
+    font-size: 0.8125rem;
     color: var(--ink2);
   }
   .is-ready .pbtn--text {
@@ -858,5 +918,43 @@
   }
   .back {
     color: var(--label);
+  }
+  .contact :global(.acts) {
+    justify-content: center;
+    margin: 0 0 8px;
+  }
+  .contact:empty {
+    display: none;
+  }
+  .slip {
+    align-self: stretch;
+    margin-top: 20px;
+    padding: 16px 20px;
+    border: 2px dashed var(--stroke);
+    border-radius: 20px;
+    background: var(--surface);
+    text-align: left;
+    font-size: 0.9375rem;
+  }
+  .slip dl {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 6px 16px;
+    margin: 10px 0 0;
+  }
+  .slip dt {
+    color: var(--ink2);
+  }
+  .slip dd {
+    margin: 0;
+    text-align: right;
+    font-size: 1.125rem;
+    font-weight: 700;
+    overflow-wrap: anywhere;
+  }
+  .slip__fine {
+    margin-top: 10px;
+    font-size: 0.8125rem;
+    color: var(--ink2);
   }
 </style>

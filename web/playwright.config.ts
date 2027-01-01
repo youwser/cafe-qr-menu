@@ -23,7 +23,8 @@ function device(name: keyof typeof devices): Project['use'] {
   };
 }
 
-const PORT = 4173;
+// PW_PORT: run beside another server already using 4173.
+const PORT = Number(process.env.PW_PORT ?? 4173);
 
 export default defineConfig({
   testDir: 'tests/e2e',

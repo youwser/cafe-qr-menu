@@ -56,7 +56,7 @@
     min-height: 56px;
     padding: 0 4px 0 8px;
     border-radius: var(--pill);
-    font-size: 14px;
+    font-size: 0.875rem;
     color: var(--ink2);
     flex: none;
   }
@@ -66,7 +66,7 @@
     gap: 8px;
   }
   .switch--big .switch__on {
-    font-size: 15px;
+    font-size: 0.9375rem;
     font-weight: 600;
     color: var(--moss-2);
   }
@@ -78,7 +78,7 @@
     border-radius: var(--pill);
     background: var(--line);
     color: var(--ink);
-    font-size: 13px;
+    font-size: 0.8125rem;
     font-weight: 600;
   }
   .switch__track {

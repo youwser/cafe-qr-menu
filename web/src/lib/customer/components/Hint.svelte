@@ -41,7 +41,7 @@
   p {
     flex: 1;
     min-width: 0;
-    font-size: 14px;
+    font-size: 0.875rem;
     line-height: 1.45;
     color: var(--ink);
   }

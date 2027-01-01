@@ -33,7 +33,7 @@
     align-items: center;
     gap: 6px 8px;
     margin: 14px var(--gutter) 0;
-    font-size: 13px;
+    font-size: 0.8125rem;
     line-height: 1.3;
     color: var(--ink2);
   }
@@ -49,16 +49,17 @@
     width: 18px;
     height: 1px;
     margin-right: 1px;
-    background: var(--control);
+    background: var(--off);
   }
   .n {
-    width: 20px;
-    height: 20px;
+    flex: none;
+    width: 1.25rem; /* grows with the text, so the number stays inside its circle */
+    height: 1.25rem;
     display: grid;
     place-items: center;
     border: 1px solid var(--control);
     border-radius: 50%;
-    font-size: 13px;
+    font-size: 0.8125rem;
     font-weight: 600;
     line-height: 1;
   }
@@ -75,5 +76,26 @@
     border-color: var(--ink);
     background: var(--ink);
     color: var(--surface);
+  }
+  /* very narrow for the text size: one row of numbers, only the current step named, so
+     the page heading stays clear of the pinned Pay bar */
+  @media (max-width: 12rem) {
+    .steps {
+      gap: 4px;
+    }
+    li {
+      gap: 5px;
+    }
+    li + li::before {
+      content: none;
+    }
+    li:not(.is-now) .l {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
   }
 </style>

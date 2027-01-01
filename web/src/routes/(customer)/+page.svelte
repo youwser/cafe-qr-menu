@@ -5,34 +5,48 @@
   // and the tabs and featured card step aside. A failed load shows the offline screen,
   // which retries by itself when the connection comes back.
   import { onMount, tick } from 'svelte';
-  import { resolve } from '$app/paths';
-  import { BRAND_FALLBACK } from '#lib/config.ts';
-  import { loadCustomerApi } from '#lib/customer/api.ts';
+  import { preloadCode } from '$app/navigation';
+  import { BRAND_FALLBACK, shopName } from '#lib/config.ts';
+  import { refreshOrders, watchUnpaid } from '#lib/customer/basket.svelte.ts';
+  import ClosedBanner from '#lib/customer/components/ClosedBanner.svelte';
+  import PaidNotice from '#lib/customer/components/PaidNotice.svelte';
   import { cart } from '#lib/customer/cart.svelte.ts';
   import { addedMessage } from '#lib/customer/labels.ts';
   import { buzz, live } from '#lib/customer/live.svelte.ts';
-  import { cartTotal, defaultOptions, matchesQuery, needsOptions } from '#lib/customer/menu.ts';
+  import {
+    defaultOptions,
+    matchesQuery,
+    needsOptions,
+    payableTotal,
+    searchRank
+  } from '#lib/customer/menu.ts';
   import { menuStore } from '#lib/customer/menu.svelte.ts';
+  import { itemName, nameIn, type NameI18n } from '#lib/customer/names.ts';
   import { recentOrders } from '#lib/customer/recent.svelte.ts';
   import { onResume } from '#lib/customer/resume.ts';
   import { blocked, settle } from '#lib/customer/tapguard.ts';
   import type { MenuItem } from '#lib/customer/types.ts';
   import type { CartLine } from '#lib/cart/cart.ts';
-  import { t, tn, tOr } from '#lib/i18n/index.svelte.ts';
+  import { locale, t, tn, tOr } from '#lib/i18n/index.svelte.ts';
   import { pluralKey } from '#lib/i18n/translate.ts';
   import { formatSen } from '#lib/shared.ts';
-  import { isTerminal } from '#lib/status.ts';
   import Banner from '#lib/customer/components/Banner.svelte';
+  import AboutSheet from '#lib/customer/components/AboutSheet.svelte';
   import BrandHeader from '#lib/customer/components/BrandHeader.svelte';
+  import LegalLinks from '#lib/customer/components/LegalLinks.svelte';
+  import SellerInfo from '#lib/customer/components/SellerInfo.svelte';
   import CartBar from '#lib/customer/components/CartBar.svelte';
   import FeaturedCard from '#lib/customer/components/FeaturedCard.svelte';
   import Hint from '#lib/customer/components/Hint.svelte';
   import { firstVisit } from '#lib/customer/hints.ts';
   import OfflineState from '#lib/customer/components/OfflineState.svelte';
   import CategoryTabs from '#lib/customer/components/CategoryTabs.svelte';
-  import Icon from '#lib/customer/components/Icon.svelte';
   import ItemRow from '#lib/customer/components/ItemRow.svelte';
   import ItemSheet from '#lib/customer/components/ItemSheet.svelte';
+  import OrderPill from '#lib/customer/components/OrderPill.svelte';
+  import PopularRow from '#lib/customer/components/PopularRow.svelte';
+  import MenuSkeleton from '#lib/customer/components/MenuSkeleton.svelte';
+  import MenuFreshness from '#lib/customer/components/MenuFreshness.svelte';
   import SearchBox from '#lib/customer/components/SearchBox.svelte';
 
   let q = $state('');
@@ -41,15 +55,32 @@
   let online = $state(true);
   /** First visit on this phone: one-line tip above the menu (shown once). */
   let menuTip = $state(firstVisit('menu'));
+  let aboutOpen = $state(false);
 
   /** The owner features a drink by putting it in this category ("This week" card). */
   const FEATURED_CATEGORY = 'special';
 
   const menu = $derived(menuStore.menu);
   const brand = $derived(menu?.settings?.business_name ?? BRAND_FALLBACK);
-  const catLabel = (c: { id: string; name: string }) => tOr(`cat.${c.id}`, c.name);
+  // business info for the About sheet: only fields that are set (Q7)
+  const info = $derived.by(() => {
+    const s = menu?.settings;
+    return {
+      halal_status: s?.halal_status ?? null,
+      halal_cert_no: s?.halal_cert_no ?? null,
+      opening_hours: s?.opening_hours ?? null,
+      location: s?.location ?? null,
+      location_url: s?.location_url ?? null,
+      contact_phone: s?.contact_phone ?? null
+    };
+  });
+  const hasInfo = $derived(Object.entries(info).some(([k, v]) => k !== 'halal_status' && !!v));
+  const catLabel = (c: { id: string; name: string; name_i18n?: NameI18n }) => {
+    const own = nameIn(locale(), c.name, c.name_i18n);
+    return own !== c.name ? own : tOr(`cat.${c.id}`, c.name);
+  };
 
-  const sections = $derived(
+  const matching = $derived(
     (menu?.categories ?? [])
       .map((c) => ({
         id: c.id,
@@ -60,12 +91,28 @@
       }))
       .filter((s) => s.items.length > 0)
   );
+  // searching: the drink they named comes first, and so does its category
+  const sections = $derived.by(() => {
+    if (!q.trim()) return matching;
+    return matching
+      .map((s) => {
+        const ranked = s.items.map((item) => ({ item, rank: searchRank(item, q) }));
+        ranked.sort((a, b) => a.rank - b.rank);
+        return { ...s, items: ranked.map((r) => r.item), best: ranked[0]!.rank };
+      })
+      .sort((a, b) => a.best - b.best);
+  });
 
   const searching = $derived(q.trim().length > 0);
   const featured = $derived(
     searching
       ? undefined
       : menu?.items.find((i) => i.category_id === FEATURED_CATEGORY && !i.sold_out)
+  );
+
+  /** "Popular" row: the owner's starred items that can be ordered now, in menu order. */
+  const popularRow = $derived(
+    searching ? [] : (menu?.items ?? []).filter((i) => i.featured && !i.sold_out)
   );
 
   const resultCount = $derived(sections.reduce((n, s) => n + s.items.length, 0));
@@ -75,7 +122,9 @@
     POPULAR.map((id) => menuStore.byId.get(id)).filter((i): i is MenuItem => !!i && !i.sold_out)
   );
 
-  const total = $derived(menuStore.catalog ? cartTotal(cart.lines, menuStore.catalog) : 0);
+  const total = $derived(menuStore.catalog ? payableTotal(cart.lines, menuStore.catalog) : 0);
+  /** The cached menu is on screen: browse only until the fresh one lands (QC4-2). */
+  const hold = $derived(menuStore.stale);
   const pill = $derived(recentOrders.pill);
 
   // ---- scroll-spy --------------------------------------------------------------
@@ -110,6 +159,27 @@
   }
 
   // ---- add to cart ---------------------------------------------------------------
+  /**
+   * The toast docks on the cart bar and the bar grows upwards for a moment (Q6): if the
+   * row just tapped would end up under it, move the page up so the row stays in view.
+   */
+  async function keepRowClear(itemId: string) {
+    await tick();
+    const row = document.querySelector(`li[data-item-id="${CSS.escape(itemId)}"]`);
+    if (!row) return;
+    const dock = document.querySelector('[data-testid="bottom-bar"] [data-testid="toast"]');
+    const bar = document.querySelector('[data-testid="cart-bar"]');
+    const top = (dock ?? bar)?.getBoundingClientRect().top;
+    if (top === undefined) return;
+    const r = row.getBoundingClientRect();
+    const over = r.bottom - (top - 8);
+    // only a row the customer can see right now (not one far below or under the bar)
+    if (over > 0 && r.top < top && r.top - over >= 0) {
+      settle(); // the rows move under the finger
+      window.scrollBy({ top: over, behavior: 'instant' });
+    }
+  }
+
   function addLine(line: CartLine, name: string) {
     const first = cart.count === 0;
     const r = cart.add(line);
@@ -132,15 +202,21 @@
   function open(item: MenuItem) {
     if (blocked()) return;
     if (item.sold_out) {
-      live.showToast(t('menu.isSoldOut', { name: item.name }));
+      live.showToast(t('menu.isSoldOut', { name: itemName(item) }));
       return;
     }
     sheetItem = item;
   }
 
-  function quickAdd(item: MenuItem) {
-    if (item.sold_out || blocked()) return;
-    addLine({ item_id: item.id, qty: 1, options: defaultOptions(item), note: null }, item.name);
+  function quickAdd(item: MenuItem, opts: { fromRow?: boolean } = { fromRow: true }): boolean {
+    if (item.sold_out || menuStore.paused || hold || blocked()) return false;
+    const ok = addLine(
+      { item_id: item.id, qty: 1, options: defaultOptions(item), note: null },
+      itemName(item)
+    );
+    // only the menu row can end up under the cart bar (the Popular strip is at the top)
+    if (ok && opts.fromRow) void keepRowClear(item.id);
+    return ok;
   }
 
   /** "−" on a menu row: one less of the most recently added line of that item. */
@@ -154,8 +230,9 @@
     const removing = cart.lines[i]!.qty === 1;
     cart.change(i, -1);
     if (removing) settle(); // the pill turns back into "+" under the finger
-    const msg = t('menu.removedOne', { name: item.name });
+    const msg = t('menu.removedOne', { name: itemName(item) });
     live.showToast(msg);
+    void keepRowClear(item.id);
     live.announce(
       cart.count ? `${msg}. ${tn('cart.items', cart.count)}, ${formatSen(total)}` : msg
     );
@@ -163,27 +240,25 @@
 
   async function submitSheet(line: CartLine) {
     const item = sheetItem;
-    if (!item) return;
-    if (addLine(line, item.name)) sheetItem = null;
+    if (!item || menuStore.paused || hold) return;
+    if (addLine(line, itemName(item))) sheetItem = null;
     await tick();
   }
 
-  // ---- "your order" pill -----------------------------------------------------------
-  async function refreshPill() {
-    const latest = recentOrders.list.find((r) => !isTerminal(r.status));
-    if (!latest) return;
-    try {
-      const api = await loadCustomerApi();
-      const o = await api.getOrderStatus(latest.token);
-      if (o) recentOrders.update(latest.token, { orderNo: o.order_no, status: o.status });
-    } catch {
-      /* keep the last known status */
-    }
-  }
+  // ---- offline: the pages a tap is likely to open next are fetched ahead ------------
+  // ("View order" on a weak signal must not end on an error page). Only once there is
+  // something to view, so a first visit downloads nothing extra.
+  $effect(() => {
+    if (cart.count > 0) void preloadCode('/(customer)/cart').catch(() => {});
+  });
+  $effect(() => {
+    if (pill) void preloadCode('/(customer)/order/[token]').catch(() => {});
+  });
 
   onMount(() => {
     void menuStore.ensureFresh();
-    void refreshPill();
+    void refreshOrders();
+    const stopWatch = watchUnpaid();
     let raf = 0;
     const onScroll = () => {
       cancelAnimationFrame(raf);
@@ -194,17 +269,20 @@
     const onOnline = () => {
       online = true;
       if (menuStore.failed) void menuStore.load(); // "we'll reconnect automatically"
+      void refreshOrders();
     };
     const onOffline = () => (online = false);
     window.addEventListener('online', onOnline);
     window.addEventListener('offline', onOffline);
     const stopResume = onResume(() => {
       void menuStore.load();
-      void refreshPill();
-      recentOrders.reload();
-      cart.reload();
+      cart.sync();
+      void refreshOrders();
     });
+    const stopLive = menuStore.liveWhileVisible();
     return () => {
+      stopLive();
+      stopWatch();
       window.removeEventListener('scroll', onScroll);
       window.removeEventListener('online', onOnline);
       window.removeEventListener('offline', onOffline);
@@ -214,13 +292,15 @@
   });
 </script>
 
-<svelte:head><title>{brand}</title></svelte:head>
+<svelte:head><title>{shopName(brand)}</title></svelte:head>
 
 <main class="cust">
   <BrandHeader
     name={brand}
     paused={menu && !menuStore.failed ? menuStore.paused : null}
-    offline={menuStore.failed && !online}
+    offline={(menuStore.failed || menuStore.stale) && !online}
+    closed={menuStore.closed}
+    onabout={hasInfo && !menuStore.failed ? () => (aboutOpen = true) : undefined}
   />
 
   {#if menuStore.notConfigured}
@@ -233,42 +313,55 @@
       onretry={() => menuStore.load()}
     />
   {:else if !menu}
-    <p class="state" aria-busy="true">{t('app.loading')}</p>
+    <MenuSkeleton />
   {:else}
     {#if menuStore.paused}
       <div class="pad">
-        <Banner icon="clock" tone="info" title={t('menu.pausedTitle')} testid="paused-banner">
+        <Banner icon="pause" tone="info" title={t('menu.pausedTitle')} testid="paused-banner">
           {t('menu.paused')}
         </Banner>
       </div>
     {/if}
 
+    {#if !menuStore.paused && menuStore.closed}
+      <div class="pad"><ClosedBanner /></div>
+    {/if}
+    <div class="paidslot"><PaidNotice /></div>
+    {#if cart.old !== null}
+      <!-- rare, so not part of the first load; if it cannot load, the cart page still asks -->
+      {#await import('#lib/customer/components/OldBasket.svelte') then m}
+        <div class="pad"><m.default /></div>
+      {:catch}<!-- offline -->{/await}
+    {/if}
+
+    <MenuFreshness />
+
     <SearchBox bind:value={q} />
 
-    {#if menuTip && !searching}
-      <div class="tip">
-        <Hint text={t('hint.menu')} testid="hint-menu" ondismiss={() => (menuTip = false)} />
-      </div>
-    {/if}
-
-    {#if pill && !searching}
-      <a
-        class="pill"
-        href={resolve('/(customer)/order/[token]', { token: pill.token })}
-        data-testid="order-pill"
-      >
-        <span class="dot dot--live" aria-hidden="true"></span>
-        <span class="pill__t"
-          >{t('menu.pill', { no: `#${pill.orderNo}`, status: t(`status.${pill.status}`) })}</span
-        >
-        <Icon name="next" size={16} stroke={2} />
-      </a>
-    {/if}
+    {#if pill && !searching}<div class="pillrow"><OrderPill /></div>{/if}
 
     {#if searching && resultCount > 0}
       <p class="results" aria-live="polite" data-testid="result-count">
         {t(pluralKey('menu.results', resultCount), { n: resultCount, q: q.trim() })}
       </p>
+    {/if}
+
+    {#if popularRow.length}
+      <PopularRow
+        items={popularRow}
+        browse={menuStore.paused}
+        {hold}
+        onopen={open}
+        onadd={(i) => quickAdd(i, { fromRow: false })}
+      />
+    {/if}
+
+    <!-- after the Popular row (whose Add uses the defaults shown on each card): the tip
+         is about the menu list below -->
+    {#if menuTip && !searching && !menuStore.paused}
+      <div class="tip">
+        <Hint text={t('hint.menu')} testid="hint-menu" ondismiss={() => (menuTip = false)} />
+      </div>
     {/if}
 
     {#if !searching}
@@ -278,6 +371,8 @@
     {#if featured}
       <FeaturedCard
         item={featured}
+        browse={menuStore.paused}
+        {hold}
         quickAdd={!needsOptions(featured)}
         onopen={open}
         onadd={quickAdd}
@@ -301,6 +396,8 @@
               {item}
               {q}
               inCart={cart.qtyOf(item.id)}
+              browse={menuStore.paused}
+              {hold}
               quickAdd={!needsOptions(item)}
               onopen={open}
               onadd={quickAdd}
@@ -351,7 +448,7 @@
                     onclick={() => {
                       q = '';
                       open(p);
-                    }}>{p.name}</button
+                    }}>{itemName(p)}</button
                   >
                 </li>
               {/each}
@@ -361,7 +458,16 @@
       {/if}
     {/each}
 
-    {#if !searching && sections.length}<p class="foot">{t('menu.footer')}</p>{/if}
+    {#if !searching && sections.length}
+      <p class="foot">{t('menu.footer')}</p>
+      <p class="foot foot--more" data-testid="allergen-note">{t('menu.allergens')}</p>
+    {/if}
+    {#if !searching}
+      <footer class="foot" data-testid="site-foot">
+        <SellerInfo name={menu.settings?.business_name} phone={menu.settings?.contact_phone} />
+        <LegalLinks />
+      </footer>
+    {/if}
   {/if}
 </main>
 
@@ -370,47 +476,45 @@
   <CartBar count={cart.count} totalSen={total} paused={!!menu && menuStore.paused} />
 {/if}
 
+{#if hasInfo}
+  <AboutSheet
+    open={aboutOpen}
+    name={brand.replace(/\s*\(.*\)\s*$/, '') || brand}
+    {info}
+    seller={menu?.settings?.business_name ?? null}
+    sample={menuStore.demo}
+    onclose={() => (aboutOpen = false)}
+  />
+{/if}
+
 {#if menuStore.catalog && menu}
   <ItemSheet
     item={sheetItem}
     catalog={menuStore.catalog}
     options={menu.options}
+    paused={menuStore.paused}
+    {hold}
     onclose={() => (sheetItem = null)}
     onsubmit={submitSheet}
   />
 {/if}
 
 <style>
+  .paidslot :global(.paid) {
+    margin: 16px var(--gutter) 0;
+  }
   .pad {
     padding: 24px var(--gutter) 0;
   }
   .tip {
     padding: 14px var(--gutter) 0;
   }
-  .state {
-    margin: 24px var(--gutter);
-    color: var(--ink2);
-  }
-  .pill {
+  .pillrow {
     margin: 16px var(--gutter) 0;
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    min-height: 52px;
-    padding: 8px 20px;
-    border-radius: var(--pill);
-    background: var(--surface);
-    box-shadow: var(--shadow-soft);
-    font-size: 15px;
-    font-weight: 500;
-    text-decoration: none;
-  }
-  .pill__t {
-    flex: 1;
   }
   .results {
     margin: 30px var(--gutter) 0;
-    font-size: 14px;
+    font-size: 0.875rem;
     color: var(--ink2);
   }
   .msec {
@@ -429,11 +533,11 @@
     padding-bottom: 8px;
   }
   .msec__t {
-    font-size: 19px;
+    font-size: 1.1875rem;
     line-height: 1.3;
   }
   .msec__n {
-    font-size: 13px;
+    font-size: 0.8125rem;
     color: var(--ink2);
   }
   .noresults {
@@ -463,14 +567,14 @@
   }
   .noresults h2.head {
     margin-top: 36px;
-    font-size: 24px;
+    font-size: 1.5rem;
     line-height: 1.3;
     overflow-wrap: anywhere;
   }
   .noresults p {
     max-width: 290px;
     margin-top: 10px;
-    font-size: 15px;
+    font-size: 0.9375rem;
     line-height: 1.6;
     color: var(--ink2);
   }
@@ -496,11 +600,15 @@
     border: 1px solid var(--control);
     border-radius: var(--pill);
     background: var(--surface);
-    font-size: 14px;
+    font-size: 0.875rem;
+  }
+  .foot.foot--more {
+    padding-top: 0;
+    margin-top: 4px;
   }
   .foot {
     padding: 28px var(--gutter) 0;
-    font-size: 14px;
+    font-size: 0.875rem;
     color: var(--ink2);
   }
 </style>

@@ -28,9 +28,14 @@ export const ORDER_ERROR_CODES = [
   'invalid_method',
   'invalid_gateway',
   'online_paused',
+  'shop_closed',
   'rate_limited',
+  'busy',
   'invalid_transition',
-  'stale_status'
+  'stale_status',
+  'order_expired',
+  'invalid_menu_item',
+  'invalid_settings'
 ] as const;
 
 export type OrderErrorCode = (typeof ORDER_ERROR_CODES)[number];
@@ -56,14 +61,19 @@ const CONTROL_CHARS = /[\u0000-\u001f\u007f-\u009f\u2028\u2029]/g;
 /**
  * Invisible / direction-override characters (security review SEC-04): zero-width
  * space, LRM/RLM, bidi embeddings/overrides/isolates, word joiner + invisible
- * operators, BOM. ZWJ/ZWNJ (U+200C/U+200D) are kept for emoji and Indic scripts.
+ * operators, BOM; plus fillers that look blank (soft hyphen, Hangul fillers, blank
+ * braille). ZWJ/ZWNJ (U+200C/U+200D) are kept for emoji and Indic scripts.
  */
-const INVISIBLE_CHARS = /[\u200B\u200E\u200F\u202A-\u202E\u2060-\u2064\u2066-\u2069\uFEFF]/g;
+const INVISIBLE_CHARS =
+  /[\u00AD\u115F\u1160\u200B\u200E\u200F\u202A-\u202E\u2060-\u2064\u2066-\u2069\u2800\u3164\uFEFF\uFFA0]/g;
+/** Nothing here can be seen: spaces of any width, joiners, variation selectors, tags. */
+const BLANK_ONLY =
+  /^(?:[ \u00A0\u1680\u2000-\u200A\u202F\u205F\u3000]|\u200C|\u200D|[\uFE00-\uFE0F]|[\u{E0000}-\u{E01EF}])*$/u;
 
 /**
  * Mirror of SQL private.clean_text(): control chars and line/paragraph separators ->
  * space, invisible/bidi-control chars removed, collapse runs of spaces, trim spaces;
- * empty -> null. Keep the two in sync (parity: supabase/tests/security.test.ts).
+ * nothing visible left -> null. Keep the two in sync (parity: supabase/tests/security.test.ts).
  */
 export function cleanText(input: unknown): string | null {
   if (input === null || input === undefined) return null;
@@ -73,7 +83,7 @@ export function cleanText(input: unknown): string | null {
     .replace(INVISIBLE_CHARS, '')
     .replace(/ {2,}/g, ' ')
     .replace(/^ +| +$/g, '');
-  return out === '' ? null : out;
+  return BLANK_ONLY.test(out) ? null : out;
 }
 
 /** Length in Unicode code points (same as Postgres char_length). */
@@ -98,15 +108,22 @@ export function truncateChars(s: string, max: number): string {
   return out;
 }
 
-export type OnlinePaymentMethod = 'tng' | 'fpx';
-export const ONLINE_PAYMENT_METHODS: readonly OnlinePaymentMethod[] = ['tng', 'fpx'];
+export type OnlinePaymentMethod = 'tng' | 'duitnow';
+export const ONLINE_PAYMENT_METHODS: readonly OnlinePaymentMethod[] = ['tng', 'duitnow'];
 
 export interface CreateOrderRequest {
   lines: unknown[];
   pickup_name: string;
   note: string | null;
   method: OnlinePaymentMethod;
+  /** Client-generated id of this checkout attempt: a retry returns the same order. */
+  request_id: string | null;
+  /** Cloudflare Turnstile token (RT-02); required only when the server enables it. */
+  turnstile_token: string | null;
 }
+
+/** RFC 4122 UUID (any version), lower or upper case, with hyphens. */
+export const REQUEST_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
  * Validates the create-order request envelope. Line contents (items, options, qty)
@@ -117,7 +134,14 @@ export function parseCreateOrderRequest(body: unknown): CreateOrderRequest {
     throw new OrderError('invalid_cart');
   }
   const b = body as Record<string, unknown>;
-  const allowed = new Set(['lines', 'pickup_name', 'note', 'method']);
+  const allowed = new Set([
+    'lines',
+    'pickup_name',
+    'note',
+    'method',
+    'request_id',
+    'turnstile_token'
+  ]);
   for (const key of Object.keys(b)) {
     // Reject unexpected fields such as "total" or "price": prices are never accepted.
     if (!allowed.has(key)) throw new OrderError('invalid_cart', `unexpected field ${key}`);
@@ -152,5 +176,27 @@ export function parseCreateOrderRequest(body: unknown): CreateOrderRequest {
   if (!ONLINE_PAYMENT_METHODS.includes(b.method as OnlinePaymentMethod)) {
     throw new OrderError('invalid_method');
   }
-  return { lines: b.lines, pickup_name: name, note, method: b.method as OnlinePaymentMethod };
+  let requestId: string | null = null;
+  if (b.request_id !== undefined && b.request_id !== null) {
+    if (typeof b.request_id !== 'string' || !REQUEST_ID_PATTERN.test(b.request_id)) {
+      throw new OrderError('invalid_cart', 'request_id');
+    }
+    requestId = b.request_id.toLowerCase();
+  }
+  // RT-02: the Cloudflare Turnstile token (verified by the handler when enabled).
+  let turnstileToken: string | null = null;
+  if (b.turnstile_token !== undefined && b.turnstile_token !== null) {
+    if (typeof b.turnstile_token !== 'string' || b.turnstile_token.length > 2048) {
+      throw new OrderError('invalid_cart', 'turnstile_token');
+    }
+    turnstileToken = b.turnstile_token;
+  }
+  return {
+    lines: b.lines,
+    pickup_name: name,
+    note,
+    method: b.method as OnlinePaymentMethod,
+    request_id: requestId,
+    turnstile_token: turnstileToken
+  };
 }

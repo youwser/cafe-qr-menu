@@ -99,13 +99,13 @@
   }
   h2 {
     margin-top: 44px;
-    font-size: 28px;
+    font-size: 1.75rem;
     line-height: 1.3;
   }
   .msg {
     max-width: 290px;
     margin-top: 12px;
-    font-size: 15px;
+    font-size: 0.9375rem;
     line-height: 1.6;
     color: var(--ink2);
   }
@@ -117,7 +117,7 @@
     align-items: center;
     gap: 10px;
     margin-top: 28px;
-    font-size: 14px;
+    font-size: 0.875rem;
     color: var(--ink2);
   }
   .dots {
@@ -185,7 +185,7 @@
     background: var(--surface);
     box-shadow: var(--shadow-soft);
     text-align: left;
-    font-size: 14px;
+    font-size: 0.875rem;
     line-height: 1.45;
   }
   .saved__ic {

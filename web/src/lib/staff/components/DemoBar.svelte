@@ -18,6 +18,9 @@
       <button type="button" onclick={() => controls.simulateOnlineOrder()}
         >{t('demo.simulateOrder')}</button
       >
+      <button type="button" onclick={() => controls.simulatePaymentProblem()}
+        >{t('staff.demo.problem')}</button
+      >
       {#if offline}
         <button
           type="button"
@@ -49,7 +52,7 @@
     gap: 8px 12px;
     padding: 8px 36px;
     border-bottom: 1px dashed var(--control);
-    font-size: 14px;
+    font-size: 0.875rem;
   }
   .demobar__note {
     color: var(--ink2);
@@ -66,7 +69,7 @@
     padding: 0 16px;
     border: 1px solid var(--control);
     border-radius: var(--pill);
-    font-size: 14px;
+    font-size: 0.875rem;
     font-weight: 500;
   }
   .demobar button:active {

@@ -5,7 +5,7 @@ import {
   ORDERS_KEY,
   parseRecentOrders,
   patchRecent,
-  pillOrder,
+  pillOrders,
   readJson,
   upsertRecent,
   writeJson,
@@ -14,11 +14,18 @@ import {
 
 class RecentOrders {
   list = $state<RecentOrder[]>([]);
-  pill = $derived(pillOrder(this.list));
+  pills = $derived(pillOrders(this.list));
+  pill = $derived(this.pills[0] ?? null);
   readonly #store = browserStorage();
 
   constructor() {
     this.reload();
+    // another tab placed, paid or settled an order: follow it
+    if (typeof window !== 'undefined') {
+      window.addEventListener('storage', (e) => {
+        if (e.key === ORDERS_KEY) this.reload();
+      });
+    }
   }
 
   reload(): void {
@@ -34,9 +41,19 @@ class RecentOrders {
     return this.list.find((r) => r.token === token);
   }
 
+  /** RT-04: the order this phone placed for a gateway return ref, if any. */
+  byReturnRef(ref: string): RecentOrder | undefined {
+    return this.list.find((r) => r.returnRef === ref);
+  }
+
   add(rec: RecentOrder): void {
     this.reload();
     this.#save(upsertRecent(this.list, rec));
+  }
+
+  /** What has been done about this order's items in the basket (persist.ts). */
+  mark(token: string, basket: 'settled' | 'removed'): void {
+    this.#save(patchRecent(this.list, token, { basket }));
   }
 
   update(token: string, patch: { orderNo?: string | null; status?: OrderStatus }): void {

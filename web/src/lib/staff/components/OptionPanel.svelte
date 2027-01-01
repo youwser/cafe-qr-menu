@@ -13,9 +13,11 @@
     type PricingOption
   } from '#lib/shared.ts';
   import type { CartLine } from '#lib/cart/cart.ts';
+  import { charLimitUnits, clampInput } from '#lib/customer/textlimit.ts';
   import { defaultSelection, optionsFor, type OptionSelection } from '../ticket.ts';
   import type { StaffMenuItem } from '../types.ts';
   import Icon from './Icon.svelte';
+  import NoteCount from './NoteCount.svelte';
 
   let {
     item,
@@ -32,6 +34,13 @@
   } = $props();
 
   let sel = $state<OptionSelection>(defaultSelection());
+  const noteHint = $derived(
+    item.iced_only || (item.has_temp && sel.temp === 'iced')
+      ? t('opt.notesPlaceholder')
+      : item.has_temp
+        ? t('opt.notesPlaceholderHot')
+        : undefined
+  );
   let note = $state('');
   let qty = $state(1);
 
@@ -45,8 +54,6 @@
       return item.price_sen;
     }
   });
-  const sugarKey = (v: number) =>
-    v === 100 ? 'opt.sugar100' : v === 50 ? 'opt.sugar50' : 'opt.sugar0';
 
   function toggleExtra(code: string, on: boolean) {
     sel.extras = on ? [...sel.extras, code] : sel.extras.filter((c) => c !== code);
@@ -109,13 +116,13 @@
       {/if}
 
       {#if item.has_sugar}
-        <fieldset class="fs">
+        <fieldset class="fs fs--row">
           <legend class="s-eyebrow">{t('opt.sugar')}</legend>
           <div class="seg">
             {#each SUGARS as v (v)}
               <label class="opt"
                 ><input type="radio" name="sugar" value={v} bind:group={sel.sugar} /><span
-                  >{v}%<small class="sr-only">{t(sugarKey(v))}</small></span
+                  >{t(`opt.sugar${v}`)}</span
                 ></label
               >
             {/each}
@@ -145,16 +152,19 @@
   </div>
 
   <div class="optp__foot">
-    <label class="optp__note"
-      ><span class="sr-only">{t('opt.notes')}</span><input
+    <div class="optp__note">
+      <input
+        aria-label={t('opt.notes')}
         class="s-input"
         type="text"
-        maxlength={LIMITS.maxNote}
+        maxlength={charLimitUnits(LIMITS.maxNote)}
+        oninput={(e) => (note = clampInput(e.currentTarget, LIMITS.maxNote))}
         autocomplete="off"
-        placeholder={t('opt.notesPlaceholder')}
+        placeholder={noteHint}
         bind:value={note}
-      /></label
-    >
+      />
+      <NoteCount value={note} />
+    </div>
     <div class="qty" role="group" aria-label={t('opt.qty')}>
       <button
         type="button"
@@ -195,11 +205,11 @@
   }
   .optp__head h3 {
     font-family: var(--font-head);
-    font-size: 22px;
+    font-size: 1.375rem;
     font-weight: 500;
   }
   .optp__price {
-    font-size: 15px;
+    font-size: 0.9375rem;
     color: var(--ink2);
   }
   .optp__x {
@@ -224,6 +234,10 @@
   .fs legend {
     padding: 0;
     margin-bottom: 8px;
+  }
+  /* "Normal sugar / Less sugar / No sugar" need a whole row */
+  .fs--row {
+    grid-column: 1 / -1;
   }
   .seg {
     display: flex;
@@ -256,7 +270,7 @@
     min-width: 48px;
     padding: 0 4px;
     border-radius: var(--pill);
-    font-size: 14px;
+    font-size: 0.875rem;
     color: var(--ink3);
     text-align: center;
     white-space: nowrap;
@@ -266,7 +280,7 @@
   }
   .opt small,
   .chip small {
-    font-size: 13px;
+    font-size: 0.8125rem;
     font-weight: 400;
     color: var(--ink2);
   }
@@ -296,7 +310,7 @@
     line-height: 1.2;
     border: 1px solid var(--control);
     border-radius: var(--pill);
-    font-size: 14px;
+    font-size: 0.875rem;
     white-space: nowrap;
   }
   .chip input:checked + span {

@@ -50,6 +50,7 @@ test('A11Y-S3 cash order sheet, option panel, cancel dialog', async ({ page }) =
   await sheet.getByTestId('cash-create').click();
   await expect(sheet).toBeHidden();
   await scan(page, 'board with unpaid cash order');
+  await card(page, 'A012').getByTestId('card-more').click(); // Cancel lives in More (Q14)
   await card(page, 'A012').getByRole('button', { name: 'Cancel order' }).click();
   await expect(page.getByRole('dialog', { name: 'Cancel A012?' })).toBeVisible();
   await scan(page, 'cancel dialog');
@@ -67,6 +68,10 @@ test('A11Y-S4 sales (today, another day) and menu (sold out, paused)', async ({ 
   await expect(page.getByTestId('pause-panel')).toBeVisible();
   await scan(page, 'menu page');
   await page.getByTestId('pause-switch').click();
+  const confirm = page.getByRole('dialog', { name: 'Pause online orders?' });
+  await scan(page, 'pause confirmation');
+  await confirm.getByRole('button', { name: 'Pause online orders' }).click();
+  await page.waitForTimeout(700); // tap guard: a separate tap
   await page.getByTestId('soldout-latte').click();
   await expect(page.getByTestId('pause-panel')).toHaveAttribute('data-paused', 'true');
   await scan(page, 'menu page paused + sold out');

@@ -3,6 +3,7 @@ import { DEMO_CATEGORIES, DEMO_ITEMS, DEMO_OPTIONS } from '#lib/demo/menu-data.t
 import { buildCatalog } from '#lib/shared.ts';
 import {
   cartTotal,
+  payableTotal,
   defaultOptions,
   matchesQuery,
   needsOptions,
@@ -22,6 +23,21 @@ describe('customer menu helpers', () => {
     expect(needsOptions(byId('latte'))).toBe(true);
     expect(defaultOptions(byId('latte'))).toEqual({ temp: 'hot', size: 'regular', sugar: 100 });
     expect(defaultOptions(byId('kopipeng'))).toEqual({ size: 'regular', sugar: 100 });
+  });
+
+  it('every option group has a default, so a one-tap Add (Popular row) is a valid line', () => {
+    for (const i of items) {
+      const o = defaultOptions(i);
+      const c = optionChoices(i, DEMO_OPTIONS);
+      // a group the item offers always gets the first (no surcharge) choice
+      if (c.temps.length) expect(o.temp, i.id).toBe(c.temps[0]!.value);
+      if (c.sizes.length) expect(o.size, i.id).toBe(c.sizes[0]!.value);
+      if (c.sugars.length) expect(o.sugar, i.id).toBe(100);
+      expect(o.extras, i.id).toBeUndefined(); // extras: none by default
+      expect(unitPrice(cat(), { item_id: i.id, qty: 1, options: o, note: null }), i.id).toBe(
+        i.price_sen
+      );
+    }
   });
 
   it('choices come from option_prices and hide inactive surcharges', () => {
@@ -52,6 +68,19 @@ describe('customer menu helpers', () => {
     expect(cartTotal([line, { item_id: 'kaya', qty: 1, options: {}, note: null }], cat())).toBe(
       3400 + 600
     );
+  });
+
+  it('the total to pay leaves out what cannot be ordered', () => {
+    const kaya = { item_id: 'kaya', qty: 1, options: {}, note: null };
+    const latte = { item_id: 'latte', qty: 1, options: {}, note: null };
+    const c = cat();
+    const all = cartTotal([latte, kaya], c);
+    expect(payableTotal([latte, kaya], c)).toBe(all);
+    const items = new Map(c.items);
+    items.set('kaya', { ...items.get('kaya')!, sold_out: true });
+    const soldOut = { ...c, items };
+    expect(payableTotal([latte, kaya], soldOut)).toBe(all - 600);
+    expect(payableTotal([latte, { ...kaya, item_id: 'gone' }], c)).toBe(all - 600);
   });
 
   it('reconciles a saved cart against the latest menu', () => {

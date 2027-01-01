@@ -114,3 +114,28 @@ export async function noSideways(page: Page): Promise<void> {
   );
   expect(widest - width, 'horizontal overflow (px)').toBeLessThanOrEqual(0);
 }
+
+/**
+ * A one-finger touch drag through the Chrome DevTools Protocol (real touch input: the
+ * browser scrolls and fires touch events as for a finger). `ms` is the whole drag time.
+ */
+export async function touchDrag(
+  page: Page,
+  from: { x: number; y: number },
+  delta: { dx?: number; dy: number },
+  ms = 300,
+  steps = 10
+): Promise<void> {
+  const c = await page.context().newCDPSession(page);
+  const at = (i: number) => ({
+    x: from.x + ((delta.dx ?? 0) * i) / steps,
+    y: from.y + (delta.dy * i) / steps
+  });
+  await c.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [at(0)] });
+  for (let i = 1; i <= steps; i++) {
+    await page.waitForTimeout(ms / steps);
+    await c.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [at(i)] });
+  }
+  await c.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await c.detach();
+}

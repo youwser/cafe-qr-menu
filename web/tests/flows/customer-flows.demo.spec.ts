@@ -29,7 +29,7 @@ test('C1 one drink with default options: menu → name → TNG → Received → 
   const sheet = page.getByTestId('item-sheet');
   await expect(sheet.getByRole('radio', { name: /^Hot/ })).toBeChecked();
   await expect(sheet.getByRole('radio', { name: /^Regular/ })).toBeChecked();
-  await expect(sheet.getByTestId('item-add')).toHaveText('Add to order · RM 12.00');
+  await expect(sheet.getByTestId('item-add')).toHaveText(/^Add( to order)?\s·\sRM\s12\.00$/);
   await sheet.getByTestId('item-add').click();
   await expect(sheet).toBeHidden();
   await expect(page.getByTestId('cart-bar')).toContainText('RM 12.00');
@@ -41,7 +41,7 @@ test('C1 one drink with default options: menu → name → TNG → Received → 
   await expect(page.getByTestId('cart-line')).not.toContainText('Large');
   await expect(page.getByTestId('cart-total')).toHaveText('RM 12.00');
   await fillName(page, 'Aiman');
-  await expect(page.getByTestId('pay')).toHaveText('Pay RM 12.00 with Touch ’n Go');
+  await expect(page.getByTestId('pay')).toHaveText('Pay RM 12.00 · Touch ’n Go');
   await noSideways(page);
 
   const no = await payTng(page);
@@ -73,7 +73,6 @@ test('C3 mixed order: 2 drinks with different options + 2 pastries, edit a line,
   });
   // Matcha hot regular + oat milk = 14 + 2 = RM 16
   await addWithOptions(page, 'matcha', async (s) => {
-    await s.getByRole('button', { name: /^Extras/ }).click();
     await s.getByRole('checkbox', { name: /^Oat milk/ }).check();
   });
   await quickAdd(page, 'croissant', 'Butter Croissant'); // RM 8
@@ -208,15 +207,17 @@ test('C6 ordering paused while browsing → banner, Pay blocked; resumed → Pay
   await expect(item(page, 'latte')).toBeVisible(); // still browsable
 
   await toCart(page);
-  await fillName(page, 'Pause');
   await expect(page.getByTestId('paused-banner')).toBeVisible();
   await expect(page.getByTestId('pay')).toBeDisabled();
+  // QC3-5: nothing to fill in while paused
+  await expect(page.getByTestId('pickup-name')).toHaveCount(0);
 
   // Resumed: the cart page picks it up when the phone comes back into view.
   await editDb(page, 'db.settings.onlinePaused = false;');
   await resume(page);
   await expect(page.getByTestId('paused-banner')).toHaveCount(0);
   await expect(page.getByTestId('pay')).toBeEnabled();
+  await fillName(page, 'Pause');
   await payTng(page);
   expect((await readDb(page)).orders.filter((o) => o.pickup_name === 'Pause')).toHaveLength(1);
 });

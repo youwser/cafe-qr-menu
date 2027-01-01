@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { itemName } from '#lib/customer/names.ts';
   // "This week" card above the menu: the first available item in the specials
   // category (the owner features a drink by putting it there). Same add behaviour as
   // the item's own row: straight in when it has no options, else the options page.
@@ -10,11 +11,17 @@
   let {
     item,
     quickAdd,
+    browse = false,
+    hold = false,
     onopen,
     onadd
   }: {
     item: MenuItem;
     quickAdd: boolean;
+    /** Online ordering paused: no add / choose button. */
+    browse?: boolean;
+    /** The cached menu is being refreshed: the button waits (disabled). */
+    hold?: boolean;
     onopen: (item: MenuItem) => void;
     onadd: (item: MenuItem) => void;
   } = $props();
@@ -23,16 +30,19 @@
 <section class="feat" aria-labelledby="feat-h" data-testid="featured">
   <div class="txt">
     <p class="eyebrow">{t('menu.thisWeek')}</p>
-    <h2 class="head name" id="feat-h">{item.name}</h2>
+    <h2 class="head name" id="feat-h">{itemName(item)}</h2>
     <p class="price">{formatSen(item.price_sen)}</p>
   </div>
-  <button
-    type="button"
-    class="pbtn pbtn--go add"
-    aria-describedby="feat-h"
-    onclick={() => (quickAdd ? onadd(item) : onopen(item))}
-    >{quickAdd ? t('menu.addToOrder') : t('menu.chooseOptions')}</button
-  >
+  {#if !browse}
+    <button
+      type="button"
+      class="pbtn pbtn--go add"
+      aria-describedby="feat-h"
+      disabled={hold}
+      onclick={() => (quickAdd ? onadd(item) : onopen(item))}
+      >{quickAdd ? t('menu.addToOrder') : t('menu.chooseOptions')}</button
+    >
+  {/if}
   <div class="art" aria-hidden="true">
     {#if !item.image_url && item.has_temp && !item.iced_only && item.icon !== 'cup'}
       <svg
@@ -69,19 +79,19 @@
   }
   .name {
     margin-top: 8px;
-    font-size: 22px;
+    font-size: 1.375rem;
     line-height: 1.2;
   }
   .price {
     margin-top: 6px;
-    font-size: 14px;
+    font-size: 0.875rem;
     color: var(--ink2);
   }
   .add {
     align-self: flex-start;
     min-height: 44px;
     padding: 0 20px;
-    font-size: 14px;
+    font-size: 0.875rem;
     box-shadow: none;
   }
   .art {

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { ConfigError, loadConfig } from './config.ts';
+import { ConfigError, loadConfig, requireRobotCheck } from './config.ts';
 import { ChipProvider } from './providers/chip.ts';
+import { HitPayProvider } from './providers/hitpay.ts';
 import { createProvider } from './providers/index.ts';
 import { MockPaymentsForbiddenError, MockProvider } from './providers/mock.ts';
 import { NotImplementedError } from './providers/types.ts';
@@ -17,6 +18,13 @@ const env = (over: Record<string, string | undefined> = {}) => {
     ...over
   };
   return (k: string) => base[k];
+};
+
+const HITPAY_LIVE = {
+  PAYMENT_PROVIDER: 'hitpay',
+  HITPAY_API_KEY: 'fake-hitpay-api-key-for-tests',
+  HITPAY_WEBHOOK_SALT: 'fake-hitpay-webhook-salt-for-tests',
+  HITPAY_ENV: 'live'
 };
 
 describe('loadConfig', () => {
@@ -62,13 +70,11 @@ describe('loadConfig', () => {
     );
     // real provider, but the mock flag left on by mistake (would enable mock-gateway)
     expect(() =>
-      loadConfig(
-        env({ APP_ENV: 'production', PAYMENT_PROVIDER: 'hitpay', ALLOW_MOCK_PAYMENTS: 'true' })
-      )
+      loadConfig(env({ APP_ENV: 'production', ...HITPAY_LIVE, ALLOW_MOCK_PAYMENTS: 'true' }))
     ).toThrow(/ALLOW_MOCK_PAYMENTS must not be true/);
     // a correct production config loads
     const ok = loadConfig(
-      env({ APP_ENV: 'production', PAYMENT_PROVIDER: 'hitpay', ALLOW_MOCK_PAYMENTS: undefined })
+      env({ APP_ENV: 'production', ...HITPAY_LIVE, ALLOW_MOCK_PAYMENTS: undefined })
     );
     expect(ok).toMatchObject({ appEnv: 'production', allowMockPayments: false });
   });
@@ -102,21 +108,151 @@ describe('loadConfig', () => {
     expect(loadConfig(env()).businessEmail).toBeUndefined();
   });
 
-  it('chip/hitpay providers are stubs that refuse to work', async () => {
-    for (const name of ['chip', 'hitpay']) {
-      const provider = createProvider(
-        loadConfig(
-          env({
-            PAYMENT_PROVIDER: name,
-            ALLOW_MOCK_PAYMENTS: undefined,
-            BUSINESS_EMAIL: 'orders@kopi.example'
-          })
-        )
+  it('chip is still a stub that refuses to work', async () => {
+    const provider = createProvider(
+      loadConfig(
+        env({
+          PAYMENT_PROVIDER: 'chip',
+          ALLOW_MOCK_PAYMENTS: undefined,
+          BUSINESS_EMAIL: 'orders@kopi.example'
+        })
+      )
+    );
+    await expect(provider.verifyWebhook('{}', new Headers())).rejects.toBeInstanceOf(
+      NotImplementedError
+    );
+    expect(() => provider.parseEvent('{}', new Headers())).toThrow(NotImplementedError);
+  });
+});
+
+describe('HitPay config (PAYMENT_PROVIDER=hitpay)', () => {
+  const hp = (over: Record<string, string | undefined> = {}) =>
+    env({ ALLOW_MOCK_PAYMENTS: undefined, ...HITPAY_LIVE, ...over });
+
+  it('loads the HitPay settings and builds a HitPayProvider', () => {
+    const c = loadConfig(hp({ HITPAY_ENV: ' sandbox ' }));
+    expect(c).toMatchObject({
+      paymentProvider: 'hitpay',
+      hitpayApiKey: 'fake-hitpay-api-key-for-tests',
+      hitpayWebhookSalt: 'fake-hitpay-webhook-salt-for-tests',
+      hitpayEnv: 'sandbox',
+      hitpayAllowSandboxInProduction: false,
+      hitpaySandboxMethods: undefined
+    });
+    const p = createProvider(c);
+    expect(p).toBeInstanceOf(HitPayProvider);
+    expect(p.name).toBe('hitpay');
+  });
+
+  it('requires the API key, the per-webhook salt and an explicit HITPAY_ENV (names only)', () => {
+    try {
+      loadConfig(hp({ HITPAY_API_KEY: undefined, HITPAY_WEBHOOK_SALT: ' ', HITPAY_ENV: '' }));
+      throw new Error('expected failure');
+    } catch (e) {
+      expect((e as Error).message).toBe(
+        'PAYMENT_PROVIDER=hitpay requires HITPAY_API_KEY, HITPAY_WEBHOOK_SALT, HITPAY_ENV'
       );
-      await expect(provider.verifyWebhook('{}', new Headers())).rejects.toBeInstanceOf(
-        NotImplementedError
-      );
-      expect(() => provider.parseEvent('{}', new Headers())).toThrow(NotImplementedError);
     }
+    expect(() => loadConfig(hp({ HITPAY_ENV: 'production' }))).toThrow(
+      /HITPAY_ENV must be sandbox \| live/
+    );
+  });
+
+  it('refuses the .env.example placeholders without printing them', () => {
+    for (const k of ['HITPAY_API_KEY', 'HITPAY_WEBHOOK_SALT']) {
+      const value = 'replace-with-hitpay-value';
+      try {
+        loadConfig(hp({ [k]: value }));
+        throw new Error('expected failure');
+      } catch (e) {
+        expect((e as Error).message).toContain(k);
+        expect((e as Error).message).not.toContain(value);
+      }
+    }
+  });
+
+  it('production refuses sandbox unless HITPAY_ALLOW_SANDBOX_IN_PRODUCTION=true', () => {
+    expect(() => loadConfig(hp({ APP_ENV: 'production', HITPAY_ENV: 'sandbox' }))).toThrow(
+      /HITPAY_ENV=sandbox is not allowed when APP_ENV=production/
+    );
+    const c = loadConfig(
+      hp({
+        APP_ENV: 'production',
+        HITPAY_ENV: 'sandbox',
+        HITPAY_ALLOW_SANDBOX_IN_PRODUCTION: 'true'
+      })
+    );
+    expect(c.hitpayAllowSandboxInProduction).toBe(true);
+    expect(createProvider(c).name).toBe('hitpay');
+    // and createProvider refuses on its own (defence in depth)
+    expect(() => createProvider({ ...c, hitpayAllowSandboxInProduction: false })).toThrow(
+      /sandbox/
+    );
+  });
+
+  it('HITPAY_SANDBOX_METHODS: sandbox only, simple method codes', () => {
+    const c = loadConfig(
+      hp({ HITPAY_ENV: 'sandbox', HITPAY_SANDBOX_METHODS: 'card, paynow_online' })
+    );
+    expect(c.hitpaySandboxMethods).toEqual(['card', 'paynow_online']);
+    expect(() => loadConfig(hp({ HITPAY_SANDBOX_METHODS: 'card' }))).toThrow(
+      /HITPAY_SANDBOX_METHODS is only allowed with HITPAY_ENV=sandbox/
+    );
+    expect(() =>
+      loadConfig(hp({ HITPAY_ENV: 'sandbox', HITPAY_SANDBOX_METHODS: 'card;drop' }))
+    ).toThrow(/HITPAY_SANDBOX_METHODS/);
+  });
+
+  it('other providers ignore the HitPay settings', () => {
+    expect(loadConfig(env()).hitpayApiKey).toBeUndefined();
+  });
+});
+
+describe('RECONCILE_KEY', () => {
+  it('is optional, and refuses placeholders and short keys', () => {
+    expect(loadConfig(env()).reconcileKey).toBeUndefined();
+    expect(loadConfig(env({ RECONCILE_KEY: 'a'.repeat(64) })).reconcileKey).toBe('a'.repeat(64));
+    for (const bad of ['short', 'replace-with-openssl-rand-hex-32-xxxxxxxx']) {
+      expect(() => loadConfig(env({ RECONCILE_KEY: bad })), bad).toThrow(/RECONCILE_KEY/);
+    }
+  });
+});
+
+describe('TURNSTILE_SECRET (RT-02)', () => {
+  it('create-order refuses to run in production without it', () => {
+    const none = { turnstileSecret: undefined };
+    expect(() => requireRobotCheck({ appEnv: 'production', ...none })).toThrow(/TURNSTILE_SECRET/);
+    expect(() => requireRobotCheck({ appEnv: 'staging', ...none })).not.toThrow();
+    expect(() =>
+      requireRobotCheck({ appEnv: 'production', turnstileSecret: '0x4-real' })
+    ).not.toThrow();
+  });
+
+  it('is optional: unset means the check is off', () => {
+    expect(loadConfig(env()).turnstileSecret).toBeUndefined();
+    expect(loadConfig(env({ TURNSTILE_SECRET: '  ' })).turnstileSecret).toBeUndefined();
+  });
+
+  it('is loaded when set, and the .env.example placeholder is refused', () => {
+    expect(loadConfig(env({ TURNSTILE_SECRET: '0x4AAAAAAA-secret-value' })).turnstileSecret).toBe(
+      '0x4AAAAAAA-secret-value'
+    );
+    expect(() => loadConfig(env({ TURNSTILE_SECRET: 'replace-with-turnstile-secret' }))).toThrow(
+      /TURNSTILE_SECRET/
+    );
+  });
+
+  it("S3-06: Cloudflare's published always-pass test secret is refused in production", () => {
+    const testSecret = `1x${'0'.repeat(31)}AA`;
+    const prod = {
+      APP_ENV: 'production',
+      PAYMENT_PROVIDER: 'chip',
+      BUSINESS_EMAIL: 'truck@example.com',
+      ALLOW_MOCK_PAYMENTS: undefined
+    };
+    expect(() => loadConfig(env({ ...prod, TURNSTILE_SECRET: testSecret }))).toThrow(
+      /TURNSTILE_SECRET/
+    );
+    expect(loadConfig(env({ TURNSTILE_SECRET: testSecret })).turnstileSecret).toBe(testSecret);
   });
 });

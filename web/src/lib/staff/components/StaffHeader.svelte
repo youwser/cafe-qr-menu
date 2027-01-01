@@ -26,71 +26,103 @@
     children?: Snippet;
   } = $props();
 
+  // during a shift, on every staff page (before it, the board's "Sound is off" button says it)
+  const soundOff = $derived(staff.shiftStarted && !staff.soundOk);
   const warn = $derived(
     board && staff.shiftStarted
-      ? !staff.soundOk
-        ? t('shift.soundOff')
-        : staff.wake === 'unsupported'
-          ? t('shift.wakeUnsupported')
-          : staff.wake === 'denied'
-            ? t('shift.wakeDenied')
-            : ''
+      ? staff.wake === 'unsupported'
+        ? t('shift.wakeUnsupported')
+        : staff.wake === 'denied'
+          ? t('shift.wakeDenied')
+          : ''
       : ''
   );
 </script>
 
-<header class="shead">
-  {@render lead?.()}
-  <h1 class="s-h1">{title}</h1>
-  {#if board}
-    <span
-      class="conn conn--{staff.connection}"
-      data-testid="conn-state"
-      data-state={staff.connection}
-      ><span
-        class="s-dot"
-        class:s-dot--live={staff.connection === 'live'}
-        class:s-dot--fade={staff.connection !== 'live'}
-      ></span>{t(
-        staff.connection === 'live'
-          ? 'conn.live'
-          : staff.connection === 'offline'
-            ? 'conn.offline'
-            : 'conn.connecting'
-      )}</span
-    >
-    <span class="clock">{clock12(staff.now, staff.tz)}</span>
-  {/if}
-  {@render after?.()}
-  {#if children}<div class="shead__acts">{@render children()}</div>{/if}
-</header>
-
-{#if staff.reconnecting}
-  <div class="s-banner sbanner" role="status" data-testid="reconnecting">
-    <span class="s-spin" aria-hidden="true"></span>
-    <span class="sbanner__t">{t('conn.reconnecting')}</span>
-    {#if staff.lastSync}
-      <span class="sbanner__aside"
-        >{t('conn.lastUpdate', { time: clock12(staff.lastSync, staff.tz) })}</span
+<!-- stays on screen when the page scrolls: title, live state, offline and sound bars -->
+<div class="shead-stick" data-testid="sticky-head">
+  <header class="shead">
+    {@render lead?.()}
+    <h1 class="s-h1">{title}</h1>
+    {#if board}
+      <span
+        class="conn conn--{staff.connection}"
+        data-testid="conn-state"
+        data-state={staff.connection}
+        ><span
+          class="s-dot"
+          class:s-dot--live={staff.connection === 'live'}
+          class:s-dot--fade={staff.connection !== 'live'}
+        ></span>{t(
+          staff.connection === 'live'
+            ? 'conn.live'
+            : staff.connection === 'offline'
+              ? 'conn.offline'
+              : 'conn.connecting'
+        )}</span
       >
+      <span class="clock">{clock12(staff.now, staff.tz)}</span>
     {/if}
-  </div>
-{/if}
-{#if warn}
-  <div class="s-banner sbanner" role="status" data-testid="shift-warning">
-    <span class="sbanner__ic"><Icon name="alert" size={20} /></span>
-    <span class="sbanner__t">{warn}</span>
-    {#if !staff.soundOk}
+    {@render after?.()}
+    {#if children}<div class="shead__acts">{@render children()}</div>{/if}
+  </header>
+
+  {#if staff.reconnecting}
+    <div class="s-banner sbanner sbanner--offline" role="alert" data-testid="reconnecting">
+      <span class="s-spin" aria-hidden="true"></span>
+      <span class="sbanner__t"><b>{t('staff.offline.bar')}</b> {t('conn.reconnecting')}</span>
+      {#if staff.lastSync}
+        <span class="sbanner__aside"
+          >{t('conn.lastUpdate', { time: clock12(staff.lastSync, staff.tz) })}</span
+        >
+      {/if}
+    </div>
+  {/if}
+  {#if soundOff}
+    <div class="s-banner sbanner sbanner--sound" role="status" data-testid="shift-warning">
+      <span class="sbanner__ic"><Icon name="alert" size={20} /></span>
+      <span class="sbanner__t"><b>{t('staff.sound.off')}</b></span>
       <button
         type="button"
-        class="s-btn s-btn--ghost sbanner__btn"
-        onclick={() => staff.startShift()}>{t('shift.start')}</button
+        class="s-btn sbanner__btn"
+        onclick={(e) => {
+          if (staff.acceptTap(e)) void staff.startShift();
+        }}>{t('staff.sound.on')}</button
       >
-    {/if}
-  </div>
-{/if}
+    </div>
+  {:else if warn}
+    <div class="s-banner sbanner" role="status" data-testid="shift-warning">
+      <span class="sbanner__ic"><Icon name="alert" size={20} /></span>
+      <span class="sbanner__t">{warn}</span>
+    </div>
+  {/if}
+</div>
 
 <style>
+  .shead-stick {
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    margin: -28px -36px 0;
+    padding: 20px 36px 8px;
+    background: var(--bg);
+  }
+  @media (max-width: 640px) {
+    .shead-stick {
+      margin: -20px -16px 0;
+      padding: 12px 16px 8px;
+    }
+  }
+  .sbanner--offline {
+    background: var(--accent);
+    color: #fff;
+  }
+  .sbanner--offline .sbanner__aside {
+    color: #fff;
+  }
+  .sbanner--sound {
+    background: var(--caramel);
+  }
   .shead {
     display: flex;
     align-items: center;
@@ -102,14 +134,14 @@
     display: inline-flex;
     align-items: center;
     gap: 8px;
-    font-size: 14px;
+    font-size: 0.875rem;
     color: var(--ink2);
   }
   .conn--live {
     color: var(--moss-2);
   }
   .clock {
-    font-size: 15px;
+    font-size: 0.9375rem;
     color: var(--ink2);
     white-space: nowrap;
   }
@@ -122,7 +154,9 @@
     gap: 12px 16px;
   }
   .sbanner {
-    margin-top: 22px;
+    margin-top: 10px;
+    padding-top: 6px;
+    padding-bottom: 6px;
     flex-wrap: wrap;
   }
   .sbanner__t {
@@ -130,7 +164,7 @@
     min-width: 200px;
   }
   .sbanner__aside {
-    font-size: 13px;
+    font-size: 0.8125rem;
     font-weight: 400;
     color: var(--ink3);
   }
@@ -139,6 +173,5 @@
   }
   .sbanner__btn {
     min-height: 48px;
-    background: var(--surface);
   }
 </style>

@@ -2,12 +2,15 @@
   // Sales for a business day (default today) + CSV export of that day's orders.
   import { t, tn } from '#lib/i18n/index.svelte.ts';
   import { formatSen } from '#lib/shared.ts';
+  import { resolve } from '$app/paths';
+  import ConfirmDialog from '#lib/staff/components/ConfirmDialog.svelte';
+  import FormDialog from '#lib/staff/components/FormDialog.svelte';
   import Icon from '#lib/staff/components/Icon.svelte';
   import StaffHeader from '#lib/staff/components/StaffHeader.svelte';
   import { csvFilename, downloadText, ordersCsv } from '#lib/staff/export.ts';
   import { hourLabel } from '#lib/staff/format.ts';
   import { errorMessage, staff } from '#lib/staff/store.svelte.ts';
-  import { StaffError, type DayStats } from '#lib/staff/types.ts';
+  import { StaffError, type BoardOrder, type DayStats } from '#lib/staff/types.ts';
 
   let date = $state('');
   let stats = $state<DayStats | null>(null);
@@ -17,6 +20,26 @@
 
   const day = $derived(date || staff.today);
   const isToday = $derived(day === staff.today);
+
+  // ---- end of day ---------------------------------------------------------------
+  let ending = $state(false);
+  let confirmingPaid = $state<BoardOrder | null>(null);
+  // cancelled but not yet refunded cash is still physically in the box
+  const owedCash = $derived(
+    staff.refunds
+      .filter((r) => r.payment_method === 'cash' && r.business_date === day)
+      .reduce((n, r) => n + r.refund_sen, 0)
+  );
+  // unpaid cash of any day (plus the ones just marked, so Undo is at hand)
+  const toCollect = $derived(
+    staff.orders.filter(
+      (o) => o.status !== 'cancelled' && (o.cash_pending || !!staff.paidRecent[o.id])
+    )
+  );
+  const stillOpen = $derived(
+    staff.orders.filter((o) => ['received', 'preparing', 'ready'].includes(o.status)).length
+  );
+  const unpaidCount = $derived(toCollect.filter((o) => o.cash_pending).length);
 
   async function load(d: string) {
     if (!staff.api) return;
@@ -35,6 +58,7 @@
   // Reload when the day changes, and when orders change (live) for today.
   $effect(() => {
     void staff.orders;
+    void staff.refunds;
     void load(day);
   });
 
@@ -207,7 +231,7 @@
         >
       </div>
       <p class="minor">
-        {t('stats.split', { tng: formatSen(stats.tng_sen), fpx: formatSen(stats.fpx_sen) })}
+        {t('stats.split', { tng: formatSen(stats.tng_sen), duitnow: formatSen(stats.duitnow_sen) })}
         {#if stats.cancelled_count}
           <br />{t('stats.cancelled', {
             n: stats.cancelled_count,
@@ -232,6 +256,88 @@
       {#if top.length}<p class="minor">{t('stats.bestUnit')}</p>{/if}
     </section>
   </div>
+
+  <section class="eod" aria-labelledby="eod-h" data-testid="end-of-day">
+    <h2 class="s-eyebrow" id="eod-h">{t('staff.eod.title')}</h2>
+    <dl class="eod__list">
+      <div>
+        <dt>{t('staff.eod.received')}</dt>
+        <dd data-testid="eod-received">{formatSen(stats.cash_received_sen)}</dd>
+      </div>
+      <div>
+        <dt>{t('staff.eod.pending')}</dt>
+        <dd data-testid="eod-pending">{formatSen(stats.cash_pending_sen)}</dd>
+      </div>
+      {#if owedCash}
+        <div>
+          <dt>{t('staff.eod.owedCash')}</dt>
+          <dd>{formatSen(owedCash)}</dd>
+        </div>
+      {/if}
+      <div class="eod__box">
+        <dt>{t('staff.eod.box')}</dt>
+        <dd data-testid="eod-box">{formatSen(stats.cash_received_sen + owedCash)}</dd>
+      </div>
+    </dl>
+    <p class="minor">{t('staff.eod.boxHelp')}</p>
+    <dl class="eod__list">
+      <div>
+        <dt>{t('staff.eod.refunded')}</dt>
+        <dd data-testid="eod-refunded">{formatSen(stats.refunded_sen)}</dd>
+      </div>
+      <div>
+        <dt>{t('staff.eod.owed')}</dt>
+        <dd data-testid="eod-owed">
+          {formatSen(stats.refund_owed_sen)}
+          {#if stats.refund_owed_sen}<a href={resolve('/staff/payments')}>{t('staff.pay.title')}</a
+            >{/if}
+        </dd>
+      </div>
+    </dl>
+    <p class="minor">{t('staff.eod.payout')}</p>
+
+    {#if isToday && toCollect.length}
+      <h3 class="eod__h">{t('staff.eod.unpaidList')}</h3>
+      {#each toCollect as o (o.id)}
+        <div class="eod__row" data-testid="collect-row" data-order-no={o.order_no}>
+          <span
+            >#{o.order_no}
+            {o.pickup_name} · {formatSen(o.total_sen)}
+            {#if o.business_date !== staff.today}· {o.business_date}{/if}</span
+          >
+          {#if o.cash_pending}
+            <button
+              type="button"
+              class="s-btn s-btn--ghost"
+              disabled={!!staff.busy[o.id]}
+              onclick={(e) => {
+                if (staff.acceptTap(e)) confirmingPaid = o;
+              }}>{t('board.markPaid')}</button
+            >
+          {:else}
+            <button
+              type="button"
+              class="s-link"
+              disabled={!!staff.busy[o.id]}
+              onclick={(e) => {
+                if (staff.acceptTap(e)) void staff.undoMarkPaid(o);
+              }}>{t('staff.paid.undo')}</button
+            >
+          {/if}
+        </div>
+      {/each}
+    {/if}
+    {#if isToday}
+      <button
+        type="button"
+        class="s-btn eod__end"
+        data-testid="end-day"
+        onclick={(e) => {
+          if (staff.acceptTap(e)) ending = true;
+        }}>{t('staff.eod.button')}</button
+      >
+    {/if}
+  </section>
 
   <section class="hours" aria-labelledby="hours-h">
     <div class="hours__h">
@@ -270,7 +376,97 @@
   </section>
 {/if}
 
+<ConfirmDialog
+  open={!!confirmingPaid}
+  primaryConfirm
+  title={t('staff.paid.title', { no: confirmingPaid?.order_no ?? '' })}
+  confirmLabel={t('staff.paid.yes', { price: formatSen(confirmingPaid?.total_sen ?? 0) })}
+  cancelLabel={t('staff.paid.no')}
+  onconfirm={(e) => {
+    if (!confirmingPaid || !staff.acceptTap(e)) return;
+    const o = confirmingPaid;
+    confirmingPaid = null;
+    void staff.markPaid(o);
+  }}
+  oncancel={(e) => {
+    staff.acceptTap(e);
+    confirmingPaid = null;
+  }}
+>
+  <p>{t('staff.paid.body', { price: formatSen(confirmingPaid?.total_sen ?? 0) })}</p>
+</ConfirmDialog>
+
+{#if ending}
+  {@const paused = !!staff.menu?.onlinePaused}
+  <FormDialog
+    title={t('staff.eod.dialog')}
+    doneOnly={paused ? t('staff.eod.close') : t('staff.eod.leave')}
+    onsave={() => (ending = false)}
+    onclose={() => (ending = false)}
+  >
+    <p>{t('staff.eod.open', { n: stillOpen })}</p>
+    <p>{t('staff.eod.unpaid', { n: unpaidCount })}</p>
+    <p>{t('staff.eod.refunds', { n: staff.refunds.length })}</p>
+    {#if paused}
+      <p class="warnnote" data-testid="eod-paused">{t('staff.eod.alreadyPaused')}</p>
+    {:else}
+      <p class="warnnote">{t('staff.eod.pauseAsk')}</p>
+      <button
+        type="button"
+        class="s-btn"
+        data-testid="eod-pause"
+        onclick={(e) => {
+          if (staff.acceptTap(e)) void staff.setOnlinePaused(true, { toast: true });
+        }}>{t('staff.eod.pause')}</button
+      >
+    {/if}
+  </FormDialog>
+{/if}
+
 <style>
+  .eod {
+    margin-top: 32px;
+    padding-top: 24px;
+    border-top: 1px solid var(--line);
+    max-width: 640px;
+    font-size: 1.0625rem;
+  }
+  .eod__list {
+    margin-top: 10px;
+  }
+  .eod__list div {
+    display: flex;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 8px 0;
+    border-bottom: 1px solid var(--line-soft);
+  }
+  .eod__list dd {
+    font-weight: 600;
+  }
+  .eod__list a {
+    margin-left: 12px;
+  }
+  .eod__box {
+    font-size: 1.25rem;
+    font-weight: 700;
+  }
+  .eod__h {
+    margin-top: 20px;
+    font-size: 1.125rem;
+  }
+  .eod__row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px 16px;
+    min-height: 56px;
+    border-bottom: 1px solid var(--line-soft);
+  }
+  .eod__end {
+    margin-top: 20px;
+  }
   .daynav {
     display: flex;
     align-items: center;
@@ -290,7 +486,7 @@
     gap: 8px;
     min-height: 48px;
     padding: 0 8px;
-    font-size: 15px;
+    font-size: 0.9375rem;
     font-weight: 600;
     white-space: nowrap;
     color: var(--ink);
@@ -325,7 +521,7 @@
   .gross {
     margin-top: 8px;
     font-family: var(--font-head);
-    font-size: 64px;
+    font-size: 4rem;
     font-weight: 500;
     line-height: 1.1;
     letter-spacing: 0.01em;
@@ -337,16 +533,16 @@
     gap: 20px;
   }
   .kpi__l {
-    font-size: 13px;
+    font-size: 0.8125rem;
     color: var(--ink2);
   }
   .kpi__v {
     margin-top: 4px;
-    font-size: 24px;
+    font-size: 1.5rem;
     font-weight: 500;
   }
   .kpi__s {
-    font-size: 13px;
+    font-size: 0.8125rem;
     color: var(--ink2);
   }
   .is-owed .kpi__l,
@@ -392,7 +588,7 @@
     flex-wrap: wrap;
     justify-content: space-between;
     gap: 8px 24px;
-    font-size: 14px;
+    font-size: 0.875rem;
   }
   .legend__i {
     display: flex;
@@ -416,7 +612,7 @@
   }
   .minor {
     margin-top: 12px;
-    font-size: 13px;
+    font-size: 0.8125rem;
     line-height: 1.6;
     color: var(--ink2);
   }
@@ -430,7 +626,7 @@
     display: flex;
     justify-content: space-between;
     gap: 12px;
-    font-size: 15px;
+    font-size: 0.9375rem;
   }
   .best__row span {
     overflow: hidden;
@@ -466,7 +662,7 @@
     flex-wrap: wrap;
   }
   .hours__h span {
-    font-size: 13px;
+    font-size: 0.8125rem;
   }
   .vbars,
   .vlabels {
@@ -494,7 +690,7 @@
     text-align: center;
   }
   .vlabels span {
-    font-size: 13px;
+    font-size: 0.8125rem;
     color: var(--ink2);
     white-space: nowrap;
   }
@@ -529,13 +725,13 @@
   }
   @media (max-width: 640px) {
     .gross {
-      font-size: 44px;
+      font-size: 2.75rem;
     }
     .kpis {
       grid-template-columns: 1fr 1fr;
     }
     .vlabels span {
-      font-size: 13px;
+      font-size: 0.8125rem;
       overflow: hidden;
     }
   }

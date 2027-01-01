@@ -1,12 +1,14 @@
 <script lang="ts">
   // Red "View order (2) · RM 24.00" bar floating at the bottom of the menu: the next
-  // step. Each time something is added it gives a small bounce and the count ticks up
-  // (transform/opacity only, none with reduced motion). While online ordering is paused
+  // step. Each time something is added the count gives one short pulse (260 ms,
+  // ease-out, no bounce; none with reduced motion, the number still changes). While online ordering is paused
   // it turns quiet (oat, "Paused") but still opens the order, so the customer can review
   // it; the cart page explains and keeps Pay disabled.
   import { resolve } from '$app/paths';
   import { t, tn } from '#lib/i18n/index.svelte.ts';
   import { formatSen } from '#lib/shared.ts';
+  import { pulse } from '#lib/motion.ts';
+  import DockedToast from './DockedToast.svelte';
   import Icon from './Icon.svelte';
 
   let {
@@ -15,7 +17,6 @@
     paused = false
   }: { count: number; totalSen: number; paused?: boolean } = $props();
 
-  let bar = $state<HTMLElement>();
   let num = $state<HTMLElement>();
   let prev = 0;
 
@@ -23,30 +24,14 @@
     const n = count;
     const grew = n > prev;
     prev = n;
-    if (!grew || !bar || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    bar.animate(
-      [
-        { transform: 'scale(1)' },
-        { transform: 'scale(1.045)', offset: 0.35 },
-        { transform: 'scale(0.99)', offset: 0.7 },
-        { transform: 'scale(1)' }
-      ],
-      { duration: 420, easing: 'ease-out' }
-    );
-    num?.animate(
-      [
-        { transform: 'translateY(60%)', opacity: 0 },
-        { transform: 'translateY(0)', opacity: 1 }
-      ],
-      { duration: 260, easing: 'cubic-bezier(0.34, 1.56, 0.64, 1)' }
-    );
+    if (grew) pulse(num, 1.3, 260);
   });
 </script>
 
 {#if count > 0}
-  <div class="bottombar">
+  <div class="bottombar" data-testid="bottom-bar">
+    <DockedToast />
     <a
-      bind:this={bar}
       class="cartbar"
       class:is-paused={paused}
       href={resolve('/(customer)/cart')}
@@ -88,7 +73,7 @@
     background: var(--accent);
     color: #fff;
     box-shadow: var(--shadow-go);
-    font-size: 16px;
+    font-size: 1rem;
     font-weight: 600;
     text-decoration: none;
   }
@@ -100,7 +85,6 @@
   }
   .n {
     display: inline-flex;
-    overflow: hidden;
   }
   .n__v {
     display: inline-block;
@@ -114,7 +98,7 @@
     display: flex;
     align-items: center;
     gap: 8px;
-    font-size: 14px;
+    font-size: 0.875rem;
   }
   .cartbar.is-paused {
     justify-content: space-between;
