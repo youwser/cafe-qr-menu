@@ -1,7 +1,7 @@
 # HitPay setup (owner guide)
 
 How to switch the coffee truck's online payments from the test "mock" gateway to
-**HitPay** (Touch 'n Go eWallet + FPX online banking). Read top to bottom once.
+**HitPay** (Touch 'n Go eWallet + DuitNow QR). Read top to bottom once.
 
 Everything here was checked against HitPay's official docs on 2026-12-24:
 
@@ -9,10 +9,15 @@ Everything here was checked against HitPay's official docs on 2026-12-24:
 | --- | --- |
 | Payment requests, webhook signature, deprecated `webhook` parameter | <https://docs.hitpayapp.com/apis/guide/online-payments> |
 | Webhook events, headers, per-webhook salt vs API-key salt | <https://docs.hitpayapp.com/apis/guide/events> |
-| Method codes `touch_n_go`, `fpx` | <https://docs.hitpayapp.com/apis/guide/payment-methods-reference> |
+| Method codes `touch_n_go`, `duitnow` | <https://docs.hitpayapp.com/apis/guide/payment-methods-reference> |
 | `allow_repeated_payments`, `expires_after` | <https://docs.hitpayapp.com/apis/payment-request/create-request> |
+| DuitNow QR: on for verified Malaysian businesses, **no refunds through HitPay** (read 2027-01-01) | <https://docs.hitpayapp.com/payment-methods/duitnow> |
 | Sandbox account, test cards, what sandbox can't simulate | <https://docs.hitpayapp.com/apis/guide/sandbox> |
 | Get payment request status (`GET /v1/payment-requests/{request_id}`, statuses, `payments[]`, 404) — read 2026-12-25 | <https://docs.hitpayapp.com/apis/payment-request/get-payment-status> |
+
+**Why not FPX?** HitPay's price page (read 2027-01-01) takes a flat RM 2.50 for each FPX
+payment: half of a RM 5 kopi. DuitNow is 1.2 % and Touch 'n Go 1.9 %. Another HitPay page
+gives FPX as 1.8 % + RM 0.40, so check the real fees in the dashboard after signing up.
 
 Items marked **UNVERIFIED** were not confirmed by those pages; each is a one-line
 change in `supabase/functions/_shared/providers/hitpay.ts`.
@@ -20,7 +25,7 @@ change in `supabase/functions/_shared/providers/hitpay.ts`.
 ## How it works (one minute)
 
 1. A customer taps **Pay** → our `create-order` function prices the order and asks
-   HitPay for a *payment request* (amount in ringgit, `MYR`, Touch 'n Go or FPX).
+   HitPay for a *payment request* (amount in ringgit, `MYR`, Touch 'n Go or DuitNow).
 2. The phone goes to HitPay's checkout page and pays.
 3. HitPay sends a **signed webhook** to our `payment-webhook` function. Only this marks
    the order paid, and only if the amount equals the order total and the currency is MYR.
@@ -94,7 +99,8 @@ is missing — never its value.
 
 ## 4. Sandbox test checklist
 
-HitPay's sandbox **cannot simulate Touch 'n Go or FPX**, so the sandbox test pays by card
+HitPay's pages disagree on whether the sandbox can simulate Touch 'n Go and DuitNow, so the
+sandbox test pays by card
 (`HITPAY_SANDBOX_METHODS=card`). The code path is identical; only the method code changes.
 
 - [ ] Place an order on the site, tap Pay → you land on a `securecheckout.sandbox.hit-pay.com` page showing the right amount in **MYR**.
@@ -115,17 +121,19 @@ real test as the small live transaction below.
 ## 5. Go live
 
 1. Create the **production** HitPay account (separate from sandbox), complete HitPay's
-   business verification, enable **Touch 'n Go** and **FPX** only.
+   business verification, enable **Touch 'n Go** and **DuitNow** only (not
+   FPX, see the fees above).
 2. Production dashboard: new API key, new webhook endpoint (same URL, event
    `payment_request.completed`), copy **its** salt.
 3. Supabase secrets: `HITPAY_ENV` = `live`, new `HITPAY_API_KEY`, new
    `HITPAY_WEBHOOK_SALT`; **delete** `HITPAY_SANDBOX_METHODS` (it is refused in live);
    `APP_ENV` = `production`. Deploy the four functions again.
-4. Do one real **RM 1–2** order with Touch 'n Go and one with FPX, **each with the
+4. Do one real **RM 1–2** order with Touch 'n Go and one with DuitNow, **each with the
    closed-page test** of section 4: staff board closed, tab closed right after paying,
    webhook delivery successful in HitPay, order then on the board. Staying on the order
    page proves nothing, because `check-payment` marks it paid even when the webhook is
-   broken. Then refund them (below).
+   broken. Then refund them (below). For DuitNow use one phone only: save the QR, then open
+   it from the photos in the bank app, as a customer would.
 
 `APP_ENV=production` with `HITPAY_ENV=sandbox` is refused on purpose, so a forgotten
 sandbox setting cannot take fake payments on the real site.
@@ -148,11 +156,15 @@ The uptime workflow cannot detect this: an unsigned request is rejected either w
 
 ## 6. Refunds
 
-The money is sent back **in the HitPay dashboard**; the app cannot do it. Cancel the order
-in the staff app (the customer's page then says a refund will follow, and the Payments
+**Touch 'n Go:** the money is sent back **in the HitPay dashboard**; the app cannot do it.
+**DuitNow: HitPay cannot refund it.** Give cash, or send the money by DuitNow from her own
+bank app. HitPay keeps its fee either way.
+
+One wrong or missing item: on the order, **… > Refund one item**. The rest of the order
+stays. The whole order: cancel it in the staff app (the customer's page then says a refund will follow, and the Payments
 screen lists it under "Money to give back"), refund the payment in HitPay, then tap
-**Refunded** in the app. Touch 'n Go and FPX both support refunds per HitPay's
-payment-methods table.
+**Refunded** in the app. Cash taken from the box for a DuitNow refund leaves the box short by
+that amount: the Sales screen does not know which way she gave it back.
 
 ## Known limits
 

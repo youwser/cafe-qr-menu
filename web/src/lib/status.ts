@@ -17,4 +17,4 @@ export function isTerminal(s: OrderStatus): boolean {
   return TERMINAL_STATUSES.includes(s);
 }
 
-export type PaymentMethod = 'tng' | 'fpx' | 'cash';
+export type PaymentMethod = 'tng' | 'duitnow' | 'cash';

@@ -17,8 +17,10 @@
   } = $props();
 
   let failed = $state<string | null>(null);
-  // https only (the database enforces it too); anything else is treated as missing
-  const url = $derived(src && /^https:\/\//.test(src) && failed !== src ? src : null);
+  // https (the database enforces it too), or the demo's own pictures; else the drawing
+  const url = $derived(
+    src && /^(https:\/\/|data:image\/jpeg;)/.test(src) && failed !== src ? src : null
+  );
 
   /** Already failed before the handler was attached (cached 404): fall back too. */
   function check(img: HTMLImageElement) {

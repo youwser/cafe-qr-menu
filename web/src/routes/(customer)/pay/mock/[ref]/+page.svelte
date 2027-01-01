@@ -3,7 +3,7 @@
   // (ALLOW_MOCK_PAYMENTS is never set and APP_ENV=production refuses it), so this page
   // is inert there. It mimics what a phone user sees with a real gateway:
   //   TNG: "Opening Touch 'n Go eWallet…" → confirm in the app → back to the order
-  //   FPX: choose bank → "Redirecting to <bank>…" → approve → back to the order
+  //   DuitNow: a QR to save and open in the bank app → back to the order
   // with buttons to simulate success or failure.
   import { goto } from '$app/navigation';
   import { resolve } from '$app/paths';
@@ -21,18 +21,7 @@
   // never redirect anywhere else: /r/<return ref> (RT-04) or, from older links, /order/<token>
   const RETURN_REF_PATH = /^\/r\/([0-9a-f]{32})$/;
   const RETURN_TOKEN_PATH = /^\/order\/([0-9a-f]{48})$/;
-  const BANKS = [
-    'Maybank2u',
-    'CIMB Clicks',
-    'Public Bank',
-    'RHB Now',
-    'Hong Leong Connect',
-    'AmOnline',
-    'Bank Islam',
-    'BSN'
-  ];
-
-  type Step = 'loading' | 'opening' | 'app' | 'bank' | 'redirecting' | 'processing' | 'fail';
+  type Step = 'loading' | 'opening' | 'app' | 'processing' | 'fail';
 
   const ref = $derived(page.params.ref ?? '');
   const returnRec = $derived.by(() => {
@@ -51,15 +40,14 @@
   );
   let bad = $state(false);
   let step = $state<Step>('loading');
-  let bank = $state('');
   let timer: ReturnType<typeof setTimeout> | undefined;
   let focusEl = $state<HTMLElement>();
 
   function startFlow() {
     clearTimeout(timer);
     settle(); // buttons change under the finger
-    if (method === 'fpx') {
-      step = 'bank';
+    if (method === 'duitnow') {
+      step = 'app';
     } else {
       step = 'opening';
       timer = setTimeout(() => (step = 'app'), 1200);
@@ -114,36 +102,18 @@
       step = 'fail';
     }
   }
-
-  function toBank() {
-    if (blocked()) return;
-    settle();
-    step = 'redirecting';
-    timer = setTimeout(() => (step = 'app'), 1000);
-  }
 </script>
 
 <svelte:head><title>{t('mock.title')}</title></svelte:head>
 
 <main class="cust gw" data-testid="mock-gateway" data-step={step}>
-  {#if step === 'bank' && info}
-    <div class="crow crow--back">
-      <a class="cbtn" href={resolve('/(customer)/cart')} aria-label={t('mock.backToOrder')}
-        ><Icon name="back" size={18} stroke={1.8} /></a
-      >
-      <span class="crow__aside"
-        >{t('mock.fpxTitle')} <span class="mocktag">{t('mock.tag')}</span></span
-      >
-    </div>
-  {:else}
-    <div class="crow">
-      <span class="wordmark">{brand}</span>
-      <span class="crow__aside"
-        ><Icon name="lock" size={13} stroke={2} />{t('mock.secure')}
-        <span class="mocktag">{t('mock.tag')}</span></span
-      >
-    </div>
-  {/if}
+  <div class="crow">
+    <span class="wordmark">{brand}</span>
+    <span class="crow__aside"
+      ><Icon name="lock" size={13} stroke={2} />{t('mock.secure')}
+      <span class="mocktag">{t('mock.tag')}</span></span
+    >
+  </div>
   {#if !bad}<Steps current={2} />{/if}
 
   {#if bad}
@@ -165,30 +135,6 @@
         class="pbtn pbtn--go pbtn--lg pbtn--block"
         bind:this={focusEl}
         onclick={() => backToOrder(info!.returnPath)}>{t('mock.viewOrder')}</button
-      >
-    </div>
-  {:else if step === 'bank'}
-    <h1 class="head bank__h" id="bank-h">{t('mock.chooseBank')}</h1>
-    <p class="bank__p">{t('mock.bankIntro', { price: formatSen(info.amountSen) })}</p>
-    <fieldset class="banks" aria-labelledby="bank-h">
-      {#each BANKS as b (b)}
-        <label class="bank" class:is-on={bank === b}>
-          <span>{b}</span>
-          <input type="radio" name="bank" value={b} bind:group={bank} />
-        </label>
-      {/each}
-    </fieldset>
-    <p class="fine">{t('mock.note')}</p>
-    <div class="foot foot--sticky">
-      <button
-        type="button"
-        class="pbtn pbtn--go pbtn--lg pbtn--block"
-        disabled={!bank}
-        onclick={toBank}
-        data-testid="mock-to-bank"
-        ><Icon name="lock" size={16} stroke={2} />{bank
-          ? t('mock.toBank', { bank })
-          : t('mock.toBankNone')}</button
       >
     </div>
   {:else if step === 'fail'}
@@ -232,47 +178,53 @@
   {:else}
     <!-- opening the wallet / redirecting to the bank / in "the app" / confirming -->
     <div class="mid">
-      <div class="spinner" aria-hidden="true">
-        <span class="spinner__ring" class:is-still={step === 'app'}></span>
-        <span class="disc spinner__disc">
-          <svg
-            width="64"
-            height="64"
-            viewBox="0 0 48 48"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="1.3"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            >{#if method === 'fpx'}<path
-                d="M8 20l16-10 16 10M10 20h28M12 20v14M20 20v14M28 20v14M36 20v14M8 38h32"
-              />{:else}<rect x="15" y="7" width="18" height="34" rx="4" /><path d="M21 11h6" /><path
+      {#if method === 'duitnow' && step === 'app'}
+        <!-- a drawing of a QR, on purpose not one that scans -->
+        <svg class="qr" viewBox="0 0 21 21" aria-hidden="true" data-testid="mock-qr"
+          ><path
+            d="M0 0h7v7H0zM1 1v5h5V1zM2 2h3v3H2zM14 0h7v7h-7zM15 1v5h5V1zM16 2h3v3h-3zM0 14h7v7H0zM1 15v5h5v-5zM2 16h3v3H2zM9 1h2v1H9zM11 3h1v2h-1zM9 5h1v3H9zM1 9h3v1H1zM5 9h2v2H5zM9 10h3v2H9zM13 9h2v1h-2zM17 8h1v3h-1zM19 10h2v1h-2zM8 13h1v2H8zM11 14h2v2h-2zM15 13h3v1h-3zM19 14h1v3h-1zM9 17h1v3H9zM12 18h3v1h-3zM16 16h2v2h-2zM17 20h3v1h-3z"
+            fill-rule="evenodd"
+          /></svg
+        >
+      {:else}
+        <div class="spinner" aria-hidden="true">
+          <span class="spinner__ring" class:is-still={step === 'app'}></span>
+          <span class="disc spinner__disc">
+            <svg
+              width="64"
+              height="64"
+              viewBox="0 0 48 48"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.3"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              ><rect x="15" y="7" width="18" height="34" rx="4" /><path d="M21 11h6" /><path
                 class="nudge"
                 d="M20 25h8M25 22l3 3-3 3"
-              />{/if}</svg
-          >
-        </span>
-      </div>
+              /></svg
+            >
+          </span>
+        </div>
+      {/if}
       <p class="eyebrow paying">{t('mock.paying')}</p>
       <p class="head amount" data-testid="mock-amount">{formatSen(info.amountSen)}</p>
       {#if step === 'app'}
         <div data-testid="mock-app">
-          <h1 class="head h h--sm">{method === 'fpx' ? bank : t('mock.tngApp')}</h1>
+          <h1 class="head h h--sm">
+            {method === 'duitnow' ? t('mock.qrTitle') : t('mock.tngApp')}
+          </h1>
           <p class="sub">
-            {method === 'fpx' ? t('mock.bankLogin', { bank }) : t('mock.confirmInApp')}
+            {method === 'duitnow' ? t('mock.qrHow') : t('mock.confirmInApp')}
           </p>
         </div>
       {:else}
         <h1 class="head h h--sm" role="status" data-testid="mock-progress">
-          {step === 'opening'
-            ? t('mock.opening')
-            : step === 'redirecting'
-              ? t('mock.redirecting', { bank })
-              : t('mock.processing')}
+          {step === 'opening' ? t('mock.opening') : t('mock.processing')}
         </h1>
         {#if step === 'opening'}<p class="sub">{t('mock.approveTng')}</p>{/if}
       {/if}
-      {#if method !== 'fpx' && (step === 'opening' || step === 'app')}
+      {#if method !== 'duitnow' && (step === 'opening' || step === 'app')}
         <p class="again">
           {t('mock.didntOpen')}<button type="button" class="tlink" onclick={startFlow}
             >{t('mock.tryAgain')}</button
@@ -340,6 +292,17 @@
   .mid {
     padding: 0 var(--gutter);
     text-align: center;
+  }
+  .qr {
+    display: block;
+    width: 180px;
+    height: 180px;
+    margin: 48px auto 0;
+    padding: 12px;
+    border: 1px solid var(--control);
+    border-radius: 16px;
+    background: #fff;
+    fill: #1d1712;
   }
   .spinner {
     position: relative;
@@ -472,59 +435,9 @@
   .foot .sumrow {
     margin: 0 0 8px;
   }
-  .foot--sticky {
-    position: sticky;
-    bottom: 0;
-    padding-top: 16px;
-    padding-bottom: 8px;
-    background: var(--bg);
-    box-shadow: 0 -12px 24px rgba(244, 238, 227, 0.9);
-  }
   .fine {
     font-size: 0.8125rem;
     color: var(--ink2);
     text-align: center;
-  }
-  .bank__h {
-    margin: 18px var(--gutter) 0;
-    font-size: 2rem;
-    line-height: 1.25;
-  }
-  .bank__p {
-    margin: 8px var(--gutter) 0;
-    font-size: 0.9375rem;
-    line-height: 1.55;
-    color: var(--ink2);
-  }
-  .banks {
-    margin: 20px var(--gutter) 0;
-    border: 0;
-    min-width: 0;
-  }
-  .bank {
-    display: flex;
-    align-items: center;
-    min-height: 54px;
-    font-size: 1rem;
-    border-bottom: 1px solid var(--line);
-    cursor: pointer;
-  }
-  .bank:last-of-type {
-    border-bottom: 0;
-  }
-  .bank span {
-    flex: 1;
-  }
-  .bank.is-on {
-    font-weight: 600;
-  }
-  .bank input {
-    width: 22px;
-    height: 22px;
-    margin: 0;
-    accent-color: var(--ink);
-  }
-  .banks + .fine {
-    margin: 12px var(--gutter) 0;
   }
 </style>

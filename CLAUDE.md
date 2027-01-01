@@ -84,11 +84,13 @@ seems to need breaking one, stop and ask the project manager.
   (frees a payment-creation claim after a failed gateway call), `claim_payment_status_check`
   (rate-limits gateway status checks).
 - More owner RPCs: `list_unpaid_orders`, `list_payment_issues`, `resolve_payment_issue(id)`,
-  `mark_refund_done(id)`, `undo_mark_refund_done(id)` (≤60 s), `list_refunds_owed`,
+  `refund_order_item(id, line_no, qty, already)` (one item back, the order stays), `mark_refund_done(id)`, `undo_mark_refund_done(id)` (≤60 s), `list_refunds_owed`,
   `save_menu_item(jsonb)`, `save_option_price(code, price_sen, allergens, active)`,
   `save_shop_settings(jsonb)`. `create_cash_order` takes a request id: a retry returns the same
   order. More service-role RPCs: `note_refused_webhook`, `claim_reconcile_checks`.
 - Edge Functions acting for the owner check the caller with `_shared/owner.ts` `checkOwner()`.
+- Storage: public bucket `menu-photos`, only the owner adds or removes files; `save_menu_item`
+  accepts only addresses in it.
 - `private` schema is not exposed by the API. Put helpers there.
 - Errors for clients: `private.order_error(code, detail)` (hint `order_error`). Codes are
   listed in `_shared/validation.ts` `ORDER_ERROR_CODES`. Never leak raw DB errors.
@@ -97,7 +99,8 @@ seems to need breaking one, stop and ask the project manager.
 `awaiting_payment` → (verified webhook) → `received` → `preparing` → `ready` → `collected`.
 `awaiting_payment` → (15 min, `private.expire_unpaid_orders` via pg_cron) → `expired`.
 `received|preparing|ready` → (owner) → `cancelled`; also `collected` → `cancelled` today or the
-day after. Money received → `refund_status = 'owed'`, `refund_sen = total_sen`; the refund itself
+day after. Money received → `refund_status = 'owed'`, `refund_sen = total_sen` (single items: `refund_sen`
+adds up, the status stays; `refund_done_sen` = given back so far); the refund itself
 is done manually outside the app, then `mark_refund_done` → `done`.
 Cash orders start at `received`. A cash order entered before the money is handed over has
 `cash_pending = true` (badge "Unpaid") until `mark_cash_paid`; for cash orders `paid_at`
@@ -113,7 +116,7 @@ accepted (real money). `advance_order` requires the expected current status (sta
 - qty 1–20 per line, ≤30 lines, pickup name 1–30 chars, notes ≤80 chars (code points),
   text normalised by `cleanText` / `private.clean_text` (keep in sync).
 - Per hashed client IP and 10 min: 30 new orders, 120 repeats (30 per checkout), 60 invalid
-  requests, each its own budget; at most 6 unpaid online orders at a time
+  requests, each its own budget; at most 20 unpaid online orders at a time
   (`private.order_clients`, deleted within a day). Payment checks are limited per order. Raw IPs
   are never stored.
 - Reject sold-out/inactive items, and online orders while `settings.online_paused` or outside

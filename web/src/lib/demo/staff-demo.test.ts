@@ -168,7 +168,7 @@ describe('demo staff api', () => {
     expect(s.order_count).toBe(orders.length);
     expect(s.gross_sen).toBe(orders.reduce((n, o) => n + o.total_sen, 0));
     expect(s.online_sen + s.cash_sen).toBe(s.gross_sen);
-    expect(s.tng_sen + s.fpx_sen).toBe(s.online_sen);
+    expect(s.tng_sen + s.duitnow_sen).toBe(s.online_sen);
     expect(s.cancelled_count).toBe(1);
     expect(s.cash_pending_count).toBe(1);
     expect(Number.isInteger(s.avg_sen)).toBe(true);

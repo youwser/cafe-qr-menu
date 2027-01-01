@@ -20,6 +20,8 @@ export function batchSummary(orders: readonly BoardOrder[]): BatchLine[] {
   for (const o of orders) {
     if (o.status !== 'received' && o.status !== 'preparing') continue;
     for (const l of o.items) {
+      const qty = l.qty - (l.refunded_qty ?? 0); // given back: not to be made
+      if (qty <= 0) continue;
       const temp = l.options?.temp ?? '';
       const size = l.options?.size === 'large' ? 'large' : '';
       const sugar = l.options?.sugar === 100 ? undefined : l.options?.sugar;
@@ -36,8 +38,8 @@ export function batchSummary(orders: readonly BoardOrder[]): BatchLine[] {
         .filter(Boolean)
         .join(' · ');
       const cur = acc.get(key);
-      if (cur) cur.qty += l.qty;
-      else acc.set(key, { key, label, qty: l.qty });
+      if (cur) cur.qty += qty;
+      else acc.set(key, { key, label, qty });
     }
   }
   return [...acc.values()].sort((a, b) => b.qty - a.qty || a.label.localeCompare(b.label));

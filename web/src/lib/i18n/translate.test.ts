@@ -7,8 +7,8 @@ const en = { ...customerText, ...enStaff };
 
 describe('translate', () => {
   it('interpolates placeholders', () => {
-    expect(translate(en, en, 'cart.pay', { price: 'RM 12.00', method: 'FPX' })).toBe(
-      'Pay RM 12.00 · FPX'
+    expect(translate(en, en, 'cart.pay', { price: 'RM 12.00', method: 'DuitNow' })).toBe(
+      'Pay RM 12.00 · DuitNow'
     );
   });
   it('leaves unknown placeholders intact', () => {

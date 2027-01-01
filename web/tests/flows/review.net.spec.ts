@@ -53,3 +53,26 @@ test('too many unpaid orders: said plainly, with the earlier one and cash offere
   await error.getByRole('link').click();
   await expect(page).toHaveURL(/\/order\/[0-9a-f]{48}$/);
 });
+
+test('the network is at its limit but this phone has no order: does not blame the customer', async ({
+  page
+}) => {
+  await fakeBackend(page, { status: 'awaiting_payment' });
+  await page.route(`${API}/functions/v1/create-order`, (r) =>
+    r.fulfill({
+      status: 429,
+      contentType: 'application/json',
+      headers: { 'access-control-allow-origin': '*' },
+      body: JSON.stringify({ error: 'rate_limited', detail: 'open_orders' })
+    })
+  );
+  await page.goto('/');
+  await page.locator('li[data-item-id="croissant"]').getByTestId('quick-add').click();
+  await page.getByTestId('cart-bar').click();
+  await page.getByTestId('pickup-name').fill('Aisyah');
+  await page.getByTestId('pay').click();
+  const error = page.getByTestId('checkout-error');
+  await expect(error).toContainText('Many people on your network');
+  await expect(error).toContainText('truck window');
+  await expect(error.getByRole('link')).toHaveCount(0);
+});

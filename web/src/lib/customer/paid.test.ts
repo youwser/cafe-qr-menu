@@ -7,7 +7,7 @@ const latte: CartLine = { item_id: 'latte', qty: 1, options: { temp: 'iced' }, n
 const puff: CartLine = { item_id: 'currypuff', qty: 2, options: {}, note: null };
 const cake: CartLine = { item_id: 'basque', qty: 1, options: {}, note: null };
 
-const sig = (lines: CartLine[], name = 'Aiman', method: 'tng' | 'fpx' = 'tng') =>
+const sig = (lines: CartLine[], name = 'Aiman', method: 'tng' | 'duitnow' = 'tng') =>
   checkoutSignature({ lines, pickup_name: name, note: null, method });
 
 const order = (patch: Partial<RecentOrder> = {}): RecentOrder => ({
@@ -46,7 +46,7 @@ describe('subtractPaid', () => {
 
 describe('same basket', () => {
   it('ignores name and payment method', () => {
-    const rec = order({ signature: sig([latte, puff], 'Other', 'fpx') });
+    const rec = order({ signature: sig([latte, puff], 'Other', 'duitnow') });
     expect(sameBasketOrders([rec], [latte, puff], 1_100_000)).toEqual([rec]);
     expect(paidRepeat([rec], [latte, puff], 1_100_000)).toEqual(rec);
   });

@@ -23,7 +23,7 @@ function create(over: Partial<Record<string, unknown>> = {}) {
     p_lines: [LATTE_LINE],
     p_pickup_name: 'Jason',
     p_note: null,
-    p_method: 'fpx',
+    p_method: 'duitnow',
     p_gateway: 'mock',
     p_rate_key: null,
     ...over
@@ -79,7 +79,7 @@ describe('create_online_order', () => {
       paid_at: null,
       note: 'Pack separately',
       pickup_name: 'Jason',
-      payment_method: 'fpx',
+      payment_method: 'duitnow',
       window_s: 900
     });
     const items = await asAdmin(
@@ -335,8 +335,8 @@ describe('owner actions', () => {
   });
 
   it('get_today_stats sums paid orders, excludes cancelled and unpaid', async () => {
-    const a = await paidOrder(); // 1500 fpx
-    await paidOrder(); // 1500 fpx
+    const a = await paidOrder(); // 1500 duitnow
+    await paidOrder(); // 1500 duitnow
     await create(); // unpaid, ignored
     await rpc(OWNER, 'create_cash_order', { p_lines: [{ item_id: 'kopio', qty: 2 }] }); // 1000 cash
     await rpc(OWNER, 'cancel_order', { p_order_id: a.order_id });
@@ -346,7 +346,7 @@ describe('owner actions', () => {
       order_count: 2,
       gross_sen: 2500,
       online_sen: 1500,
-      fpx_sen: 1500,
+      duitnow_sen: 1500,
       tng_sen: 0,
       cash_sen: 1000,
       avg_sen: 1250,

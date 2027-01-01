@@ -22,11 +22,12 @@
  *        status "succeeded", amount, currency}])
  *      - the API-key salt + body `hmac` field is the OLDER callback scheme; not used here
  *  [3] https://docs.hitpayapp.com/apis/guide/payment-methods-reference
- *      - `touch_n_go` (Touch 'n Go eWallet), `fpx` (FPX Online Banking): online, MYR
+ *      - `touch_n_go` (Touch 'n Go eWallet), `duitnow` (DuitNow QR): online, MYR
+ *      - DuitNow cannot be refunded through HitPay (docs/hitpay-setup.md, section 6)
  *  [4] https://docs.hitpayapp.com/apis/payment-request/create-request
  *      - allow_repeated_payments (default false), expires_after ("30 mins")
  *  [5] https://docs.hitpayapp.com/apis/guide/sandbox
- *      - sandbox cannot simulate FPX or Touch 'n Go; use `card` there
+ *      - HitPay's pages disagree on Touch 'n Go / DuitNow in the sandbox; use `card` there
  *  [6] https://docs.hitpayapp.com/apis/payment-request/get-payment-status (read 2026-12-25)
  *      - GET {base}/v1/payment-requests/{request_id}, header X-BUSINESS-API-KEY
  *      - status: pending | completed | failed | expired | canceled | inactive
@@ -74,7 +75,7 @@ export const HITPAY_API_BASE: Record<HitPayEnv, string> = {
 /** [3] Our methods -> HitPay payment_methods[] codes. */
 export const HITPAY_METHOD_CODES: Record<OnlinePaymentMethod, string> = {
   tng: 'touch_n_go',
-  fpx: 'fpx'
+  duitnow: 'duitnow'
 };
 
 export const HITPAY_SIGNATURE_HEADER = 'hitpay-signature';
@@ -107,7 +108,7 @@ export interface HitPayConfig {
   appEnv?: AppEnv;
   /** Explicit opt-in to run sandbox while APP_ENV=production. */
   allowSandboxInProduction?: boolean;
-  /** Sandbox only: payment_methods[] to send instead of TNG/FPX (sandbox can't simulate them). */
+  /** Sandbox only: payment_methods[] to send instead of TNG/DuitNow (sandbox can't simulate them). */
   sandboxMethods?: readonly string[];
   /** Injected in tests; never a real call there. */
   fetch?: FetchFn;

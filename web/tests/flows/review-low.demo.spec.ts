@@ -62,7 +62,7 @@ test('L6: the other way to pay is one tap from the pinned bar', async ({ page })
   await toCart(page);
   const bar = page.getByTestId('bottom-bar');
   const swap = page.getByTestId('pay-switch');
-  await expect(swap).toHaveText('Use FPX');
+  await expect(swap).toHaveText('Use DuitNow');
   expect((await swap.boundingBox())!.height).toBeGreaterThanOrEqual(44);
   // the docked "Added" toast is not part of the bar
   await expect(bar.getByTestId('toast')).toHaveCount(0);
@@ -72,11 +72,15 @@ test('L6: the other way to pay is one tap from the pinned bar', async ({ page })
   expect((await bar.boundingBox())!.height).toBeCloseTo(height, 0);
   await swap.evaluate((el) => (el.style.display = ''));
   await page.screenshot({ path: '/tmp/cust/l6.png' });
+  const payAt = (await page.getByTestId('pay').boundingBox())!;
   await swap.click();
-  await expect(page.getByTestId('pay')).toContainText('FPX');
-  await expect(page.getByTestId('pay-fpx')).toBeChecked();
+  await expect(page.getByTestId('pay')).toContainText('DuitNow');
+  await expect(page.getByTestId('pay-duitnow')).toBeChecked();
   await expect(swap).toHaveText('Use Touch ’n Go');
-  expect((await bar.boundingBox())!.height).toBe(height);
+  // one line of help appears above; Pay does not move under the finger
+  await expect(page.getByTestId('duitnow-hint')).toBeVisible();
+  expect((await page.getByTestId('duitnow-hint').boundingBox())!.height).toBeLessThan(30);
+  expect((await page.getByTestId('pay').boundingBox())!.y).toBeCloseTo(payAt.y, 0);
 });
 
 test('L7: quantity says why it stops at 20', async ({ page }) => {

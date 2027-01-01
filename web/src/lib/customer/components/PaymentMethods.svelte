@@ -7,7 +7,7 @@
 
   let { value = $bindable() }: { value: OnlinePaymentMethod } = $props();
 
-  const METHODS: OnlinePaymentMethod[] = ['tng', 'fpx'];
+  const METHODS: OnlinePaymentMethod[] = ['tng', 'duitnow'];
 </script>
 
 <fieldset class="fs" data-testid="pay-method">

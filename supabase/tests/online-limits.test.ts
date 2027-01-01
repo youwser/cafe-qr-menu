@@ -83,10 +83,10 @@ describe('online_hours', () => {
   });
 });
 
-describe('at most 6 unpaid online orders per client', () => {
-  it('the 7th is refused, neighbours elsewhere are not; paying or expiring makes room', async () => {
+describe('at most 20 unpaid online orders per client (one café Wi-Fi is one client)', () => {
+  it('the 21st is refused, neighbours elsewhere are not; paying or expiring makes room', async () => {
     const mine = [];
-    for (let i = 0; i < 6; i++) mine.push(await create('a'));
+    for (let i = 0; i < 20; i++) mine.push(await create('a'));
     const e = await errorOf(create('a'));
     expect(e).toMatchObject({ message: 'rate_limited', hint: 'order_error' });
     expect(await codeOf(create('b'))).toBeNull();
@@ -112,7 +112,7 @@ describe('at most 6 unpaid online orders per client', () => {
 
   it('one person retrying one checkout is one order, however often and however parallel', async () => {
     const id = randomUUID();
-    for (let i = 0; i < 5; i++) await create('a'); // 5 others open
+    for (let i = 0; i < 19; i++) await create('a'); // 19 others open
     const r = await Promise.all(
       Array.from({ length: 12 }, () => create('a', { p_request_id: id }))
     );
@@ -120,19 +120,19 @@ describe('at most 6 unpaid online orders per client', () => {
     // the limit is reached, and the retry still gets its order
     expect(await codeOf(create('a'))).toBe('rate_limited');
     expect(await codeOf(create('a', { p_request_id: id }))).toBeNull();
-    expect(await asAdmin(`select 1 from private.order_clients`)).toHaveLength(6);
+    expect(await asAdmin(`select 1 from private.order_clients`)).toHaveLength(20);
   });
 
-  it('30 different orders at the same moment: exactly 6 get through', async () => {
+  it('30 different orders at the same moment: exactly 20 get through', async () => {
     const r = await Promise.all(Array.from({ length: 30 }, () => codeOf(create('a'))));
-    expect(r.filter((x) => x === null)).toHaveLength(6);
-    expect(r.filter((x) => x === 'rate_limited')).toHaveLength(24);
-    expect(await asAdmin(`select 1 from public.orders`)).toHaveLength(6);
+    expect(r.filter((x) => x === null)).toHaveLength(20);
+    expect(r.filter((x) => x === 'rate_limited')).toHaveLength(10);
+    expect(await asAdmin(`select 1 from public.orders`)).toHaveLength(20);
   });
 
   it('through the handler: 429, only a hash is stored, and never on the order', async () => {
     const gw = new FakeHitPay();
-    for (let i = 0; i < 6; i++) await place(gw, '203.0.113.9');
+    for (let i = 0; i < 20; i++) await place(gw, '203.0.113.9');
     await expect(place(gw, '203.0.113.9')).rejects.toThrow('429');
     const res = await handleCreateOrder(
       new Request('https://fn.test', {

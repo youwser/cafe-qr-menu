@@ -121,16 +121,16 @@ describe('HitPayProvider.createPayment', () => {
     expect(body.get('reference_number')).not.toContain('tok123');
   });
 
-  it('maps FPX and uses the live base URL in live mode', async () => {
+  it('maps DuitNow and uses the live base URL in live mode', async () => {
     const { p, calls } = provider({ env: 'live' });
-    await p.createPayment({ ...input, method: 'fpx' });
+    await p.createPayment({ ...input, method: 'duitnow' });
     expect(calls[0]!.url).toBe('https://api.hit-pay.com/v1/payment-requests');
     expect(new URLSearchParams(String(calls[0]!.init.body)).getAll('payment_methods[]')).toEqual([
-      'fpx'
+      'duitnow'
     ]);
   });
 
-  it('sandbox may override the methods (sandbox cannot simulate TNG/FPX)', async () => {
+  it('sandbox may override the methods (sandbox cannot simulate TNG/DuitNow)', async () => {
     const { p, calls } = provider({ sandboxMethods: ['card'] });
     await p.createPayment(input);
     expect(new URLSearchParams(String(calls[0]!.init.body)).getAll('payment_methods[]')).toEqual([

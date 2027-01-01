@@ -33,7 +33,7 @@ describe('cart draft', () => {
         savedAt: NOW,
         pickupName: 'Siti',
         note: 'x',
-        method: 'fpx',
+        method: 'duitnow',
         lines: [
           { item_id: 'latte', qty: 2, options: { temp: 'iced', sugar: 50, bogus: 1 }, note: 'n' },
           { item_id: 'latte', qty: 0 },
@@ -49,7 +49,7 @@ describe('cart draft', () => {
       { item_id: 'latte', qty: 2, options: { temp: 'iced', sugar: 50 }, note: 'n' },
       { item_id: 'kaya', qty: 1, options: {}, note: null }
     ]);
-    expect(d).toMatchObject({ pickupName: 'Siti', note: 'x', method: 'fpx' });
+    expect(d).toMatchObject({ pickupName: 'Siti', note: 'x', method: 'duitnow' });
   });
 
   it('forgets an old or malformed draft', () => {
@@ -66,13 +66,13 @@ describe('cart draft', () => {
       lines: [{ item_id: 'latte', qty: 1, options: {}, note: null }],
       pickupName: 'Siti',
       note: 'no ice',
-      method: 'fpx'
+      method: 'duitnow'
     };
     expect(parseDraft(old, NOW)).toMatchObject({
       lines: [],
       note: '',
       pickupName: 'Siti',
-      method: 'fpx'
+      method: 'duitnow'
     });
   });
 });
@@ -149,7 +149,7 @@ describe('recent orders', () => {
         lines: [{ ...body.lines[0]!, options: { extras: ['oat_milk', 'vanilla'] } }]
       })
     ).toBe(sig);
-    expect(checkoutSignature({ ...body, method: 'fpx' })).not.toBe(sig);
+    expect(checkoutSignature({ ...body, method: 'duitnow' })).not.toBe(sig);
     const r = rec({ signature: sig });
     expect(reusableOrder([r], sig, NOW)).toBe(r);
     expect(reusableOrder([r], sig, NOW + 9.5 * 60_000)).toBeNull(); // < 1 min left

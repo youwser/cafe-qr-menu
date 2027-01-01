@@ -124,8 +124,8 @@ test('Q4 cart: the pinned Pay names the chosen method; the switch sits above it'
   const m = await box(methods);
   const bar = await box(page.getByTestId('bottom-bar'));
   expect(m.y + m.height).toBeLessThanOrEqual(bar.y);
-  await page.getByTestId('pay-fpx').check();
-  await expect(pay).toContainText('FPX');
+  await page.getByTestId('pay-duitnow').check();
+  await expect(pay).toContainText('DuitNow');
 });
 
 // ---- Q5 -------------------------------------------------------------------------------

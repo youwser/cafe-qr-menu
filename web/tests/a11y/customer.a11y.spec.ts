@@ -18,10 +18,10 @@ async function toCart(page: Page) {
   await expect(page).toHaveURL(/\/cart$/);
 }
 
-async function pay(page: Page, method: 'tng' | 'fpx' = 'tng') {
+async function pay(page: Page, method: 'tng' | 'duitnow' = 'tng') {
   await toCart(page);
   await page.getByTestId('pickup-name').fill('Aina');
-  if (method === 'fpx') await page.getByTestId('pay-fpx').check();
+  if (method === 'duitnow') await page.getByTestId('pay-duitnow').check();
   await page.getByTestId('pay').click();
   await expect(page).toHaveURL(/\/pay\/mock\//);
 }
@@ -85,17 +85,17 @@ test('A11Y-C3 cart: empty, filled, missing name, sold out at checkout', async ({
   await scan(page, 'cart: sold out at checkout');
 });
 
-test('A11Y-C4 mock payment: TNG, FPX bank choice, failure', async ({ page }) => {
+test('A11Y-C4 mock payment: TNG, DuitNow QR, failure', async ({ page }) => {
   await pay(page);
   await scan(page, 'pay TNG');
   await page.getByTestId('mock-fail').click();
   await expect(page.getByTestId('mock-failed')).toBeVisible();
   await scan(page, 'pay failed');
   await page.getByTestId('mock-cancel').click();
-  await page.getByTestId('pay-fpx').check();
+  await page.getByTestId('pay-duitnow').check();
   await page.getByTestId('pay').click();
-  await expect(page.getByText('Choose your bank')).toBeVisible();
-  await scan(page, 'pay FPX bank list');
+  await expect(page.getByTestId('mock-qr')).toBeVisible();
+  await scan(page, 'pay DuitNow QR');
 });
 
 test('A11Y-C5 order status: received, preparing, ready, cancelled, unknown link', async ({

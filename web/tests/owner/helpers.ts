@@ -82,7 +82,7 @@ export interface DemoOrderRow {
   order_no: string | null;
   business_date: string | null;
   status: string;
-  payment_method: 'tng' | 'fpx' | 'cash';
+  payment_method: 'tng' | 'duitnow' | 'cash';
   total_sen: number;
   pickup_name: string;
   paid_at: string | null;

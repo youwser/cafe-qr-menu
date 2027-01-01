@@ -51,6 +51,7 @@ function sampler(checker: ts.TypeChecker): Sample {
     if (type.flags & ts.TypeFlags.NumberLike) return 1;
     if (type.flags & ts.TypeFlags.StringLike) {
       if (/date|today/i.test(name)) return '2026-01-15';
+      if (name === 'photoUrl') return 'https://x.test/storage/v1/object/public/menu-photos/a.jpg';
       if (/token/i.test(name)) return 'a'.repeat(48);
       if (/ref/i.test(name)) return 'b'.repeat(32);
       if (/id$/i.test(name)) return '00000000-0000-4000-8000-000000000009';

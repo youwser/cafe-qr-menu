@@ -55,7 +55,7 @@ async function noEnglish(page: Page, lang: 'ms' | 'zh', screen: string) {
   let left: string[];
   if (lang === 'zh') {
     const allowed =
-      /Touch ['’]n Go|eWallet|FPX|TNG|Kopi Kinari|WhatsApp|SSM|RM|app|web\/\.env\S*|A\d{3}|latte|teh|croissant|zzzz/g;
+      /Touch ['’]n Go|eWallet|DuitNow QR|DuitNow|TNG|Kopi Kinari|WhatsApp|SSM|RM|app|web\/\.env\S*|A\d{3}|latte|teh|croissant|zzzz/g;
     left = texts
       .map((s) => STORED.reduce((t, x) => t.split(x).join(''), s))
       .filter((s) => /[A-Za-z]{2,}/.test(s.replace(allowed, '').replace(/demo-\w+|\bAli\b/g, '')));

@@ -29,6 +29,7 @@ import {
 import { businessDate, DEFAULT_TZ } from './format.ts';
 import {
   StaffError,
+  type BoardItem,
   type BoardOrder,
   type CashOrderInput,
   type CashOrderResult,
@@ -793,6 +794,26 @@ class StaffStore {
       return false;
     } finally {
       this.#setBusy(o.id, false);
+    }
+  }
+
+  /** Give back some of one line; the rest of the order goes on. From a confirm step only. */
+  async refundItem(o: BoardOrder, line: BoardItem, qty: number): Promise<boolean> {
+    if (!this.api || this.busy[o.id] || this.#blocked()) return false;
+    this.#setBusy(o.id, true);
+    try {
+      await this.api.refundItem(o.id, line.line_no, qty, line.refunded_qty ?? 0);
+      this.showToast(
+        t('staff.refundItem.done', { no: o.order_no, price: formatSen(qty * line.unit_price_sen) })
+      );
+      void this.refreshPayments();
+      return true;
+    } catch (e) {
+      this.#handle(e);
+      return false;
+    } finally {
+      this.#setBusy(o.id, false);
+      void this.refreshBoard();
     }
   }
 

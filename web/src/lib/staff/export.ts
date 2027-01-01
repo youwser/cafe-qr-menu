@@ -28,7 +28,9 @@ export function ordersCsv(orders: readonly BoardOrder[], tz = DEFAULT_TZ): strin
     t('csv.qty'),
     t('csv.unit'),
     t('csv.lineTotal'),
-    t('csv.orderTotal')
+    t('csv.orderTotal'),
+    t('csv.refundedQty'),
+    t('csv.orderRefund')
   ];
   const sorted = [...orders].sort(
     (a, b) => a.paid_at.localeCompare(b.paid_at) || a.order_no.localeCompare(b.order_no)
@@ -54,7 +56,9 @@ export function ordersCsv(orders: readonly BoardOrder[], tz = DEFAULT_TZ): strin
         l.qty,
         rm(l.unit_price_sen),
         rm(l.line_total_sen),
-        rm(o.total_sen)
+        rm(o.total_sen),
+        l.refunded_qty ?? 0,
+        rm(o.refund_sen ?? 0)
       ]);
     }
   }

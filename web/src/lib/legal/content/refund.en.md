@@ -29,6 +29,7 @@ Keep your payment proof. Show it at the truck or contact us.
 ## How you get your money
 - The owner arranges refunds by hand, outside this website. It is not automatic.
 - Online payments go back the way you paid, where possible. [OWNER TO CONFIRM]
+- DuitNow payments are refunded in cash or by bank transfer. [OWNER TO CONFIRM]
 - Cash payments are refunded in cash. [OWNER TO CONFIRM]
 
 ## Other rules and timing

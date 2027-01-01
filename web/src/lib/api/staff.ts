@@ -110,10 +110,12 @@ async function rpc<T>(fn: string, args: Record<string, unknown>): Promise<T> {
   return res.data as T;
 }
 
+const PHOTO_BUCKET = 'menu-photos';
+
 const ORDER_COLUMNS =
   'id,order_no,business_date,status,payment_method,total_sen,pickup_name,note,created_at,paid_at,status_updated_at,cash_pending,' +
-  'refund_status,refund_sen,' +
-  'order_items(line_no,item_id,name,unit_price_sen,qty,options,note,line_total_sen)';
+  'refund_status,refund_sen,refund_done_sen,' +
+  'order_items(line_no,item_id,name,unit_price_sen,qty,options,note,line_total_sen,refunded_qty)';
 
 type OrderRow = Omit<BoardOrder, 'items'> & { order_items: BoardItem[] | null };
 
@@ -186,7 +188,7 @@ export function createSupabaseStaffApi(): StaffApi {
           sb
             .from('menu_items')
             .select(
-              'id,category_id,name,description,allergens,price_sen,has_temp,iced_only,has_size,has_sugar,has_extras,icon,sold_out,sort,active,featured'
+              'id,category_id,name,description,allergens,price_sen,has_temp,iced_only,has_size,has_sugar,has_extras,icon,sold_out,sort,active,featured,image_url'
             )
             .order('sort'),
           sb
@@ -288,6 +290,33 @@ export function createSupabaseStaffApi(): StaffApi {
 
     getStats(date) {
       return rpc<DayStats>('get_today_stats', { p_date: date ? checkDate(date) : null });
+    },
+
+    async refundItem(orderId, lineNo, qty, already) {
+      await rpc<unknown>('refund_order_item', {
+        p_order_id: orderId,
+        p_line_no: lineNo,
+        p_qty: qty,
+        p_already: already
+      });
+    },
+
+    async uploadMenuPhoto(photo) {
+      if (isOffline()) throw new StaffError('network');
+      const bucket = (await getStaffClient()).storage.from(PHOTO_BUCKET);
+      // a new name each time: phones may keep a photo for a year
+      const name = `${crypto.randomUUID()}.jpg`;
+      const { error } = await bucket.upload(name, photo, {
+        contentType: 'image/jpeg',
+        cacheControl: '31536000'
+      });
+      if (error) throw toStaffError(error, Number((error as { statusCode?: string }).statusCode));
+      return bucket.getPublicUrl(name).data.publicUrl;
+    },
+
+    async removeMenuPhoto(photoUrl) {
+      const name = photoUrl.split(`/object/public/${PHOTO_BUCKET}/`)[1];
+      if (name) await (await getStaffClient()).storage.from(PHOTO_BUCKET).remove([name]);
     },
 
     async markRefundDone(orderId) {

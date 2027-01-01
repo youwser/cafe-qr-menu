@@ -38,7 +38,7 @@ describe.each([
   it('keeps the brand names', () => {
     for (const k of customer) {
       if (/Touch ['’]n Go/.test(en[k])) expect(dict[k], k).toMatch(/Touch ['’]n Go/);
-      if (en[k].includes('FPX')) expect(dict[k], k).toContain('FPX');
+      if (en[k].includes('DuitNow')) expect(dict[k], k).toContain('DuitNow');
     }
   });
 });

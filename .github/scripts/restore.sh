@@ -22,6 +22,9 @@ trap 'rm -rf "$work"' EXIT
 gpg --batch --quiet --pinentry-mode loopback --passphrase-fd 3 --decrypt "$file" \
   3<<< "$BACKUP_PASSPHRASE" | gunzip > "$work/data.sql"
 
+# pg_dump 17+ sets this; an older server does not know it and would refuse the whole file
+sed -i '1,40{/^SET transaction_timeout = 0;$/d}' "$work/data.sql"
+
 # how many rows the backup holds for each table
 awk '/^COPY .* FROM stdin;$/ { table = $2; rows = 0; inside = 1; next }
      inside && /^\\\.$/      { print table, rows; inside = 0; next }

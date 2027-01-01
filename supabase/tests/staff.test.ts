@@ -238,7 +238,7 @@ describe('undo_advance_order', () => {
       p_lines: [LATTE_LINE],
       p_pickup_name: 'x',
       p_note: null,
-      p_method: 'fpx',
+      p_method: 'duitnow',
       p_gateway: 'mock',
       p_rate_key: null
     });

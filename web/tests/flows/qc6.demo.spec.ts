@@ -61,8 +61,8 @@ test('Q6-1b the pinned bar is only total and Pay; method and agree line scroll w
   await expect(page.getByTestId('pay-next')).toHaveText(
     'After paying you’ll get an order number. Keep the order page open to see when it’s Ready.'
   );
-  await page.getByTestId('pay-fpx').check({ force: true });
-  await expect(bar.getByTestId('pay')).toHaveText('Pay RM 25.00 · FPX');
+  await page.getByTestId('pay-duitnow').check({ force: true });
+  await expect(bar.getByTestId('pay')).toHaveText('Pay RM 25.00 · DuitNow');
   // the switch sits in the content above the bar, clear of it once scrolled to
   await page.getByTestId('pay-method').scrollIntoViewIfNeeded();
   const m = await box(page.getByTestId('pay-method'));

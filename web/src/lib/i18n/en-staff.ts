@@ -37,8 +37,31 @@ export const enStaff = {
   'staff.pay.noRefunds': 'Nothing to give back.',
   'staff.pay.refunded': 'Refunded',
   'staff.pay.refundedDone': 'Given back ✓',
-  'staff.pay.refundHowCash': 'Give back the cash, then tap Refunded.',
-  'staff.pay.refundHowOnline': 'Refund it in your payment company app, then tap Refunded.',
+  'staff.pay.refundHow.cash': 'Give back the cash, then tap Refunded.',
+  'staff.pay.refundHow.tng': 'Refund this amount in HitPay, then tap Refunded.',
+  'staff.pay.refundHow.duitnow':
+    'HitPay cannot refund DuitNow. Give cash or send it by DuitNow, then tap Refunded. If you take it from the cash box, the box will be short by this much.',
+  'staff.pay.refundFor': 'For: {items}',
+  'staff.refundItem.menu': 'Refund one item',
+  'staff.refundItem.title': 'Refund one item',
+  'staff.refundItem.which': 'Which item? The rest of the order stays.',
+  'staff.refundItem.howMany': 'How many?',
+  'staff.refundItem.less': 'One less',
+  'staff.refundItem.more': 'One more',
+  'staff.refundItem.pick': 'Choose an item first',
+  'staff.refundItem.yes': 'Refund {price}',
+  'staff.refundItem.yesNone': 'Refund',
+  'staff.refundItem.no': 'Go back',
+  'staff.refundItem.how.cash':
+    'You give back the cash. It is listed on the Payments screen until you tap Refunded.',
+  'staff.refundItem.how.tng':
+    'Then refund the same amount in HitPay. It is listed on the Payments screen until you tap Refunded.',
+  'staff.refundItem.how.duitnow':
+    'HitPay cannot refund DuitNow: give cash or send it by DuitNow. It is listed on the Payments screen until you tap Refunded.',
+  'staff.refundItem.done': '#{no}: give back {price}. It is on the Payments screen.',
+  'staff.refundItem.gone': '{n} taken off',
+  'staff.refundItem.givenBack': 'Given back',
+  'staff.refundItem.toGiveBack': 'To give back',
   'staff.pay.undo': 'Undo',
   'staff.pay.unpaid': 'Not paid yet (last 24 hours)',
   'staff.pay.unpaidHelp':
@@ -119,6 +142,12 @@ export const enStaff = {
   'staff.menu.price': 'Price (RM)',
   'staff.menu.category': 'Category',
   'staff.menu.allergens': 'Allergens (e.g. Milk, Wheat)',
+  'staff.menu.photo': 'Photo',
+  'staff.menu.photoAdd': 'Add a photo',
+  'staff.menu.photoChange': 'Change photo',
+  'staff.menu.photoRemove': 'Remove photo',
+  'staff.menu.photoHelp': 'Take it in daylight, close up, with the drink in the middle.',
+  'staff.menu.photoBad': 'This file could not be read as a photo. Try another one.',
   'staff.menu.active': 'Show on the menu',
   'staff.menu.hasTemp': 'Hot or iced',
   'staff.menu.icedOnly': 'Iced only',
@@ -269,6 +298,7 @@ export const enStaff = {
   'board.twin': 'Same name and items as {no}. Ask before making.',
   'board.unpaid': 'Not paid',
   'board.note': '“{note}”',
+  'board.allergy': 'ALLERGY',
   'board.moved': '#{no} moved to {status}',
   'board.undo': 'Undo',
   'board.undoTo': 'Undo · back to {status}',
@@ -374,7 +404,7 @@ export const enStaff = {
   'stats.avg': 'Average',
   'stats.online': 'Online',
   'stats.cash': 'Cash',
-  'stats.split': 'TNG {tng} · FPX {fpx}',
+  'stats.split': 'TNG {tng} · DuitNow {duitnow}',
   'stats.cashPending': 'Cash not paid yet: {n} · {total}',
   'stats.cancelled': 'Cancelled orders: {n} · {total} (not in sales)',
   'stats.best': 'Best sellers',
@@ -412,7 +442,9 @@ export const enStaff = {
   'csv.qty': 'Qty',
   'csv.unit': 'Unit price (RM)',
   'csv.lineTotal': 'Line total (RM)',
-  'csv.orderTotal': 'Order total (RM)'
+  'csv.orderTotal': 'Order total (RM)',
+  'csv.refundedQty': 'Qty refunded',
+  'csv.orderRefund': 'Order refund (RM)'
 } as const;
 
 addStaffText(enStaff);

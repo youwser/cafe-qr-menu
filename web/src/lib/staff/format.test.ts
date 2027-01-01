@@ -57,9 +57,9 @@ describe('optionSummary', () => {
     expect(optionSummary({ extras: ['mystery'] })).toBe('+ mystery');
   });
   it('payment method short labels', () => {
-    expect([methodShort('tng'), methodShort('fpx'), methodShort('cash')]).toEqual([
+    expect([methodShort('tng'), methodShort('duitnow'), methodShort('cash')]).toEqual([
       'TNG',
-      'FPX',
+      'DuitNow',
       'Cash'
     ]);
   });

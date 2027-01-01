@@ -396,7 +396,7 @@ type Kpis = {
   online: number;
   cash: number;
   tng: number;
-  fpx: number;
+  duitnow: number;
   cancelledN: number;
   cancelled: number;
 };
@@ -408,7 +408,7 @@ async function readKpis(page: Page): Promise<Kpis> {
   const online = /Online\s*(RM[\s\d,.]+)/.exec(legend)?.[1] ?? '';
   const cash = /Cash\s*(RM[\s\d,.]+)/.exec(legend)?.[1] ?? '';
   const tng = /TNG (RM [\d,.]+)/.exec(minor)?.[1] ?? '';
-  const fpx = /FPX (RM [\d,.]+)/.exec(minor)?.[1] ?? '';
+  const duitnow = /DuitNow (RM [\d,.]+)/.exec(minor)?.[1] ?? '';
   const canc = /Cancelled orders: (\d+) · (RM [\d,.]+)/.exec(minor);
   const outstanding = await page
     .getByTestId('kpis')
@@ -421,7 +421,7 @@ async function readKpis(page: Page): Promise<Kpis> {
     online: senOf(online),
     cash: senOf(cash),
     tng: senOf(tng),
-    fpx: senOf(fpx),
+    duitnow: senOf(duitnow),
     cancelledN: canc ? Number(canc[1]) : 0,
     cancelled: canc ? senOf(canc[2]!) : 0
   };
@@ -440,7 +440,7 @@ function expectedFor(db: DemoDbShape, date: string): Kpis {
     online: sum(ok.filter((o) => o.payment_method !== 'cash')),
     cash: sum(ok.filter((o) => o.payment_method === 'cash')),
     tng: sum(ok.filter((o) => o.payment_method === 'tng')),
-    fpx: sum(ok.filter((o) => o.payment_method === 'fpx')),
+    duitnow: sum(ok.filter((o) => o.payment_method === 'duitnow')),
     cancelledN: cancelled.length,
     cancelled: sum(cancelled)
   };
@@ -537,7 +537,7 @@ test('S10 sales match the orders exactly; another date; CSV sums are correct', a
   expect(k.orders - seed.orders).toBe(3);
   expect(k.cancelledN).toBe(2); // seed's Wei Jie + A012
   expect(k.cancelled).toBeGreaterThanOrEqual(a012.total_sen);
-  expect(k.online).toBe(k.tng + k.fpx);
+  expect(k.online).toBe(k.tng + k.duitnow);
   expect(k.online + k.cash).toBe(k.gross);
 
   // CSV for today: sums per order and overall

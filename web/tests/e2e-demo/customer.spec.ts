@@ -191,23 +191,23 @@ test('happy path: search, options, cart, TNG success, live status from the staff
   await expect(page.getByTestId('order-pill')).toHaveText(/Your order #A013 · Ready/);
 });
 
-test('FPX: choose a bank, redirect, success', async ({ page }) => {
+test('DuitNow: told to save the QR, sees the QR, success', async ({ page }) => {
   await openMenu(page);
   await addCroissant(page);
   await toCartWithName(page, 'Mei');
-  await page.getByTestId('pay-fpx').check();
-  await expect(page.getByTestId('pay-fpx')).toBeChecked();
+  await page.getByTestId('pay-duitnow').check();
+  await expect(page.getByTestId('pay-duitnow')).toBeChecked();
+  // the QR is on the same phone as the bank app: say how before they pay
+  await expect(page.getByTestId('duitnow-hint')).toContainText('Save the QR');
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/cart-duitnow.png` });
   await page.getByTestId('pay').click();
 
-  await expect(page.getByText('Choose your bank')).toBeVisible();
-  await expect(page.getByTestId('mock-to-bank')).toBeDisabled();
-  await page.getByRole('radio', { name: 'CIMB Clicks' }).check();
-  await page.getByTestId('mock-to-bank').click();
-  await expect(page.getByTestId('mock-progress')).toHaveText('Redirecting to CIMB Clicks…');
-  await expect(page.getByTestId('mock-app')).toContainText('CIMB Clicks');
+  await expect(page.getByTestId('mock-qr')).toBeVisible();
+  await expect(page.getByTestId('mock-app')).toContainText('Save this QR code');
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/qr.png` });
   await page.getByTestId('mock-pay').click();
   await expect(page.getByTestId('order-no')).toHaveText('A013');
-  await expect(page.getByText('Paid · FPX')).toBeVisible();
+  await expect(page.getByText('Paid · DuitNow')).toBeVisible();
 });
 
 test('payment failure, then retry succeeds on the same order', async ({ page }) => {
@@ -296,13 +296,13 @@ test('refresh keeps the cart, name, note and payment method', async ({ page }) =
   await item(page, 'croissant').getByTestId('quick-add').click();
   await toCartWithName(page, 'Siti');
   await page.getByTestId('order-note').fill('Pack separately');
-  await page.getByTestId('pay-fpx').check();
+  await page.getByTestId('pay-duitnow').check();
   await page.reload();
   await expect(page.getByTestId('cart-line')).toHaveCount(1);
   await expect(page.getByTestId('line-qty').locator('output')).toHaveText('2');
   await expect(page.getByTestId('pickup-name')).toHaveValue('Siti');
   await expect(page.getByTestId('order-note')).toHaveValue('Pack separately');
-  await expect(page.getByTestId('pay-fpx')).toBeChecked();
+  await expect(page.getByTestId('pay-duitnow')).toBeChecked();
   await expect(page.getByTestId('cart-total')).toHaveText('RM 16.00');
 });
 

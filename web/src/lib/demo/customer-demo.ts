@@ -136,7 +136,7 @@ export function createDemoCustomerApi(
         items: s.items.map((i) => ({
           ...i,
           i18n: translations(i),
-          image_url: null
+          image_url: i.image_url ?? null
         })),
         options: (s.options ?? DEMO_OPTIONS).map(
           ({ code, kind, price_sen, sort, active, allergens }) => ({

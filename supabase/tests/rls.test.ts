@@ -94,6 +94,7 @@ describe('structural guarantees', () => {
       'list_unpaid_orders',
       'mark_cash_paid',
       'mark_refund_done',
+      'refund_order_item',
       'resolve_payment_issue',
       'save_menu_item',
       'save_option_price',

@@ -18,6 +18,7 @@
   import { ageLevel, methodShort, waitLabel } from '#lib/staff/format.ts';
   import { t } from '#lib/i18n/index.svelte.ts';
   import CashOrderSheet from '#lib/staff/components/CashOrderSheet.svelte';
+  import RefundItemDialog from '#lib/staff/components/RefundItemDialog.svelte';
   import ConfirmDialog from '#lib/staff/components/ConfirmDialog.svelte';
   import Icon from '#lib/staff/components/Icon.svelte';
   import ShiftPrompt from '#lib/staff/components/ShiftPrompt.svelte';
@@ -303,6 +304,7 @@
   }
 
   let handing = $state<BoardOrder | null>(null);
+  let refunding = $state<BoardOrder | null>(null);
   let handHeight = 0;
   function confirmHandOver(e?: MouseEvent) {
     if (!handing || !staff.acceptTap(e)) return;
@@ -499,6 +501,7 @@
                 cancelling = o;
               }}
               onmarkpaid={askPaid}
+              onrefunditem={(o) => (refunding = o)}
               onhandover={(o, height) => {
                 handing = o;
                 handHeight = height;
@@ -523,7 +526,8 @@
     !cashOpen &&
     !cancelling &&
     !paying &&
-    !handing}
+    !handing &&
+    !refunding}
   ondismiss={() => staff.dismissShiftPrompt()}
 />
 
@@ -550,7 +554,7 @@
   }}
 >
   {#if cancelling}
-    {@const total = formatSen(cancelling.total_sen)}
+    {@const total = formatSen(cancelling.total_sen - (cancelling.refund_done_sen ?? 0))}
     <p data-testid="cancel-text">
       {cancelling.payment_method !== 'cash'
         ? t('cancel.online', { total })
@@ -566,6 +570,8 @@
     {/if}
   {/if}
 </ConfirmDialog>
+
+{#if refunding}<RefundItemDialog order={refunding} onclose={() => (refunding = null)} />{/if}
 
 <ConfirmDialog
   open={!!handing}

@@ -216,6 +216,13 @@ export async function checkRequest(db: pg.Client, r: Recorded): Promise<string[]
       if (!existsSync(resolve(FUNCTIONS, m[1]!, 'index.ts'))) {
         throw new Error(`no Edge Function supabase/functions/${m[1]}/index.ts`);
       }
+    } else if ((m = /^\/storage\/v1\/object\/([a-z-]+)(?:\/(.+))?$/.exec(path))) {
+      // bucket and file name as the migration allows them
+      const names = m[2] ? [m[2]] : (r.body as { prefixes: string[] }).prefixes;
+      const bucket = await db.query(`select 1 from storage.buckets where id = $1`, [m[1]]);
+      if (!bucket.rowCount) throw new Error(`no storage bucket ${m[1]}`);
+      const bad = names.filter((n) => !/^[a-z0-9_-]{1,80}\.(jpg|webp)$/.test(n));
+      if (bad.length) throw new Error(`file name not allowed: ${bad.join(', ')}`);
     } else throw new Error('unknown kind of request');
     return [];
   } catch (e) {

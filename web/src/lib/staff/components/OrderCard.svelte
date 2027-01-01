@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { isAllergyNote } from '../allergy.ts';
   import { tick, untrack } from 'svelte';
   import { formatSen } from '#lib/shared.ts';
   import { t } from '#lib/i18n/index.svelte.ts';
@@ -19,7 +20,8 @@
     order,
     oncancel,
     onmarkpaid,
-    onhandover
+    onhandover,
+    onrefunditem
   }: {
     order: BoardOrder;
     /** `height`: this card, to keep its place if it leaves the list. */
@@ -28,6 +30,7 @@
     onmarkpaid: (o: BoardOrder, tapY: number) => void;
     /** Handing over an order nobody has paid for: asks first. */
     onhandover: (o: BoardOrder, height: number) => void;
+    onrefunditem: (o: BoardOrder) => void;
   } = $props();
 
   const open = $derived(['received', 'preparing', 'ready'].includes(order.status));
@@ -103,6 +106,16 @@
   function onUndoPaid(e: MouseEvent) {
     if (!staff.acceptTap(e)) return;
     void staff.undoMarkPaid(order);
+  }
+  const gone = (l: BoardOrder['items'][number]) => l.refunded_qty ?? 0;
+  /** With one thing left, giving it back is cancelling the order. */
+  const canRefundItem = $derived(
+    !order.cash_pending && order.items.reduce((n, l) => n + l.qty - gone(l), 0) > 1
+  );
+  function onRefundItem(e: MouseEvent) {
+    if (!staff.acceptTap(e)) return;
+    menuOpen = false;
+    onrefunditem(order);
   }
   function onCancel(e: MouseEvent) {
     if (!staff.acceptTap(e)) return;
@@ -189,6 +202,11 @@
         >
         {#if menuOpen}
           <div class="omore__menu" id="more-{order.id}">
+            {#if canRefundItem}
+              <button type="button" class="omore__item" disabled={busy} onclick={onRefundItem}
+                ><Icon name="undo" size={18} />{t('staff.refundItem.menu')}</button
+              >
+            {/if}
             <button type="button" class="omore__item" disabled={busy} onclick={onCancel}
               ><Icon name="close" size={18} />{open
                 ? t('board.cancel')
@@ -222,23 +240,48 @@
   <ul class="olines">
     {#each order.items as l (l.line_no)}
       {@const sub = optionSummary(l.options, { icedOnly: icedOnly(l.item_id) })}
-      <li>
-        <span class="q">{l.qty}×</span>
+      {@const allergy = isAllergyNote(l.note)}
+      <li class:is-gone={gone(l) >= l.qty}>
+        <span class="q">{l.qty - (gone(l) < l.qty ? gone(l) : 0)}×</span>
         {l.name}
-        {#if sub || l.note}
+        {#if gone(l) > 0}<span class="gone" data-testid="line-refunded"
+            >{t('staff.refundItem.gone', { n: gone(l) })}</span
+          >{/if}
+        {#if sub || (l.note && !allergy)}
           <small
-            >{sub}{#if sub && l.note}&nbsp;·
-            {/if}{#if l.note}<i>“{l.note}”</i>{/if}</small
+            >{sub}{#if sub && l.note && !allergy}&nbsp;·
+            {/if}{#if l.note && !allergy}<i>“{l.note}”</i>{/if}</small
           >
         {/if}
+        {#if allergy}<p class="allergy" data-testid="allergy-note">
+            <Icon name="alert" size={18} stroke={2.2} /><span
+              ><b>{t('board.allergy')}</b> “{l.note}”</span
+            >
+          </p>{/if}
       </li>
     {/each}
   </ul>
-  {#if order.note}<p class="onote">{t('board.note', { note: order.note })}</p>{/if}
+  {#if isAllergyNote(order.note)}
+    <p class="allergy" data-testid="allergy-note">
+      <Icon name="alert" size={18} stroke={2.2} /><span
+        ><b>{t('board.allergy')}</b> “{order.note}”</span
+      >
+    </p>
+  {:else if order.note}<p class="onote">{t('board.note', { note: order.note })}</p>{/if}
   <div class="ofoot">
     <span>{t('board.total')}</span>
     <b>{formatSen(order.total_sen)}</b>
   </div>
+  {#if order.refund_sen && order.status !== 'cancelled'}
+    <div class="ofoot ofoot--back" data-testid="card-refund">
+      <span
+        >{order.refund_status === 'done'
+          ? t('staff.refundItem.givenBack')
+          : t('staff.refundItem.toGiveBack')}</span
+      >
+      <b>−{formatSen(order.refund_sen)}</b>
+    </div>
+  {/if}
 
   {#if open}
     <div class="oact">
@@ -325,6 +368,42 @@
 </article>
 
 <style>
+  .allergy {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    margin-top: 8px;
+    padding: 10px 12px;
+    border: 2px solid var(--accent);
+    border-radius: 12px;
+    background: var(--surface);
+    font-size: 1.0625rem;
+    line-height: 1.4;
+    color: var(--accent);
+  }
+  .allergy :global(svg) {
+    flex: none;
+    margin-top: 3px;
+  }
+  .allergy b {
+    letter-spacing: 0.06em;
+  }
+  .is-gone {
+    text-decoration: line-through;
+    color: var(--ink2);
+  }
+  .gone {
+    display: inline-block;
+    margin-left: 6px;
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: var(--accent);
+  }
+  .ofoot--back {
+    padding-top: 0;
+    border-top: 0;
+    font-size: 0.9375rem;
+  }
   .ocard {
     display: flex;
     flex-direction: column;

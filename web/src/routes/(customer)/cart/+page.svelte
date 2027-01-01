@@ -118,7 +118,7 @@
   $effect(() => {
     if (cart.lines.length === 0 && menuStore.priceChange !== null) menuStore.priceChange = null;
   });
-  const otherMethod = $derived(cart.method === 'tng' ? 'fpx' : 'tng');
+  const otherMethod = $derived(cart.method === 'tng' ? 'duitnow' : 'tng');
   function swapMethod() {
     if (blocked()) return;
     cart.method = otherMethod;
@@ -710,7 +710,12 @@
     {#if problem}
       <div class="block" bind:this={problemBox} tabindex="-1">
         <Banner alert testid="checkout-error">
-          {t(problem.key, { name: problemItem ? nameById(problemItem) : '' })}
+          {t(
+            problem.key === 'checkout.openOrders' && !unpaidOrder
+              ? 'checkout.sharedNetwork'
+              : problem.key,
+            { name: problemItem ? nameById(problemItem) : '' }
+          )}
           {#if problem.key === 'checkout.openOrders' && unpaidOrder}
             <a
               class="pbtn pbtn--ghost rm"
@@ -891,6 +896,9 @@
         >{formatSen(total)}</span
       >
     </div>
+    {#if cart.method === 'duitnow' && !paused && !closed}
+      <p class="qrhint" data-testid="duitnow-hint">{t('cart.duitnowSub')}</p>
+    {/if}
     <button
       type="button"
       class="pbtn pbtn--go pbtn--lg pbtn--block"
@@ -1165,6 +1173,12 @@
     .swap {
       display: none;
     }
+  }
+  .qrhint {
+    margin: -2px 0 8px;
+    font-size: 0.875rem;
+    line-height: 1.35;
+    color: var(--ink2);
   }
   .totals__n {
     margin-left: auto;

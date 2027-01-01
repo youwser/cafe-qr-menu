@@ -1,6 +1,6 @@
 /**
  * POST /functions/v1/create-order
- * Body: { lines: [{item_id, qty, options?, note?}], pickup_name, note?, method: 'tng'|'fpx',
+ * Body: { lines: [{item_id, qty, options?, note?}], pickup_name, note?, method: 'tng'|'duitnow',
  *         request_id?: <uuid per checkout attempt>,
  *         turnstile_token?: <Cloudflare Turnstile token; required when TURNSTILE_SECRET is set> }
  * 200 : { token, returnRef, redirectUrl, totalSen, expiresAt }

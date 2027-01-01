@@ -6,6 +6,7 @@
  * owner-only writes, server pricing via the shared pricing mirror, order numbers per
  * business day) but nothing here is a security boundary.
  */
+import { toDataUrl } from '#lib/staff/photo.ts';
 import {
   buildCatalog,
   cleanText,
@@ -66,6 +67,8 @@ type State = DemoState & {
 type Row = DemoOrder & {
   refunded_at?: string | null;
   checked_at?: string | null;
+  /** refund_done_sen before the last "Refunded" tap (for its undo). */
+  refund_undo_sen?: number;
   /** "The gateway has the money": the next check finds it. */
   demo_paid?: boolean;
 };
@@ -224,7 +227,7 @@ export function createDemoStaffApi(opts: DemoOptions = {}): StaffApi & { control
           lines: pick(RANDOM_CARTS),
           name: pick(RANDOM_NAMES),
           note: null,
-          method: Math.random() < 0.6 ? 'tng' : 'fpx',
+          method: Math.random() < 0.6 ? 'tng' : 'duitnow',
           status: 'received',
           at: now(),
           paid: true,
@@ -478,11 +481,37 @@ export function createDemoStaffApi(opts: DemoOptions = {}): StaffApi & { control
         s.settings.onlinePaused = paused;
       }),
 
+    refundItem: (id, lineNo, qty, already) =>
+      write((s) => {
+        const o = find(s, id);
+        const l = o.items.find((x) => x.line_no === lineNo);
+        if (o.cash_pending || ['cancelled', 'expired', 'awaiting_payment'].includes(o.status)) {
+          throw new OrderError('invalid_transition', 'refund_item');
+        }
+        const gone = l?.refunded_qty ?? 0;
+        if (l && gone !== already) throw new OrderError('stale_status', 'refund_item');
+        if (!l || qty < 1 || qty > l.qty - gone) throw new OrderError('invalid_qty', 'refund_item');
+        l.refunded_qty = gone + qty;
+        o.refund_sen = (o.refund_sen ?? 0) + qty * l.unit_price_sen;
+        o.refund_status = 'owed';
+        if (o.items.every((x) => (x.refunded_qty ?? 0) >= x.qty)) {
+          o.status = 'cancelled';
+          o.status_updated_at = iso();
+        }
+        queueMicrotask(notify);
+      }),
+
+    // the demo keeps the picture itself: there is no server to send it to
+    uploadMenuPhoto: (photo) => toDataUrl(photo),
+    removeMenuPhoto: async () => {},
+
     markRefundDone: (id) =>
       write((s) => {
         const o = find(s, id) as Row & BoardOrder;
         if (o.refund_status !== 'owed') throw new OrderError('invalid_transition', 'refund');
         o.refund_status = 'done';
+        o.refund_undo_sen = o.refund_done_sen ?? 0;
+        o.refund_done_sen = o.refund_sen ?? 0;
         o.refunded_at = iso();
         queueMicrotask(notify);
       }),
@@ -495,6 +524,7 @@ export function createDemoStaffApi(opts: DemoOptions = {}): StaffApi & { control
           throw new OrderError('stale_status', 'undo_refund');
         }
         o.refund_status = 'owed';
+        o.refund_done_sen = o.refund_undo_sen ?? 0;
         o.refunded_at = null;
         queueMicrotask(notify);
       }),
@@ -510,7 +540,13 @@ export function createDemoStaffApi(opts: DemoOptions = {}): StaffApi & { control
             business_date: o.business_date,
             pickup_name: o.pickup_name,
             payment_method: o.payment_method,
-            refund_sen: o.refund_sen ?? o.total_sen
+            refund_sen: (o.refund_sen ?? o.total_sen) - (o.refund_done_sen ?? 0),
+            items:
+              o.status === 'cancelled'
+                ? null
+                : o.items
+                    .filter((l) => (l.refunded_qty ?? 0) > 0)
+                    .map((l) => ({ name: l.name, qty: l.refunded_qty ?? 0 }))
           }));
       }),
 

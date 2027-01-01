@@ -51,7 +51,9 @@ Keep at the truck: a notebook, a pen, a printed DuitNow QR, a printed price list
 ## Money to give back (cancelled or sold out)
 
 1. **Cancel the order in the app first.** If you only refund in HitPay, Sales still counts it.
-2. Online payment: refund it in the HitPay app. Cash: hand it back.
+   Only one item is wrong? On the order tap **… > Refund one item** instead.
+2. Touch 'n Go: refund it in the HitPay app. DuitNow: HitPay cannot, so give cash or send it
+   from your bank app. Cash: hand it back.
 3. On **Payments**, tap **Refunded**.
 
 ## The iPad is dead, lost or broken

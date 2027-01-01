@@ -1,7 +1,7 @@
 # Kopi Kinari (placeholder) — QR ordering
 
 QR ordering for a takeaway-only coffee truck in Malaysia. Customers scan a QR code,
-order on their phone, pay online (Touch 'n Go eWallet or FPX via a payment gateway),
+order on their phone, pay online (Touch 'n Go eWallet or DuitNow QR via a payment gateway),
 and watch their order status live. The owner runs the order board on an iPad.
 
 > **Status: built, not yet launched.** The customer app, the owner's iPad app, the
@@ -166,7 +166,7 @@ Without a backend the web app still runs and shows a "backend not configured" no
 `npm run build:demo` builds the app with in-browser demo data adapters into
 `web/build-demo/` (`npm run dev:demo` for a dev server).
 
-- **Customer** (`/`): the full flow works (menu, options, cart, mock Touch 'n Go / FPX
+- **Customer** (`/`): the full flow works (menu, options, cart, mock Touch 'n Go / DuitNow
   payment with success or failure, live status). A "DEMO" bar is always shown; on the
   status page "Barista: next step" moves the order along.
 - **Staff** (`/staff`): sign in with any email and password; seed orders and buttons to
@@ -349,7 +349,7 @@ stay on the page proves nothing.
 3. Wait one minute. In HitPay > Developers > Webhook Endpoints, the delivery must show
    success.
 4. Only then open the staff board: the order must be in **New**.
-5. Repeat with FPX, then refund both.
+5. Repeat with DuitNow, then refund both (DuitNow: by hand, HitPay cannot).
 
 ### 7. Launch
 
@@ -389,6 +389,9 @@ TARGET_DB_URL='<session pooler string of the target>' \
 BACKUP_PASSPHRASE='<passphrase>' CONFIRM=replace-all-data \
   .github/scripts/restore.sh shop-YYYYMMDD-HHMM.sql.gz.gpg
 ```
+
+Menu photos are files in Supabase Storage (`menu-photos`), not in the backup: keep the
+originals on the iPad. After a restore into a new project, add them again.
 
 It runs as one transaction and compares row counts with the backup; any error changes
 nothing. Into a **new** project: first `supabase link` and `supabase db push` there, then

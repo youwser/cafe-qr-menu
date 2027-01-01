@@ -30,7 +30,7 @@ Pesanan diterima apabila bayaran disahkan. Anda akan dapat nombor pesanan dan ha
 Jika tersilap pesan selepas bayar, beritahu kami segera. Minuman yang sedang dibuat mungkin tidak boleh diubah.
 
 ## Bayaran
-- Dalam talian: eWallet Touch ’n Go atau perbankan dalam talian FPX melalui {{#GATEWAY_NAME}}{{GATEWAY_NAME}}{{/GATEWAY_NAME}}{{^GATEWAY_NAME}}penyedia bayaran kami{{/GATEWAY_NAME}}.
+- Dalam talian: eWallet Touch ’n Go atau DuitNow QR melalui {{#GATEWAY_NAME}}{{GATEWAY_NAME}}{{/GATEWAY_NAME}}{{^GATEWAY_NAME}}penyedia bayaran kami{{/GATEWAY_NAME}}.
 - Di trak: tunai.
 - Pesanan dalam talian yang belum dibayar luput selepas 15 minit. Untuk bayaran lewat, rujuk Polisi Bayaran Balik.
 

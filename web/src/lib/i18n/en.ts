@@ -189,7 +189,7 @@ export const en = {
   'cart.baristaNote': 'Notes for the barista',
   'cart.payment': 'Pay with',
   'cart.tng': 'Touch ’n Go eWallet',
-  'cart.fpx': 'FPX online banking',
+  'cart.duitnow': 'DuitNow QR',
   'cart.total': 'Total',
   'cart.switchTo': 'Use {method}',
   'cart.pay': 'Pay {price} · {method}',
@@ -201,7 +201,7 @@ export const en = {
     'Online ordering is paused, so there is no name or payment to fill in. Your order is saved on this phone: order at the truck, or come back here when we reopen.',
   'cart.undo': 'Undo',
   'cart.payWith.tng': 'Touch ’n Go',
-  'cart.payWith.fpx': 'FPX',
+  'cart.payWith.duitnow': 'DuitNow',
   'cart.menu': 'Menu',
   'cart.emptyTitle': 'Nothing here yet',
   'cart.emptySub': 'Pick a drink or a pastry and it will wait here for you.',
@@ -220,8 +220,7 @@ export const en = {
   'cart.pickup': 'Pickup details',
   'cart.nameUse': 'Only used to call your order',
   'cart.notePlaceholder': 'e.g. Please pack drinks separately',
-  'cart.tngSub': 'Opens your TNG app',
-  'cart.fpxSub': 'Pay from your bank',
+  'cart.duitnowSub': 'Save the QR, then open it in your bank app.',
   'cart.paying': 'Opening payment…',
   'cart.issue.sold_out': 'Sold out today',
   'cart.issue.removed': 'No longer on the menu',
@@ -333,7 +332,7 @@ export const en = {
   'statusMsg.cancelled':
     'Cancelled. If money was taken, it will be refunded. Show this screen at the truck.',
   'method.tng': 'Touch ’n Go eWallet',
-  'method.fpx': 'FPX',
+  'method.duitnow': 'DuitNow QR',
   'method.cash': 'Cash',
 
   // mock gateway
@@ -346,13 +345,10 @@ export const en = {
   'mock.tag': 'Mock',
   'mock.opening': 'Opening Touch ’n Go eWallet…',
   'mock.tngApp': 'Touch ’n Go eWallet',
+  'mock.qrTitle': 'DuitNow QR',
+  'mock.qrHow': 'Save this QR code. Open your bank app, tap Scan, then pick it from your photos.',
   'mock.payTo': 'Pay to {name}',
   'mock.confirmInApp': 'Confirm this payment in the app.',
-  'mock.chooseBank': 'Choose your bank',
-  'mock.toBank': 'Continue to {bank}',
-  'mock.toBankNone': 'Continue to bank',
-  'mock.redirecting': 'Redirecting to {bank}…',
-  'mock.bankLogin': 'Log in to {bank} and approve the payment.',
   'mock.processing': 'Confirming payment…',
   'mock.failMsg': 'Payment didn’t go through. You have not been charged.',
   'mock.tryAgain': 'Try again',
@@ -364,8 +360,6 @@ export const en = {
   'mock.approveTng':
     'Approve the payment in the app, then come back here. We’ll hold your order for 15 minutes.',
   'mock.didntOpen': 'Didn’t open?',
-  'mock.bankIntro': 'You’ll sign in to your bank to approve {price}.',
-  'mock.fpxTitle': 'FPX online banking',
   'mock.backToOrder': 'Back to your order',
   'mock.failTitle': 'Payment didn’t go through',
   'mock.notCharged': 'You have not been charged.',
@@ -402,6 +396,8 @@ export const en = {
   'checkout.openOrders':
     'You already have orders waiting for payment. Finish paying, or wait until they expire (about 15 minutes). You can also pay cash at the truck window.',
   'checkout.openOrderLink': 'Go to the unpaid order',
+  'checkout.sharedNetwork':
+    'Many people on your network are ordering right now. Try again in a few minutes, switch between Wi-Fi and mobile data, or order at the truck window.',
   'checkout.closed':
     'Online ordering is closed now. You have not been charged, and your basket is saved.',
   'slip.title': 'Paid already? Show this at the truck',
@@ -418,7 +414,7 @@ export const en = {
   'error.body': 'Check your connection and try again. Your basket is saved on this phone.',
 
   'method.short.tng': 'TNG',
-  'method.short.fpx': 'FPX',
+  'method.short.duitnow': 'DuitNow',
   'method.short.cash': 'Cash',
 
   // demo

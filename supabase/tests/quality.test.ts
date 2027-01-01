@@ -79,7 +79,7 @@ function create(over: Body = {}) {
       p_lines: [LATTE_LINE],
       p_pickup_name: 'Jason',
       p_note: null,
-      p_method: 'fpx',
+      p_method: 'duitnow',
       p_gateway: 'mock',
       p_rate_key: null,
       ...over
@@ -252,10 +252,10 @@ describe('Q16 SEC-01 order flooding', () => {
     );
   });
 
-  it('(b) at 100 simultaneous unpaid orders, new online orders get "busy"', async () => {
-    await awaiting(99);
+  it('(b) at 200 simultaneous unpaid orders, new online orders get "busy"', async () => {
+    await awaiting(199);
     await awaiting(5, '-1 minute'); // already past expiry: do not count
-    await create(); // the 100th
+    await create(); // the 200th
     expect(await codeOf(create())).toBe('busy');
     const r = await post(base);
     expect(r.status).toBe(503);
@@ -269,7 +269,7 @@ describe('Q16 SEC-01 order flooding', () => {
   });
 
   it('(b) the cap does not stop the owner taking cash orders', async () => {
-    await awaiting(100);
+    await awaiting(200);
     const { OWNER } = await import('./helpers/db.ts');
     await expect(
       rpc(OWNER, 'create_cash_order', { p_lines: [{ item_id: 'kopio', qty: 1 }] })

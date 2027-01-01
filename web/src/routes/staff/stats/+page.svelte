@@ -231,7 +231,7 @@
         >
       </div>
       <p class="minor">
-        {t('stats.split', { tng: formatSen(stats.tng_sen), fpx: formatSen(stats.fpx_sen) })}
+        {t('stats.split', { tng: formatSen(stats.tng_sen), duitnow: formatSen(stats.duitnow_sen) })}
         {#if stats.cancelled_count}
           <br />{t('stats.cancelled', {
             n: stats.cancelled_count,

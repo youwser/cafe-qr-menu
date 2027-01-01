@@ -148,7 +148,7 @@ export interface CreateOrderBody {
   lines: CartLineInput[];
   pickup_name: string;
   note: string | null;
-  method: 'tng' | 'fpx';
+  method: 'tng' | 'duitnow';
   /** Random id of this checkout attempt (Q9): a retry returns the same order. */
   request_id?: string;
   /** Cloudflare Turnstile token (RT-02), only when the site key is configured. */

@@ -29,6 +29,7 @@ Simpan bukti bayaran. Tunjukkan di trak atau hubungi kami.
 ## Cara duit dipulangkan
 - Pemilik menguruskan bayaran balik secara manual, di luar laman web ini. Ia bukan automatik.
 - Bayaran dalam talian dipulangkan melalui cara anda membayar, jika boleh. [OWNER TO CONFIRM]
+- Bayaran DuitNow dipulangkan secara tunai atau pindahan bank. [OWNER TO CONFIRM]
 - Bayaran tunai dipulangkan secara tunai. [OWNER TO CONFIRM]
 
 ## Syarat lain dan tempoh

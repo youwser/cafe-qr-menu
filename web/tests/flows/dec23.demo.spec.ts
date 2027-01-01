@@ -34,14 +34,14 @@ test('D1 offline on the Pay tap: in-app error with Retry, nothing lost, no brows
   page
 }) => {
   await croissantCart(page);
-  await page.getByTestId('pay-fpx').check({ force: true });
+  await page.getByTestId('pay-duitnow').check({ force: true });
   await page.context().setOffline(true);
   await page.getByTestId('pay').click();
   const err = page.getByTestId('checkout-error');
   await expect(err).toContainText('No connection — you have not been charged. Try again.');
   await expect(page).toHaveURL(/\/cart$/);
   await expect(page.getByTestId('pickup-name')).toHaveValue('Aisyah');
-  await expect(page.getByTestId('pay-fpx')).toBeChecked();
+  await expect(page.getByTestId('pay-duitnow')).toBeChecked();
   await expect(page.getByTestId('cart-line')).toHaveCount(1);
 
   await page.context().setOffline(false);

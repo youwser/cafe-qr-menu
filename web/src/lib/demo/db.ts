@@ -123,7 +123,7 @@ const SEED: SeedOrder[] = [
     name: 'Priya',
     minutesAgo: 231,
     status: 'collected',
-    method: 'fpx',
+    method: 'duitnow',
     lines: [
       { item_id: 'matcha', qty: 1, options: { temp: 'iced', extras: ['oat_milk'] } },
       { item_id: 'banana', qty: 1 }
@@ -160,7 +160,7 @@ const SEED: SeedOrder[] = [
     name: 'Jason',
     minutesAgo: 31,
     status: 'ready',
-    method: 'fpx',
+    method: 'duitnow',
     lines: [
       { item_id: 'spanish', qty: 1, options: { temp: 'iced', size: 'large' } },
       { item_id: 'americano', qty: 1 }
@@ -210,7 +210,7 @@ const SEED: SeedOrder[] = [
     name: 'Siti',
     minutesAgo: 2,
     status: 'received',
-    method: 'fpx',
+    method: 'duitnow',
     lines: [
       { item_id: 'gulamelaka', qty: 1, options: { temp: 'iced' } },
       { item_id: 'coldbrew', qty: 1, options: { size: 'large' } },

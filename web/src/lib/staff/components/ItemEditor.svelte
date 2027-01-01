@@ -6,6 +6,7 @@
   import { parsePriceInput, priceInputValue, unusualPrice } from '../menu-edit.ts';
   import { staff } from '../store.svelte.ts';
   import type { MenuItemDraft, StaffMenuItem } from '../types.ts';
+  import { shrinkPhoto, toDataUrl } from '../photo.ts';
   import ConfirmDialog from './ConfirmDialog.svelte';
   import FormDialog from './FormDialog.svelte';
 
@@ -26,6 +27,30 @@
     has_sugar: start?.has_sugar ?? false,
     has_extras: start?.has_extras ?? false
   });
+  // the photo is sent only when she taps Save
+  let photo = $state<Blob | null>(null);
+  let preview = $state(start?.image_url ?? '');
+  let reading = $state(false);
+  async function pickPhoto(e: Event & { currentTarget: HTMLInputElement }) {
+    const file = e.currentTarget.files?.[0];
+    e.currentTarget.value = ''; // the same file can be chosen again
+    if (!file) return;
+    error = '';
+    reading = true;
+    try {
+      const small = await shrinkPhoto(file);
+      preview = await toDataUrl(small);
+      photo = small;
+    } catch {
+      error = t('staff.menu.photoBad');
+    }
+    reading = false;
+  }
+  function dropPreview() {
+    photo = null;
+    preview = '';
+  }
+
   let busy = $state(false);
   let error = $state('');
   let confirming = $state<number | null>(null);
@@ -72,7 +97,13 @@
       // one of the two: a choice of hot or iced, or always iced
       has_temp: flags.has_temp && !flags.iced_only
     };
-    const ok = await staff.save((api) => api.saveMenuItem(draft));
+    const old = start?.image_url ?? null;
+    const ok = await staff.save(async (api) => {
+      if (photo) draft.image_url = await api.uploadMenuPhoto(photo);
+      else if (!preview && old) draft.image_url = null;
+      await api.saveMenuItem(draft);
+      if (old && draft.image_url !== undefined) void api.removeMenuPhoto(old).catch(() => {});
+    });
     busy = false;
     if (ok) onclose();
   }
@@ -110,6 +141,26 @@
       bind:value={description}
     /></label
   >
+  <div class="field">
+    <b>{t('staff.menu.photo')}</b>
+    <div class="photo">
+      {#if preview}<img class="photo__pic" src={preview} alt="" data-testid="photo-preview" />{/if}
+      <label class="s-btn s-btn--ghost photo__btn"
+        ><input
+          class="sr-only"
+          type="file"
+          accept="image/*"
+          disabled={reading || busy}
+          onchange={pickPhoto}
+          data-testid="photo-input"
+        />{preview ? t('staff.menu.photoChange') : t('staff.menu.photoAdd')}</label
+      >
+      {#if preview}<button type="button" class="s-link" onclick={dropPreview}
+          >{t('staff.menu.photoRemove')}</button
+        >{/if}
+    </div>
+    <small class="photo__help">{t('staff.menu.photoHelp')}</small>
+  </div>
   <label class="field"
     >{t('staff.menu.allergens')}<input
       class="s-input"
@@ -160,3 +211,28 @@
     </p>
   {/if}
 </ConfirmDialog>
+
+<style>
+  .photo {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 14px;
+    margin-top: 6px;
+  }
+  .photo__pic {
+    width: 88px;
+    height: 88px;
+    object-fit: cover;
+    border-radius: 16px;
+  }
+  .photo__btn:focus-within {
+    outline: 2px solid var(--ink);
+    outline-offset: 2px;
+  }
+  .photo__help {
+    display: block;
+    margin-top: 6px;
+    color: var(--ink2);
+  }
+</style>

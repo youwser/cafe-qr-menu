@@ -112,6 +112,7 @@ describe('privilege matrix', () => {
       'list_unpaid_orders',
       'mark_cash_paid',
       'mark_refund_done',
+      'refund_order_item',
       'resolve_payment_issue',
       'save_menu_item',
       'save_option_price',
@@ -338,6 +339,10 @@ describe('row visibility per role (paid, unpaid, expired, cash orders; inactive 
       p_lines: [LATTE_LINE],
       p_cash_received: false
     });
+    const two = await rpc<{ order_id: string }>(OWNER, 'create_cash_order', {
+      p_lines: [{ item_id: 'croissant', qty: 2 }],
+      p_cash_received: true
+    });
     const [issue] = await asAdmin<{ id: string }>(`
       insert into private.payment_issues (kind, provider, payment_key)
       values ('unknown_order', 'mock', 'p1') returning id`);
@@ -351,6 +356,7 @@ describe('row visibility per role (paid, unpaid, expired, cash orders; inactive 
       ['create_cash_order', { p_lines: [LATTE_LINE] }],
       ['mark_cash_paid', { p_order_id: unpaidCash.order_id }],
       ['undo_mark_cash_paid', { p_order_id: unpaidCash.order_id }],
+      ['refund_order_item', { p_order_id: two.order_id, p_line_no: 1, p_qty: 1, p_already: 0 }],
       ['cancel_order', { p_order_id: paid!.id }],
       ['list_refunds_owed', {}],
       ['mark_refund_done', { p_order_id: paid!.id }],

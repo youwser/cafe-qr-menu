@@ -108,8 +108,8 @@ export function truncateChars(s: string, max: number): string {
   return out;
 }
 
-export type OnlinePaymentMethod = 'tng' | 'fpx';
-export const ONLINE_PAYMENT_METHODS: readonly OnlinePaymentMethod[] = ['tng', 'fpx'];
+export type OnlinePaymentMethod = 'tng' | 'duitnow';
+export const ONLINE_PAYMENT_METHODS: readonly OnlinePaymentMethod[] = ['tng', 'duitnow'];
 
 export interface CreateOrderRequest {
   lines: unknown[];

@@ -95,7 +95,7 @@ export function parseLine(v: unknown): CartLine | null {
 export function parseDraft(raw: unknown, now: number): CartDraft {
   if (!isObj(raw) || raw.v !== 1 || typeof raw.savedAt !== 'number') return emptyDraft(now);
   const pickupName = typeof raw.pickupName === 'string' ? raw.pickupName.slice(0, 60) : '';
-  const method = raw.method === 'fpx' ? 'fpx' : 'tng';
+  const method = raw.method === 'duitnow' ? 'duitnow' : 'tng';
   // A forgotten cart goes, but who you are and how you pay stay: a regular should not
   // retype their name every morning.
   if (now - raw.savedAt > CART_TTL_MS || !isToday(raw.savedAt, now))

@@ -307,7 +307,7 @@ browser history of the paying app (status/number/total only, 24 h).
 - [ ] After deploy: confirm the function sees `cf-connecting-ip` (SEC-02; log only that
       the header exists, never its value) and that `payment-webhook` rejects an unsigned POST.
 - [ ] Gateway dashboard: restrict webhook URL to `…/functions/v1/payment-webhook`,
-      enable only Touch 'n Go + FPX, set the payment expiry ≤ the 15 min order window.
+      enable only Touch 'n Go + DuitNow, set the payment expiry ≤ the 15 min order window.
 
 ## Re-run
 

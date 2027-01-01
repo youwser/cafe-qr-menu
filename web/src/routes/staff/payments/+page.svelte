@@ -86,10 +86,15 @@
         <h3>{money(r.refund_sen)} · #{r.order_no} {r.pickup_name}</h3>
         <p>
           {methodShort(r.payment_method)} · {r.business_date} ·
-          {r.payment_method === 'cash'
-            ? t('staff.pay.refundHowCash')
-            : t('staff.pay.refundHowOnline')}
+          {t(`staff.pay.refundHow.${r.payment_method}`)}
         </p>
+        {#if r.items?.length}
+          <p data-testid="refund-items">
+            {t('staff.pay.refundFor', {
+              items: r.items.map((i) => `${i.qty}× ${i.name}`).join(', ')
+            })}
+          </p>
+        {/if}
       </div>
       {#if r.done}
         <!-- Undo sits left of the words: a second tap where "Refunded" was does nothing -->

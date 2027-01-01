@@ -59,7 +59,7 @@ describe('parseCreateOrderRequest', () => {
     lines: [{ item_id: 'latte', qty: 1 }],
     pickup_name: '  Siti ',
     note: '',
-    method: 'fpx'
+    method: 'duitnow'
   };
   const codeOf = (b: unknown) => {
     try {
@@ -75,7 +75,7 @@ describe('parseCreateOrderRequest', () => {
       lines: good.lines,
       pickup_name: 'Siti',
       note: null,
-      method: 'fpx',
+      method: 'duitnow',
       request_id: null,
       turnstile_token: null
     });

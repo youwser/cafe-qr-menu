@@ -36,6 +36,8 @@ export interface StaffMenuItem extends PricingItem {
   sort: number;
   /** In the customer menu's "Popular" row. */
   featured: boolean;
+  /** Her photo; null = the line drawing. */
+  image_url?: string | null;
 }
 
 export type StaffOption = PricingOption & { allergens?: string | null };
@@ -70,6 +72,8 @@ export interface MenuItemDraft {
   has_sugar: boolean;
   has_extras: boolean;
   icon?: string;
+  /** From uploadMenuPhoto; null removes it; not sent = unchanged. */
+  image_url?: string | null;
 }
 
 export interface RefundOwed {
@@ -78,7 +82,10 @@ export interface RefundOwed {
   business_date: string;
   pickup_name: string | null;
   payment_method: PaymentMethod;
+  /** What is still owed (single items may have been given back before). */
   refund_sen: number;
+  /** What it is for; null = the whole order was cancelled. */
+  items?: { name: string; qty: number }[] | null;
 }
 
 export interface UnpaidOrder {
@@ -140,6 +147,8 @@ export interface BoardItem {
   options: NormalizedOptions;
   note: string | null;
   line_total_sen: number;
+  /** How many of this line were given back. */
+  refunded_qty?: number;
 }
 
 /** A PAID order as the owner sees it (RLS never returns unpaid online orders). */
@@ -158,9 +167,11 @@ export interface BoardOrder {
   status_updated_at: string;
   /** Cash order entered before the cash was handed over. */
   cash_pending: boolean;
-  /** Set when a paid order is cancelled: money to give back. */
+  /** Money to give back: a cancelled order, or single items (refund_sen = all together). */
   refund_status?: 'owed' | 'done' | null;
   refund_sen?: number | null;
+  /** How much of refund_sen she has given back. */
+  refund_done_sen?: number;
   items: BoardItem[];
 }
 
@@ -171,7 +182,7 @@ export interface DayStats {
   online_sen: number;
   cash_sen: number;
   tng_sen: number;
-  fpx_sen: number;
+  duitnow_sen: number;
   avg_sen: number;
   cash_pending_count: number;
   cash_pending_sen: number;
@@ -237,6 +248,12 @@ export interface StaffApi {
   setOnlinePaused(paused: boolean): Promise<void>;
   getStats(date: string | null): Promise<DayStats>;
 
+  /** `already`: the refunded_qty on her screen (a double tap then changes nothing). */
+  refundItem(orderId: string, lineNo: number, qty: number, already: number): Promise<void>;
+  /** Sends a small JPEG, returns its public address for saveMenuItem. */
+  uploadMenuPhoto(photo: Blob): Promise<string>;
+  /** Best effort: a photo no item uses any more. */
+  removeMenuPhoto(photoUrl: string): Promise<void>;
   markRefundDone(orderId: string): Promise<void>;
   /** Server allows 60 s. */
   undoMarkRefundDone(orderId: string): Promise<void>;
