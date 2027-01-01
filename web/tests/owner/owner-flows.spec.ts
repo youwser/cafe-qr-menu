@@ -595,7 +595,10 @@ test('S10 sales match the orders exactly; another date; CSV sums are correct', a
   expect(yrows.length - 1).toBe(db.orders.find((o) => o.id === 'yday-1')!.items.length);
 });
 
-test('S11 rush: 20 orders on the board, scrolling and tapping stay smooth', async ({ page }) => {
+test('S11 rush: 20 orders on the board, scrolling and tapping stay smooth', async ({
+  page,
+  browserName
+}) => {
   await signIn(page);
   for (let i = 0; i < 20; i++) {
     await page.getByRole('button', { name: 'Simulate online order' }).click();
@@ -611,8 +614,11 @@ test('S11 rush: 20 orders on the board, scrolling and tapping stay smooth', asyn
       type: 'longtask'
     });
   });
-  for (let i = 0; i < 10; i++) await page.mouse.wheel(0, 400);
-  for (let i = 0; i < 10; i++) await page.mouse.wheel(0, -400);
+  // mobile WebKit has neither a mouse wheel nor long-task timing: only the tap is timed there
+  if (browserName === 'chromium') {
+    for (let i = 0; i < 10; i++) await page.mouse.wheel(0, 400);
+    for (let i = 0; i < 10; i++) await page.mouse.wheel(0, -400);
+  }
   await page.waitForTimeout(300);
   const longTasks = await page.evaluate(() => (window as unknown as { __lt: number[] }).__lt);
   expect(Math.max(0, ...longTasks), 'longest main-thread task while scrolling (ms)').toBeLessThan(
